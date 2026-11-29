@@ -13,6 +13,8 @@ PROVIDER_URLS = {
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
     "deepseek": "https://api.deepseek.com/v1/chat/completions",
     "mistral": "https://api.mistral.ai/v1/chat/completions",
+    # [MODIF] "ollama" n'est PAS ajouté ici : il n'utilise pas de clé API,
+    # il est traité à part via _call_ollama.
 }
 
 DEFAULT_MODELS = {
@@ -21,7 +23,29 @@ DEFAULT_MODELS = {
     "openrouter": "meta-llama/llama-3.1-8b-instruct",
     "deepseek": "deepseek-chat",
     "mistral": "mistral-small-latest",
+    "ollama": "llama3.2",  # [MODIF] modèle local par défaut
 }
+
+
+# [MODIF] Nouvelle fonction utilitaire : normalise l'URL Ollama
+# et récupère le modèle par défaut depuis l'environnement.
+# Accepte :
+#   - http://localhost:11434
+#   - http://localhost:11434/v1
+#   - http://localhost:11434/v1/chat/completions
+#   - http://localhost:11434/api/chat   (URL native → convertie)
+def _get_ollama_config() -> tuple[str, str]:
+    raw = os.environ.get("OLLAMA_URL", "http://localhost:11434").strip().rstrip("/")
+    if raw.endswith("/api/chat"):
+        raw = raw[: -len("/api/chat")].rstrip("/")
+    if raw.endswith("/v1/chat/completions"):
+        url = raw
+    elif raw.endswith("/v1"):
+        url = f"{raw}/chat/completions"
+    else:
+        url = f"{raw}/v1/chat/completions"
+    model = os.environ.get("OLLAMA_MODEL", DEFAULT_MODELS["ollama"]).strip() or "llama3.2"
+    return url, model
 
 
 async def get_keys_for_provider(provider: str) -> list[str]:
@@ -78,6 +102,10 @@ async def generate_response(
     system_prompt = _build_system_prompt(context)
     erreurs: list[str] = []
 
+    # [MODIF] Cas explicite : Ollama direct (pas de clé API, pas de DB lookup)
+    if provider == "ollama":
+        return await _call_ollama(prompt, model, system_prompt)
+
     if provider == "auto":
         pool_candidates = await get_all_provider_keys()
         if pool_candidates:
@@ -112,12 +140,17 @@ async def generate_response(
                 erreurs.append(str(e))
                 continue
 
+    # [MODIF] Fallback final : Ollama local.
+    # On ne réutilise PAS `model` ici (il pourrait valoir "gpt-4o-mini" par ex.,
+    # ce qui ferait échouer Ollama). On laisse _call_ollama choisir son défaut.
     try:
-        fallback_model = model or "llama3"
-        return await _call_ollama(prompt, fallback_model, system_prompt)
-    except Exception:
+        return await _call_ollama(prompt, None, system_prompt)
+    except Exception as e:
         err_details = " | ".join(erreurs) if erreurs else "Aucune source disponible"
-        raise Exception(f"Les clés ({provider}) ont échoué. Détail : {err_details}")
+        raise Exception(
+            f"Les clés ({provider}) ont échoué et Ollama est indisponible "
+            f"({e}). Détail : {err_details}"
+        )
 
 
 async def _call_openai_format(
@@ -157,16 +190,22 @@ async def _call_openai_format(
         return data["choices"][0]["message"]["content"]
 
 
-async def _call_ollama(prompt: str, model: str, system_prompt: str) -> str:
-    ollama_url = os.environ.get("OLLAMA_URL")
-    if not ollama_url:
-        raise Exception("Ollama non configuré.")
+# [MODIF] _call_ollama réécrite :
+# - Utilise l'endpoint COMPATIBLE OpenAI d'Ollama (/v1/chat/completions)
+# - Normalise automatiquement l'URL (accepte /api/chat, /v1, ou racine)
+# - Modèle par défaut via OLLAMA_MODEL, sinon DEFAULT_MODELS["ollama"]
+# - Timeout 120s (chargement du modèle en mémoire au premier appel)
+# - Erreur explicite si la réponse n'a pas le bon format
+async def _call_ollama(prompt: str, model: str | None, system_prompt: str) -> str:
+    url, default_model = _get_ollama_config()
+    resolved_model = (model or default_model).strip() or default_model
 
     async with httpx.AsyncClient() as client:
         response = await client.post(
-            ollama_url,
+            url,
+            headers={"Content-Type": "application/json"},
             json={
-                "model": model if model else "llama3",
+                "model": resolved_model,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
@@ -177,4 +216,7 @@ async def _call_ollama(prompt: str, model: str, system_prompt: str) -> str:
         if response.status_code != 200:
             raise Exception(f"Erreur Ollama ({response.status_code}): {response.text}")
         data = response.json()
-        return data["choices"][0]["message"]["content"]
+        try:
+            return data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as e:
+            raise Exception(f"Réponse Ollama invalide ({e}) — reçu : {data!r}")
