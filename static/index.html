@@ -783,37 +783,71 @@
   }
 
   /* =========================================
-     FILTRES DE DÉCISION DU BOT (PANNEAU DROIT)
+     FILTRES DE DÉCISION DU BOT : DÉFILEMENT CONTINU PAR INDICE (SANS RETOUR EN ARRIÈRE)
      ========================================= */
+  .dyn-filters-viewport {
+    position: relative;
+    height: 196px;
+    overflow: hidden;
+    border-radius: var(--radius-sub);
+    background: #06100c;
+    border: 1px solid rgba(34, 197, 94, 0.22);
+    padding: 6px;
+  }
+
+  .dyn-filters-track {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    will-change: transform;
+  }
+
+  .dyn-filters-cycle {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pair-filter-card {
+    background: rgba(10, 25, 19, 0.88);
+    border: 1px solid rgba(34, 197, 94, 0.22);
+    border-radius: 10px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
   .filters-pair-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
     font-size: 8.5px;
     color: var(--grok-green-bright);
     font-weight: 700;
-    margin-bottom: 7px;
-    padding: 4px 6px;
-    border-radius: 8px;
-    background: rgba(5, 13, 9, 0.8);
-    border: 1px solid rgba(34, 197, 94, 0.16);
+    padding-bottom: 4px;
+    border-bottom: 1px dashed rgba(34, 197, 94, 0.2);
   }
   .filters-pair-header span.pair-meta {
     color: var(--grok-muted);
     font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .grok-filters-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
+    gap: 5px;
   }
 
   .filter-box {
     background: rgba(7, 17, 13, 0.92);
     border: 1px solid rgba(34, 197, 94, 0.16);
-    border-radius: 9px;
-    padding: 6px 8px;
+    border-radius: 8px;
+    padding: 5px 7px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -821,7 +855,7 @@
     transition: all 0.25s;
   }
   .filter-name { font-size: 7.5px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; white-space: nowrap; }
-  .filter-val { font-size: 9px; font-weight: 700; white-space: nowrap; }
+  .filter-val { font-size: 8.5px; font-weight: 700; white-space: nowrap; }
 
   .filter-box.ok { border-color: rgba(74, 222, 128, 0.45); background: rgba(34, 197, 94, 0.08); }
   .filter-box.ok .filter-val { color: var(--grok-green-bright); }
@@ -1286,7 +1320,7 @@
           </div>
         </div>
 
-        <!-- COLONNE DROITE : RISK & STATUS + FILTRES DE DÉCISION DU BOT -->
+        <!-- COLONNE DROITE : RISK & STATUS + FILTRES DE DÉCISION DU BOT (DYNAMIQUE PAR INDICE) -->
         <div class="grok-col grok-col-right">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1312,9 +1346,11 @@
           <div class="grok-card">
             <div class="grok-card-head">
               <span>FILTRES DE DÉCISION DU BOT</span>
-              <span class="grok-pill-count" id="filters-active-badge">LIVE</span>
+              <span class="grok-pill-count" id="filters-active-badge">LIVE · ALL</span>
             </div>
-            <div id="filters-container"></div>
+            <div class="dyn-filters-viewport" id="dyn-filters-viewport">
+              <div class="dyn-filters-track" id="dyn-filters-track"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1552,12 +1588,15 @@
 
   renderWatchlist();
 
-  // --- FILTRES DE DÉCISION DU BOT (PANNEAU DROIT) ---
-  const filtersContainer = document.getElementById('filters-container');
-  let latestPairForFilters = null;
+  // --- FILTRES DE DÉCISION DU BOT : DYNAMIQUE PAR INDICE & DÉFILEMENT CONTINU SANS RETOUR EN ARRIÈRE ---
+  const dynFiltersViewport = document.getElementById('dyn-filters-viewport');
+  const dynFiltersTrack = document.getElementById('dyn-filters-track');
+  let dynFilterScrollY = 0;
+  let dynFilterCycleHeight = 1;
+  let dynFilterPaused = false;
 
-  function renderBotFilters(pair) {
-    const p = pair || latestPairForFilters || {};
+  function computePairFilters(pair) {
+    const p = pair || {};
     const status = String(p.status || '').toLowerCase();
     const adx = Number(p.adx ?? 0);
     const rsi = Number(p.rsi ?? 0);
@@ -1570,7 +1609,7 @@
     const volOk = vol > 0 ? (vol >= 0.7) : !status.includes('volume');
     const pbOk = !status.includes('veille') && !status.includes('pullback');
 
-    const fList = [
+    return [
       { name: 'HTF Trend', ok: htfOk, val: p.htf || (htfOk ? 'OK' : 'KO') },
       { name: 'EMA Cross', ok: emaOk, val: p.ema || (emaOk ? 'OK' : 'KO') },
       { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') },
@@ -1578,27 +1617,83 @@
       { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') },
       { name: 'Pullback', ok: pbOk, val: p.pullback || (pbOk ? 'OK' : 'KO') },
     ];
-
-    const symTxt = p.symbol ? escapeText(p.symbol) : 'EN ATTENTE';
-    const metaTxt = (p.price !== undefined && p.price !== null) ? `${escapeText(p.price)}$ · ${escapeText(p.status || 'scan')}` : 'attente scan';
-
-    filtersContainer.innerHTML = `
-      <div class="filters-pair-header">
-        <span>◆ ${symTxt}</span>
-        <span class="pair-meta">${metaTxt}</span>
-      </div>
-      <div class="grok-filters-grid">
-        ${fList.map(f => `
-          <div class="filter-box ${f.ok ? 'ok' : 'ko'}">
-            <span class="filter-name">${escapeText(f.name)}</span>
-            <span class="filter-val">${escapeText(f.val)}</span>
-          </div>
-        `).join('')}
-      </div>
-    `;
   }
 
-  renderBotFilters(null);
+  function rebuildDynamicFiltersByPair() {
+    const items = watchlistData;
+    if (!items.length) return;
+
+    document.getElementById('filters-active-badge').textContent = `LIVE · ${items.length} INDICES`;
+
+    const cardsHtml = items.map((item, idx) => {
+      const p = item.raw || {};
+      const fList = computePairFilters(p);
+      const px = (p.price !== undefined && p.price !== null) ? `${p.price}$` : item.indexVal;
+      const st = p.status ? String(p.status) : 'en attente';
+      const extraInfo = [
+        p.rsi !== undefined && p.rsi !== null ? `RSI ${p.rsi}` : null,
+        p.adx !== undefined && p.adx !== null ? `ADX ${p.adx}` : null,
+        p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol ${p.vol_ratio}x` : null,
+        p.reason ? `${p.reason}` : null
+      ].filter(Boolean).join(' · ');
+
+      return `
+        <div class="pair-filter-card">
+          <div class="filters-pair-header">
+            <span>◆ ${escapeText(item.symbol)} (${idx + 1}/${items.length})</span>
+            <span class="pair-meta">${escapeText(px)} · ${escapeText(st)}</span>
+          </div>
+          <div class="grok-filters-grid">
+            ${fList.map(f => `
+              <div class="filter-box ${f.ok ? 'ok' : 'ko'}">
+                <span class="filter-name">${escapeText(f.name)}</span>
+                <span class="filter-val">${escapeText(f.val)}</span>
+              </div>
+            `).join('')}
+          </div>
+          ${extraInfo ? `<div style="font-size:7.5px; color:var(--grok-muted); padding-top:2px;">${escapeText(extraInfo)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div><div class="dyn-filters-cycle">${cardsHtml}</div>`;
+
+    requestAnimationFrame(() => {
+      const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
+      if (firstCycle) {
+        dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
+        if (dynFilterScrollY >= dynFilterCycleHeight) {
+          dynFilterScrollY = dynFilterScrollY % dynFilterCycleHeight;
+        }
+      }
+    });
+  }
+
+  dynFiltersViewport.addEventListener('mouseenter', () => { dynFilterPaused = true; });
+  dynFiltersViewport.addEventListener('mouseleave', () => { dynFilterPaused = false; });
+  dynFiltersViewport.addEventListener('touchstart', () => { dynFilterPaused = true; }, { passive: true });
+  dynFiltersViewport.addEventListener('touchend', () => { dynFilterPaused = false; }, { passive: true });
+  window.addEventListener('resize', () => {
+    const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
+    if (firstCycle) {
+      dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
+    }
+  });
+
+  rebuildDynamicFiltersByPair();
+
+  function stepContinuousDynamicFiltersScroll() {
+    if (!dynFilterPaused && dynFilterCycleHeight > 0) {
+      dynFilterScrollY += 0.45;
+      if (dynFilterScrollY >= dynFilterCycleHeight) {
+        dynFilterScrollY -= dynFilterCycleHeight;
+      }
+      dynFiltersTrack.style.transform = `translateY(-${dynFilterScrollY.toFixed(2)}px)`;
+    }
+    requestAnimationFrame(stepContinuousDynamicFiltersScroll);
+  }
+
+  requestAnimationFrame(stepContinuousDynamicFiltersScroll);
 
   function setBalanceDisplay(val) {
     const num = parseFloat(val);
@@ -1622,7 +1717,6 @@
   let reportPaused = false;
 
   function syncContinuousReportLoop() {
-    // Supprime d'éventuels anciens clones
     reportTrack.querySelectorAll('.report-cycle.clone').forEach(el => el.remove());
     const clone = reportBox.cloneNode(true);
     clone.id = '';
@@ -1742,11 +1836,7 @@
 
       list.forEach(p => updatePairInWatchlist(p));
       renderWatchlist();
-
-      if (list.length > 0) {
-        latestPairForFilters = list[list.length - 1];
-        renderBotFilters(latestPairForFilters);
-      }
+      rebuildDynamicFiltersByPair();
 
       const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
       const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
@@ -1785,8 +1875,7 @@
 
       updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
       renderWatchlist();
-      latestPairForFilters = { ...(latestPairForFilters || {}), symbol: data.coin, status: data.action, price: data.price, reason: data.reason };
-      renderBotFilters(latestPairForFilters);
+      rebuildDynamicFiltersByPair();
 
       const timeStr = data.time || new Date().toTimeString().slice(0, 8);
       appendAnalysisBlock(
