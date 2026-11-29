@@ -1303,8 +1303,8 @@
 
     if (typeof planetRegistry !== 'undefined' && planetRegistry[botKey]) {
       const p = planetRegistry[botKey];
-      p.haloMat.opacity = isActive ? 0.52 : 0.24;
-      p.haloMesh.scale.setScalar(isActive ? 1.48 : 1.26);
+      p.haloMat.opacity = isActive ? 0.82 : 0.48;
+      p.haloMesh.scale.setScalar(p.baseScale * (isActive ? 1.14 : 0.96));
     }
 
     if (typeof sendBrainCommand === 'function') {
@@ -1320,7 +1320,7 @@
     }
   }
 
-  // --- SYSTÈME SOLAIRE 3D (SOLEIL + PLANÈTES + HALOS 3D CLIQUABLES) ---
+  // --- SYSTÈME SOLAIRE 3D (SOLEIL + PLANÈTES + HALOS 3D LARGES & RÉALISTES) ---
   let resizeSolar3D = null;
   let planetRegistry = {};
 
@@ -1344,7 +1344,7 @@
     renderer.setSize(stage.clientWidth || 1, stage.clientHeight || 1);
     stage.appendChild(renderer.domElement);
 
-    const sunLight = new THREE.PointLight(0xffb86b, 2.8, 65, 1.35);
+    const sunLight = new THREE.PointLight(0xffbe73, 3.0, 75, 1.25);
     sunLight.position.set(0, 0, 0);
     scene.add(sunLight);
 
@@ -1355,7 +1355,6 @@
     rimLight.position.set(-10, 9, 12);
     scene.add(rimLight);
 
-    // Champ d'étoiles 3D en profondeur
     const starCount = 900;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -1375,23 +1374,50 @@
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
 
-    function createHaloSprite(colorHex, sizePx = 256, innerStop = 'rgba(255,255,255,0.92)', midStop = 'rgba(255,180,80,0.34)') {
+    // Courbe d'atténuation progressive (smoothstep) pour éviter toute bordure coupée sur les grands halos
+    function smoothFalloff(t) {
+      const x = Math.max(0, Math.min(1, t));
+      return x * x * (3 - 2 * x);
+    }
+
+    function createRealisticHaloMaterial({
+      colorHex,
+      sizePx = 512,
+      coreStop = 0.18,
+      coronaStop = 0.42,
+      outerStop = 0.96,
+      coreAlpha = 0.85,
+      coronaAlpha = 0.36,
+      outerAlpha = 0.08,
+      opacity = 0.78
+    }) {
       const c = document.createElement('canvas');
       c.width = sizePx;
       c.height = sizePx;
       const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(sizePx / 2, sizePx / 2, sizePx * 0.08, sizePx / 2, sizePx / 2, sizePx * 0.5);
-      g.addColorStop(0, innerStop);
-      g.addColorStop(0.45, midStop);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
+      const half = sizePx / 2;
+      const g = ctx.createRadialGradient(half, half, half * 0.04, half, half, half);
+
+      const s1 = Math.max(0.05, Math.min(0.95, coreStop));
+      const s2 = Math.max(s1 + 0.05, Math.min(0.98, coronaStop));
+      const s3 = Math.max(s2 + 0.05, Math.min(1.0, outerStop));
+
+      g.addColorStop(0, `rgba(255, 252, 240, ${coreAlpha})`);
+      g.addColorStop(s1, `rgba(255, 245, 220, ${(coreAlpha * 0.78).toFixed(3)})`);
+      g.addColorStop(s2, `rgba(255, 235, 200, ${coronaAlpha})`);
+      g.addColorStop(s2 + (s3 - s2) * 0.45, `rgba(255, 228, 195, ${(coronaAlpha * 0.45 + outerAlpha * 0.55).toFixed(3)})`);
+      g.addColorStop(s3, `rgba(255, 225, 190, ${outerAlpha})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, sizePx, sizePx);
+
       const tex = new THREE.CanvasTexture(c);
       return new THREE.SpriteMaterial({
         map: tex,
         color: new THREE.Color(colorHex),
         transparent: true,
-        opacity: 0.72,
+        opacity,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
@@ -1399,7 +1425,7 @@
 
     const clickableMeshes = [];
 
-    // Soleil 3D cliquable (accès clés API) — image fixe (pas de rotation de texture)
+    // Soleil 3D cliquable (accès clés API) — image fixe + double halo large et réaliste
     const sunGroup = new THREE.Group();
     const sunTex = loader.load('https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048');
     const sunGeo = new THREE.SphereGeometry(2.15, 48, 48);
@@ -1409,15 +1435,39 @@
     sunGroup.add(sunMesh);
     clickableMeshes.push(sunMesh);
 
-    const sunHaloMat = createHaloSprite(0xff9d2e, 320, 'rgba(255,245,210,0.95)', 'rgba(255,130,20,0.42)');
-    sunHaloMat.opacity = 0.85;
-    const sunHalo = new THREE.Sprite(sunHaloMat);
-    sunHalo.scale.set(7.4, 7.4, 1);
-    sunGroup.add(sunHalo);
+    const sunCoronaMat = createRealisticHaloMaterial({
+      colorHex: 0xffa436,
+      sizePx: 512,
+      coreStop: 0.28,
+      coronaStop: 0.56,
+      outerStop: 0.96,
+      coreAlpha: 0.92,
+      coronaAlpha: 0.44,
+      outerAlpha: 0.08,
+      opacity: 0.88
+    });
+    const sunCorona = new THREE.Sprite(sunCoronaMat);
+    sunCorona.scale.set(9.8, 9.8, 1);
+    sunGroup.add(sunCorona);
+
+    const sunOuterGlowMat = createRealisticHaloMaterial({
+      colorHex: 0xff7714,
+      sizePx: 512,
+      coreStop: 0.22,
+      coronaStop: 0.52,
+      outerStop: 0.98,
+      coreAlpha: 0.42,
+      coronaAlpha: 0.2,
+      outerAlpha: 0.04,
+      opacity: 0.65
+    });
+    const sunOuterGlow = new THREE.Sprite(sunOuterGlowMat);
+    sunOuterGlow.scale.set(15.2, 15.2, 1);
+    sunGroup.add(sunOuterGlow);
 
     scene.add(sunGroup);
 
-    // Planètes 3D + halos 3D cliquables autour du Soleil (images fixes)
+    // Planètes 3D + halos atmosphériques/lumineux larges et réalistes cliquables
     const planetsSpec = [
       {
         key: 'crypto',
@@ -1485,15 +1535,23 @@
       planetGroup.add(pMesh);
       clickableMeshes.push(pMesh);
 
-      const haloMat = createHaloSprite(spec.haloColor, 192, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.22)');
-      haloMat.opacity = spec.key === 'crypto' ? 0.56 : 0.3;
+      const haloMat = createRealisticHaloMaterial({
+        colorHex: spec.haloColor,
+        sizePx: 384,
+        coreStop: 0.24,
+        coronaStop: 0.54,
+        outerStop: 0.96,
+        coreAlpha: 0.72,
+        coronaAlpha: 0.32,
+        outerAlpha: 0.06,
+        opacity: spec.key === 'crypto' ? 0.78 : 0.54
+      });
       const haloMesh = new THREE.Sprite(haloMat);
-      const baseScale = spec.size * 2.85;
+      const baseScale = spec.size * 4.6;
       haloMesh.scale.set(baseScale, baseScale, 1);
       planetGroup.add(haloMesh);
 
-      // Zone cliquable 3D englobant planète + halo
-      const hitGeo = new THREE.SphereGeometry(spec.size * 1.55, 16, 16);
+      const hitGeo = new THREE.SphereGeometry(spec.size * 2.15, 16, 16);
       const hitMat = new THREE.MeshBasicMaterial({ visible: false });
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
       hitMesh.userData = { action: 'bot', botKey: spec.key };
@@ -1513,7 +1571,6 @@
       };
     });
 
-    // Interaction : rotation de scène + clic précis sur le Soleil ou les planètes/halos
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let isDragging = false;
@@ -1594,7 +1651,6 @@
         const x = Math.cos(entry.spec.angle) * entry.spec.radius;
         const z = Math.sin(entry.spec.angle) * entry.spec.radius;
         entry.group.position.set(x, 0, z);
-        // Maintient l'orientation fixe de l'image de la planète face à la caméra
         entry.mesh.quaternion.copy(camera.quaternion);
       });
 
