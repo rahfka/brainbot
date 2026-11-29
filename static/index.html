@@ -308,6 +308,142 @@
   .api-err { font-size: 9.5px; color: #fca5a5; margin-top: 6px; white-space: pre-wrap; }
 
   /* =========================================
+     BULLE DE CHAT AVEC LE BOT CERVEAU
+     ========================================= */
+  .brain-chat-fab {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 90;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, #103324, #071610);
+    color: var(--grok-green-bright);
+    border: 1.5px solid var(--grok-green-bright);
+    border-radius: var(--radius-pill);
+    padding: 10px 15px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 0 24px rgba(34, 197, 94, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .brain-chat-fab:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 32px rgba(74, 222, 128, 0.55);
+  }
+
+  .brain-chat-bubble {
+    display: none;
+    position: fixed;
+    right: 18px;
+    bottom: 70px;
+    width: 360px;
+    max-width: calc(100vw - 28px);
+    height: 450px;
+    max-height: calc(100vh - 96px);
+    z-index: 95;
+    background: #07130e;
+    border: 1.5px solid var(--grok-border-bright);
+    border-radius: 18px;
+    box-shadow: 0 12px 45px rgba(0, 0, 0, 0.85), 0 0 25px rgba(34, 197, 94, 0.22);
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--grok-text);
+  }
+  .brain-chat-bubble.open { display: flex; animation: fadeIn 0.2s ease; }
+
+  .chat-bubble-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #0b1d16;
+    border-bottom: 1px solid var(--grok-border);
+  }
+  .chat-bubble-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .chat-bubble-sub {
+    font-size: 8px;
+    color: var(--grok-green-bright);
+  }
+  .chat-provider-select {
+    background: #050d0a;
+    color: var(--grok-green-bright);
+    border: 1px solid var(--grok-border);
+    border-radius: 8px;
+    padding: 3px 6px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(4, 10, 7, 0.85);
+  }
+
+  .chat-msg {
+    max-width: 88%;
+    padding: 8px 10px;
+    border-radius: 12px;
+    font-size: 9.5px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .chat-msg.user {
+    align-self: flex-end;
+    background: rgba(34, 197, 94, 0.18);
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    color: #ffffff;
+  }
+  .chat-msg.bot {
+    align-self: flex-start;
+    background: #0d1f18;
+    border: 1px solid rgba(34, 197, 94, 0.22);
+    color: var(--grok-text);
+  }
+  .chat-msg.error {
+    align-self: flex-start;
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fecaca;
+  }
+
+  .chat-input-bar {
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+    background: #0b1d16;
+    border-top: 1px solid var(--grok-border);
+  }
+  .chat-input {
+    flex: 1;
+    background: #050d0a;
+    border: 1px solid var(--grok-border);
+    border-radius: 10px;
+    color: #fff;
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    outline: none;
+  }
+  .chat-input:focus {
+    border-color: var(--grok-green-bright);
+  }
+
+  /* =========================================
      VUE 2 : BRAINBOTCRYPTO (STYLE GROK BOT)
      ========================================= */
   #view-crypto {
@@ -877,7 +1013,6 @@
         <button class="modal-close" onclick="closeApiKeysModal()">✕ Fermer</button>
       </div>
 
-      <!-- Auth / Mot de passe -->
       <div id="auth-box" class="api-section">
         <h3 id="auth-title">Authentification</h3>
         <div class="api-form-row">
@@ -887,7 +1022,6 @@
         <div id="auth-feedback" class="api-err"></div>
       </div>
 
-      <!-- Contenu connecté -->
       <div id="keys-manager-box" style="display:none;">
         <div class="api-section">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -895,7 +1029,7 @@
             <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
           </div>
           <div class="api-form-row">
-            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, anthropic, hyperliquid)" />
+            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, anthropic, gemini)" />
             <input id="key-label" class="api-input" type="text" placeholder="Libellé (optionnel)" />
           </div>
           <div class="api-form-row">
@@ -910,17 +1044,42 @@
           <h3>Clés enregistrées</h3>
           <div id="keys-list">Chargement...</div>
         </div>
-
-        <div class="api-section">
-          <h3>Test LLM</h3>
-          <div class="api-form-row">
-            <input id="llm-provider" class="api-input" type="text" value="openai" placeholder="Provider (openai...)" style="max-width:130px;" />
-            <input id="llm-prompt" class="api-input" type="text" placeholder="Message de test..." />
-            <button class="api-btn subtle" onclick="runLlmTest()">Tester</button>
-          </div>
-          <div id="llm-result" class="api-msg"></div>
-        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       BULLE DE DISCUSSION AVEC LE BOT CERVEAU
+       ========================================= -->
+  <button class="brain-chat-fab" onclick="toggleBrainChat()" title="Parler avec le bot Cerveau">
+    <span>🧠</span>
+    <span>Cerveau</span>
+  </button>
+
+  <div id="brain-chat-bubble" class="brain-chat-bubble">
+    <div class="chat-bubble-head">
+      <div>
+        <div class="chat-bubble-title">🧠 Bot Cerveau</div>
+        <div class="chat-bubble-sub" id="chat-status-sub">Prêt à discuter</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <select id="chat-provider" class="chat-provider-select" title="Fournisseur LLM">
+          <option value="openai">openai</option>
+          <option value="anthropic">anthropic</option>
+          <option value="gemini">gemini</option>
+          <option value="groq">groq</option>
+        </select>
+        <button class="modal-close" onclick="toggleBrainChat()">✕</button>
+      </div>
+    </div>
+
+    <div id="chat-messages" class="chat-messages">
+      <div class="chat-msg bot">Salut ! Je suis le bot Cerveau. Pose-moi une question ou demande-moi une analyse. (Si tu n'es pas connecté, clique sur CORE pour t'authentifier.)</div>
+    </div>
+
+    <div class="chat-input-bar">
+      <input id="chat-input" class="chat-input" type="text" placeholder="Écrire au bot cerveau..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
+      <button class="api-btn" onclick="sendChatMessage()">Envoyer</button>
     </div>
   </div>
 
@@ -930,7 +1089,6 @@
   <div id="view-crypto" class="view">
     <div class="grok-shell">
 
-      <!-- Barre supérieure style Grok Bot -->
       <div class="grok-topbar-strip">
         <div class="grok-dots">
           <span class="grok-dot r"></span>
@@ -941,7 +1099,6 @@
         <div class="grok-mode-pill" id="ws-badge">● live stream</div>
       </div>
 
-      <!-- En-tête principal avec logo Cerveau + Bot -->
       <div class="grok-header">
         <div class="grok-brand-left">
           <button class="back-btn" onclick="switchView('home')" title="Retour à BrainBot">←</button>
@@ -993,10 +1150,8 @@
         </div>
       </div>
 
-      <!-- Grille 3 colonnes façon Grok Bot Terminal -->
       <div class="grok-grid">
 
-        <!-- COLONNE GAUCHE : INDICES DES CRYPTOS SUIVIES -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1007,7 +1162,6 @@
           </div>
         </div>
 
-        <!-- COLONNE CENTRALE : RADAR ROTATIF + KPIs + ENTRY/EXIT + EQUITY -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1034,7 +1188,6 @@
               </div>
             </div>
 
-            <!-- Radar circulaire rotatif -->
             <div class="grok-radar-stage">
               <div class="grok-radar-side-row">
                 <div class="grok-node-box">
@@ -1128,7 +1281,6 @@
           </div>
         </div>
 
-        <!-- COLONNE DROITE : TRADE LOGS WEBSOCKET + SESSION LOG -->
         <div class="grok-col grok-col-right">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1348,22 +1500,58 @@
     } catch (_) {}
   }
 
-  async function runLlmTest() {
-    const provider = document.getElementById('llm-provider').value.trim() || 'openai';
-    const prompt = document.getElementById('llm-prompt').value.trim() || 'Bonjour';
-    const out = document.getElementById('llm-result');
-    out.textContent = 'Test en cours...';
+  // --- BULLE DE CHAT AVEC LE BOT CERVEAU ---
+  function toggleBrainChat() {
+    const bubble = document.getElementById('brain-chat-bubble');
+    bubble.classList.toggle('open');
+    if (bubble.classList.contains('open')) {
+      setTimeout(() => document.getElementById('chat-input').focus(), 50);
+    }
+  }
+
+  function appendChatBubbleMsg(text, kind = 'bot') {
+    const box = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = `chat-msg ${kind}`;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendChatMessage() {
+    const input = document.getElementById('chat-input');
+    const provider = document.getElementById('chat-provider').value;
+    const statusSub = document.getElementById('chat-status-sub');
+    const prompt = input.value.trim();
+    if (!prompt) return;
+
+    appendChatBubbleMsg(prompt, 'user');
+    input.value = '';
+    statusSub.textContent = `Réflexion (${provider})...`;
+
     try {
       const res = await fetch('/api/test-llm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ provider, prompt }),
+        body: JSON.stringify({ prompt, provider }),
       });
-      const data = await res.json();
-      out.textContent = res.ok ? (data.response || JSON.stringify(data)) : (data.detail || 'Erreur test LLM');
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        appendChatBubbleMsg("Session non connectée. Clique sur le noyau CORE pour entrer ton mot de passe.", 'error');
+        statusSub.textContent = 'Connexion requise';
+        return;
+      }
+      if (!res.ok) {
+        appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error');
+        statusSub.textContent = 'Erreur';
+        return;
+      }
+      appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
+      statusSub.textContent = `En ligne · ${provider}`;
     } catch (e) {
-      out.textContent = 'Erreur réseau test LLM.';
+      appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error');
+      statusSub.textContent = 'Hors ligne';
     }
   }
 
