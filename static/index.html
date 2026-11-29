@@ -767,6 +767,7 @@
     background: #06100c;
     border: 1px solid rgba(34, 197, 94, 0.22);
     padding: 6px;
+    touch-action: pan-y;
   }
 
   .report-rotator-track {
@@ -793,6 +794,7 @@
     background: #06100c;
     border: 1px solid rgba(34, 197, 94, 0.22);
     padding: 6px;
+    touch-action: pan-y;
   }
 
   .dyn-filters-track {
@@ -1693,9 +1695,14 @@
 
   rebuildDynamicFiltersByPair();
 
-  function stepContinuousDynamicFiltersScroll() {
+  let lastTimeFilters = performance.now();
+  function stepContinuousDynamicFiltersScroll(time) {
+    const deltaTime = time - lastTimeFilters;
+    lastTimeFilters = time;
+
     if (hasFirstAnalysis && !dynFilterPaused && dynFilterCycleHeight > 0) {
-      dynFilterScrollY += 0.45;
+      const speed = 0.02; // 20 pixels par seconde (fluide sur tous les écrans)
+      dynFilterScrollY += speed * deltaTime;
       if (dynFilterScrollY >= dynFilterCycleHeight) {
         dynFilterScrollY -= dynFilterCycleHeight;
       }
@@ -1761,9 +1768,14 @@
 
   syncContinuousReportLoop();
 
-  function stepContinuousReportScroll() {
+  let lastTimeReport = performance.now();
+  function stepContinuousReportScroll(time) {
+    const deltaTime = time - lastTimeReport;
+    lastTimeReport = time;
+
     if (hasFirstAnalysis && !reportPaused && reportCycleHeight > 0) {
-      reportScrollY += 0.45;
+      const speed = 0.02; // 20 pixels par seconde (fluide sur tous les écrans)
+      reportScrollY += speed * deltaTime;
       if (reportScrollY >= reportCycleHeight) {
         reportScrollY -= reportCycleHeight;
       }
@@ -1794,8 +1806,9 @@
 
   function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
     if (isFirstReport) { reportBox.innerHTML = ''; isFirstReport = false; }
-    if (unlockScroll) {
+    if (unlockScroll && !hasFirstAnalysis) {
       hasFirstAnalysis = true;
+      reportScrollY = 0; // Fix pour un démarrage propre sans saut
     }
     const block = document.createElement('div');
     block.className = 'report-scan-block';
