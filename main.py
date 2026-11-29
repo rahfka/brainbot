@@ -1,4 +1,3 @@
-import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -180,7 +179,7 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
     return {"key": security.decrypt(row["encrypted_key"])}
 
 
-# ---------- Test du LLM ----------
+# ---------- Chat / Test du LLM ----------
 
 class PromptBody(BaseModel):
     prompt: str
@@ -189,9 +188,10 @@ class PromptBody(BaseModel):
 
 @app.post("/api/test-llm")
 async def test_llm(body: PromptBody, _=Depends(require_auth)):
+    provider = (body.provider or "openai").strip().lower()
     try:
-        response = await llm_manager.generate_response(body.prompt, provider=body.provider)
-        return {"response": response}
+        response = await llm_manager.generate_response(body.prompt, provider=provider)
+        return {"response": response, "provider": provider}
     except Exception as e:
         raise HTTPException(500, str(e))
 
@@ -210,7 +210,6 @@ class ConnectionManager:
         await websocket.accept()
         if websocket not in self.active_connections:
             self.active_connections.append(websocket)
-        # Envoie immédiatement le dernier scan connu pour éviter d'attendre le prochain cycle
         if self.last_scan is not None:
             try:
                 await websocket.send_json(self.last_scan)
