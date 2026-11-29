@@ -1,8 +1,5 @@
 from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import Any
-
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -10,6 +7,10 @@ from pydantic import BaseModel
 import db
 import llm_manager
 import security
+
+# NOUVEAU : On importe le manager et les routes du bot crypto
+from bots.registry import manager
+from bots.crypto import router as crypto_router
 
 SESSION_COOKIE = "cerveau_session"
 
@@ -24,6 +25,9 @@ async def lifespan(app):
 
 app = FastAPI(title="Cerveau", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# NOUVEAU : On branche les routes du bot crypto (ex: /api/crypto/webhook)
+app.include_router(crypto_router, prefix="/api/crypto", tags=["Crypto Bot"])
 
 
 # ---------- Auth dependency ----------
@@ -179,64 +183,6 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
     return {"key": security.decrypt(row["encrypted_key"])}
 
 
-# ==========================================
-# GESTION DU TEMPS RÉEL (WEBSOCKET, SCAN & WEBHOOK)
-# ==========================================
-
-class ConnectionManager:
-    def __init__(self):
-        self.active_connections: list[WebSocket] = []
-        self.last_scan: dict[str, Any] | None = None
-        self.last_balance: float | None = None
-        self.bots_state: dict[str, Any] = {
-            "Crypto": {"status": "en ligne", "exchange": "Hyperliquid"},
-            "ActuTV": {"status": "en attente"},
-            "BMED": {"status": "en attente"},
-        }
-
-    def record_bot_event(self, bot_name: str, payload: dict[str, Any]):
-        key = next((k for k in self.bots_state if k.lower() == bot_name.strip().lower()), bot_name)
-        current = self.bots_state.get(key, {})
-        current.update({
-            "status": "actif",
-            "last_seen": datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC"),
-            "last_payload": payload,
-        })
-        self.bots_state[key] = current
-
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        if websocket not in self.active_connections:
-            self.active_connections.append(websocket)
-        if self.last_scan is not None:
-            try:
-                await websocket.send_json(self.last_scan)
-            except Exception:
-                pass
-        elif self.last_balance is not None:
-            try:
-                await websocket.send_json({"type": "balance", "balance": self.last_balance})
-            except Exception:
-                pass
-
-    def disconnect(self, websocket: WebSocket):
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
-
-    async def broadcast(self, message: dict):
-        stale: list[WebSocket] = []
-        for connection in list(self.active_connections):
-            try:
-                await connection.send_json(message)
-            except Exception:
-                stale.append(connection)
-        for dead in stale:
-            self.disconnect(dead)
-
-
-manager = ConnectionManager()
-
-
 # ---------- Chat / Test du LLM ----------
 
 class PromptBody(BaseModel):
@@ -263,8 +209,6 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
         raise HTTPException(500, str(e))
 
 
-# --- NOUVELLE ROUTE POUR LE CHAT ---
-# --- ROUTE POUR LE CHAT ---
 @app.post("/api/chat")
 async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
     provider = (body.provider or "auto").strip().lower()
@@ -273,10 +217,7 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
         "last_crypto_scan": manager.last_scan,
         "last_crypto_balance": manager.last_balance,
     }
-    
     try:
-        # On passe juste le message de l'utilisateur et le contexte.
-        # llm_manager.py se charge de créer le prompt système parfait.
         response = await llm_manager.generate_response(
             body.prompt,
             provider=provider,
@@ -287,13 +228,11 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
         return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
 
 
-# --- NOUVELLE ROUTE : PARTAGE DE CLÉS API POUR LES BOTS ---
+# --- ROUTE : PARTAGE DE CLÉS API POUR LES BOTS ---
 @app.get("/api/bots/request-key")
 async def request_key(provider: str):
-    """Permet à un bot externe de récupérer une clé API si la sienne est épuisée."""
     pool = db.get_pool()
     async with pool.acquire() as conn:
-        # On prend une clé au hasard pour ce fournisseur
         row = await conn.fetchrow(
             "SELECT encrypted_key FROM api_keys WHERE provider = $1 ORDER BY RANDOM() LIMIT 1",
             provider.strip().lower()
@@ -305,53 +244,7 @@ async def request_key(provider: str):
         return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider}'."}
 
 
-# ---------- WebSockets & Webhooks ----------
-
-@app.websocket("/ws/crypto")
-async def websocket_endpoint(websocket: WebSocket):
-    await manager.connect(websocket)
-    try:
-        while True:
-            await websocket.receive_text()
-    except WebSocketDisconnect:
-        manager.disconnect(websocket)
-    except Exception:
-        manager.disconnect(websocket)
-
-
-@app.post("/api/crypto/scan")
-async def crypto_scan(data: dict):
-    if not data.get("time"):
-        data["time"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
-    data["type"] = "scan"
-    bal = data.get("balance")
-    if bal is not None:
-        try:
-            manager.last_balance = float(bal)
-        except (TypeError, ValueError):
-            pass
-    manager.last_scan = data
-    manager.record_bot_event("Crypto", data)
-    await manager.broadcast(data)
-    return {"status": "ok", "clients": len(manager.active_connections)}
-
-
-@app.post("/api/crypto/webhook")
-async def crypto_webhook(data: dict):
-    data["time"] = datetime.now().strftime("%H:%M:%S")
-    bal = data.get("balance")
-    if bal is not None:
-        try:
-            manager.last_balance = float(bal)
-        except (TypeError, ValueError):
-            pass
-    if data.get("type") == "scan" or data.get("pairs"):
-        manager.last_scan = data
-    manager.record_bot_event("Crypto", data)
-    await manager.broadcast(data)
-    return {"status": "received", "clients": len(manager.active_connections)}
-
-
+# --- ROUTE : ÉVÉNEMENT GÉNÉRIQUE POUR TOUS LES AUTRES BOTS ---
 @app.post("/api/bots/{bot_name}/event")
 async def bot_generic_event(bot_name: str, data: dict):
     manager.record_bot_event(bot_name, data)
