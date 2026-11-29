@@ -174,3 +174,19 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
     if not row:
         raise HTTPException(404, "Clé introuvable")
     return {"key": security.decrypt(row["encrypted_key"])}
+
+# ---------- Test du LLM ----------
+from pydantic import BaseModel
+import llm_manager
+
+class PromptBody(BaseModel):
+    prompt: str
+    provider: str = "openai"
+
+@app.post("/api/test-llm")
+async def test_llm(body: PromptBody, _=Depends(require_auth)):
+    try:
+        response = await llm_manager.generate_response(body.prompt, provider=body.provider)
+        return {"response": response}
+    except Exception as e:
+        raise HTTPException(500, str(e))
