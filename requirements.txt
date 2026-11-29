@@ -4,3 +4,4 @@ asyncpg
 cryptography
 bcrypt
 itsdangerous
+httpx
