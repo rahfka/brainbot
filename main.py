@@ -1,13 +1,15 @@
 import asyncio
-from fastapi import WebSocket, WebSocketDisconnect
-import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request, Response, Depends
-from fastapi.staticfiles import StaticFiles
+from datetime import datetime
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import llm_manager
 import security
 
 SESSION_COOKIE = "cerveau_session"
@@ -177,13 +179,13 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
         raise HTTPException(404, "Clé introuvable")
     return {"key": security.decrypt(row["encrypted_key"])}
 
+
 # ---------- Test du LLM ----------
-from pydantic import BaseModel
-import llm_manager
 
 class PromptBody(BaseModel):
     prompt: str
     provider: str = "openai"
+
 
 @app.post("/api/test-llm")
 async def test_llm(body: PromptBody, _=Depends(require_auth)):
@@ -193,75 +195,89 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
     except Exception as e:
         raise HTTPException(500, str(e))
 
-# ---------- Websocket Crypto ----------
-import asyncio
-import random
-from fastapi import WebSocket, WebSocketDisconnect
 
-@app.websocket("/ws/crypto")
-async def websocket_crypto(websocket: WebSocket):
-    await websocket.accept()
-    # Prix de départ fictifs pour l'animation
-    prices = {"BTC": 64000.0, "ETH": 3100.0, "SOL": 145.0, "BNB": 590.0}
-    
-    try:
-        while True:
-            # Simulation de mouvement des prix
-            for coin in prices:
-                variation = random.uniform(-0.005, 0.005) # Entre -0.5% et +0.5%
-                prices[coin] = round(prices[coin] * (1 + variation), 2)
-            
-            # Envoi des données au front-end
-            await websocket.send_json({
-                "type": "prices",
-                "data": [
-                    {"symbol": coin, "price": price, "variation": round(random.uniform(-2.5, 2.5), 2)}
-                    for coin, price in prices.items()
-                ]
-            })
-            await asyncio.sleep(1.5) # Mise à jour toutes les 1.5 secondes
-    except WebSocketDisconnect:
-        print("Client crypto déconnecté")
 # ==========================================
-# GESTION DU TEMPS RÉEL (WEBSOCKET & WEBHOOK)
+# GESTION DU TEMPS RÉEL (WEBSOCKET, SCAN & WEBHOOK)
 # ==========================================
 
-# Gestionnaire de connexions pour envoyer les données au téléphone
 class ConnectionManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
+        self.last_scan: dict[str, Any] | None = None
+        self.last_balance: float | None = None
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
-        self.active_connections.append(websocket)
+        if websocket not in self.active_connections:
+            self.active_connections.append(websocket)
+        # Envoie immédiatement le dernier scan connu pour éviter d'attendre le prochain cycle
+        if self.last_scan is not None:
+            try:
+                await websocket.send_json(self.last_scan)
+            except Exception:
+                pass
+        elif self.last_balance is not None:
+            try:
+                await websocket.send_json({"type": "balance", "balance": self.last_balance})
+            except Exception:
+                pass
 
     def disconnect(self, websocket: WebSocket):
-        self.active_connections.remove(websocket)
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
 
     async def broadcast(self, message: dict):
-        for connection in self.active_connections:
-            await connection.send_json(message)
+        stale: list[WebSocket] = []
+        for connection in list(self.active_connections):
+            try:
+                await connection.send_json(message)
+            except Exception:
+                stale.append(connection)
+        for dead in stale:
+            self.disconnect(dead)
+
 
 manager = ConnectionManager()
 
-# 1. Le WebSocket (c'est ce que ton téléphone écoute en permanence)
+
 @app.websocket("/ws/crypto")
 async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
     try:
         while True:
-            # On maintient la connexion ouverte
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+    except Exception:
+        manager.disconnect(websocket)
 
-# 2. Le Webhook (c'est ce que ton bot crypto va appeler)
+
+@app.post("/api/crypto/scan")
+async def crypto_scan(data: dict):
+    if not data.get("time"):
+        data["time"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+    data["type"] = "scan"
+    bal = data.get("balance")
+    if bal is not None:
+        try:
+            manager.last_balance = float(bal)
+        except (TypeError, ValueError):
+            pass
+    manager.last_scan = data
+    await manager.broadcast(data)
+    return {"status": "ok", "clients": len(manager.active_connections)}
+
+
 @app.post("/api/crypto/webhook")
 async def crypto_webhook(data: dict):
-    # On ajoute un timestamp pour l'affichage
-    from datetime import datetime
     data["time"] = datetime.now().strftime("%H:%M:%S")
-    
-    # On envoie instantanément au téléphone
+    bal = data.get("balance")
+    if bal is not None:
+        try:
+            manager.last_balance = float(bal)
+        except (TypeError, ValueError):
+            pass
+    if data.get("type") == "scan" or data.get("pairs"):
+        manager.last_scan = data
     await manager.broadcast(data)
-    return {"status": "received"}
+    return {"status": "received", "clients": len(manager.active_connections)}
