@@ -325,6 +325,50 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
+ // --- Logique WebSocket Crypto ---
+const cryptoGrid = document.getElementById('crypto-grid');
+const cryptoStatus = document.getElementById('crypto-status');
+let wsCrypto = null;
+
+function connectCryptoWs() {
+  // Utilisation de wss:// si on est en https
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  wsCrypto = new WebSocket(`${protocol}//${window.location.host}/ws/crypto`);
+
+  wsCrypto.onopen = () => {
+    cryptoStatus.className = 'status ok';
+    cryptoStatus.textContent = '● En direct';
+  };
+
+  wsCrypto.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'prices') {
+      cryptoGrid.innerHTML = msg.data.map(coin => {
+        const isUp = coin.variation >= 0;
+        const color = isUp ? '#00ff88' : '#ff4d4d';
+        const arrow = isUp ? '▲' : '▼';
+        const sign = isUp ? '+' : '';
+        
+        return `
+          <div class="crypto-item" style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease;">
+            <div style="font-size: 0.8rem; color: #888; font-weight: bold;">${coin.symbol}/USDT</div>
+            <div style="font-size: 1.2rem; font-weight: bold; margin: 5px 0;">$${coin.price.toLocaleString()}</div>
+            <div style="font-size: 0.85rem; color: ${color}; text-shadow: 0 0 8px ${color}66;">${arrow} ${sign}${coin.variation}%</div>
+          </div>
+        `;
+      }).join('');
+    }
+  };
+
+  wsCrypto.onclose = () => {
+    cryptoStatus.className = 'status';
+    cryptoStatus.textContent = '● Reconnexion...';
+    setTimeout(connectCryptoWs, 3000); // Tentative de reconnexion
+  };
+}
+
+// Lancer la connexion quand l'app charge
+connectCryptoWs();
 </script>
 </body>
 </html>
