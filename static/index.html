@@ -756,64 +756,64 @@
   }
 
   /* =========================================
-     FILTRES DYNAMIQUES (ROTATION VERTICALE AUTO)
+     COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU (SANS RETOUR EN ARRIÈRE)
      ========================================= */
-  .filters-rotator-viewport {
+  .report-rotator-viewport {
     position: relative;
-    height: 98px;
+    height: 118px;
     overflow: hidden;
     margin-bottom: 10px;
     border-radius: var(--radius-sub);
-    background: rgba(5, 13, 9, 0.72);
-    border: 1px solid rgba(34, 197, 94, 0.18);
+    background: #06100c;
+    border: 1px solid rgba(34, 197, 94, 0.22);
     padding: 6px;
   }
 
-  .filters-rotator-track {
+  .report-rotator-track {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    gap: 8px;
+    will-change: transform;
   }
 
-  .filter-slide-page {
-    height: 84px;
-    flex-shrink: 0;
+  .report-cycle {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    gap: 8px;
   }
 
-  .filter-slide-header {
+  /* =========================================
+     FILTRES DE DÉCISION DU BOT (PANNEAU DROIT)
+     ========================================= */
+  .filters-pair-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-size: 8.5px;
     color: var(--grok-green-bright);
     font-weight: 700;
-    padding: 0 2px;
+    margin-bottom: 7px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    background: rgba(5, 13, 9, 0.8);
+    border: 1px solid rgba(34, 197, 94, 0.16);
   }
-  .filter-slide-header span.pair-meta {
+  .filters-pair-header span.pair-meta {
     color: var(--grok-muted);
     font-weight: 400;
   }
 
   .grok-filters-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
-  }
-  @media (max-width: 640px) {
-    .grok-filters-grid { grid-template-columns: repeat(2, 1fr); }
-    .filters-rotator-viewport { height: 118px; }
-    .filter-slide-page { height: 104px; }
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
   }
 
   .filter-box {
     background: rgba(7, 17, 13, 0.92);
     border: 1px solid rgba(34, 197, 94, 0.16);
     border-radius: 9px;
-    padding: 5px 7px;
+    padding: 6px 8px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -924,7 +924,7 @@
   .grok-equity-svg { width: 100%; height: 78px; background: rgba(6, 15, 11, 0.85); border: 1px solid rgba(34, 197, 94, 0.18); border-radius: var(--radius-sub); padding: 6px; }
 
   /* =========================================
-     PANNEAU DROIT : RISK & STATUS + COMPTE RENDU D'ANALYSE
+     PANNEAU DROIT : RISK & STATUS + FILTRES DE DÉCISION DU BOT
      ========================================= */
   .risk-panel-grid {
     display: flex;
@@ -944,20 +944,6 @@
   .risk-box-val { font-size: 16px; font-weight: 700; color: #fff; }
   .risk-box-val.green { color: var(--grok-green-bright); }
   .risk-box-val.red { color: var(--grok-red); }
-
-  .grok-report-box {
-    background: #06100c;
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    border-radius: var(--radius-sub);
-    padding: 9px;
-    font-size: 8.5px;
-    color: #c7e2d4;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 440px;
-    overflow-y: auto;
-  }
 
   .report-scan-block {
     background: rgba(10, 25, 19, 0.85);
@@ -1186,17 +1172,27 @@
           </div>
         </div>
 
-        <!-- COLONNE CENTRE : FILTRES DYNAMIQUES & RADAR -->
+        <!-- COLONNE CENTRE : COMPTE RENDU D'ANALYSE (DÉFILEMENT CONTINU) & RADAR -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
-              <span>FILTRES DE DÉCISION DU BOT</span>
+              <span>COMPTE RENDU D'ANALYSE</span>
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <!-- Carrousel vertical automatique des filtres par indice -->
-            <div class="filters-rotator-viewport" id="filters-viewport">
-              <div class="filters-rotator-track" id="filters-track"></div>
+            <!-- Défilement continu de haut en bas (boucle sans retour en arrière) -->
+            <div class="report-rotator-viewport" id="report-viewport">
+              <div class="report-rotator-track" id="report-track">
+                <div class="report-cycle" id="analysis-report-box">
+                  <div class="report-scan-block">
+                    <div class="report-scan-head">
+                      <span>[CORE]</span>
+                      <span>EN ATTENTE</span>
+                    </div>
+                    <div class="report-pair-line">En attente du prochain scan complet du bot...</div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="grok-radar-stage">
@@ -1290,7 +1286,7 @@
           </div>
         </div>
 
-        <!-- COLONNE DROITE : RISK & STATUS + COMPTE RENDU D'ANALYSE -->
+        <!-- COLONNE DROITE : RISK & STATUS + FILTRES DE DÉCISION DU BOT -->
         <div class="grok-col grok-col-right">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1315,18 +1311,10 @@
 
           <div class="grok-card">
             <div class="grok-card-head">
-              <span>Compte rendu d'analyse</span>
-              <span class="grok-pill-count">live</span>
+              <span>FILTRES DE DÉCISION DU BOT</span>
+              <span class="grok-pill-count" id="filters-active-badge">LIVE</span>
             </div>
-            <div class="grok-report-box" id="analysis-report-box">
-              <div class="report-scan-block">
-                <div class="report-scan-head">
-                  <span>[CORE]</span>
-                  <span>EN ATTENTE</span>
-                </div>
-                <div class="report-pair-line">En attente du prochain scan complet du bot...</div>
-              </div>
-            </div>
+            <div id="filters-container"></div>
           </div>
         </div>
       </div>
@@ -1564,14 +1552,12 @@
 
   renderWatchlist();
 
-  // --- FILTRES DYNAMIQUES : ROTATION VERTICALE AUTOMATIQUE SUR TOUS LES INDICES ---
-  const filtersTrack = document.getElementById('filters-track');
-  const filtersViewport = document.getElementById('filters-viewport');
-  let filterSlideIndex = 0;
-  let filterPauseUntil = 0;
+  // --- FILTRES DE DÉCISION DU BOT (PANNEAU DROIT) ---
+  const filtersContainer = document.getElementById('filters-container');
+  let latestPairForFilters = null;
 
-  function computePairFilters(pair) {
-    const p = pair || {};
+  function renderBotFilters(pair) {
+    const p = pair || latestPairForFilters || {};
     const status = String(p.status || '').toLowerCase();
     const adx = Number(p.adx ?? 0);
     const rsi = Number(p.rsi ?? 0);
@@ -1584,7 +1570,7 @@
     const volOk = vol > 0 ? (vol >= 0.7) : !status.includes('volume');
     const pbOk = !status.includes('veille') && !status.includes('pullback');
 
-    return [
+    const fList = [
       { name: 'HTF Trend', ok: htfOk, val: p.htf || (htfOk ? 'OK' : 'KO') },
       { name: 'EMA Cross', ok: emaOk, val: p.ema || (emaOk ? 'OK' : 'KO') },
       { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') },
@@ -1592,56 +1578,27 @@
       { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') },
       { name: 'Pullback', ok: pbOk, val: p.pullback || (pbOk ? 'OK' : 'KO') },
     ];
-  }
 
-  function rebuildFilterSlides() {
-    const items = watchlistData;
-    if (!items.length) return;
-    filtersTrack.innerHTML = items.map((item, idx) => {
-      const fList = computePairFilters(item.raw);
-      const px = (item.raw && item.raw.price !== undefined && item.raw.price !== null) ? `${item.raw.price}$` : item.indexVal;
-      const st = (item.raw && item.raw.status) ? item.raw.status : 'en attente';
-      return `
-        <div class="filter-slide-page">
-          <div class="filter-slide-header">
-            <span>◆ ${escapeText(item.symbol)} (${idx + 1}/${items.length})</span>
-            <span class="pair-meta">${escapeText(px)} · ${escapeText(st)}</span>
+    const symTxt = p.symbol ? escapeText(p.symbol) : 'EN ATTENTE';
+    const metaTxt = (p.price !== undefined && p.price !== null) ? `${escapeText(p.price)}$ · ${escapeText(p.status || 'scan')}` : 'attente scan';
+
+    filtersContainer.innerHTML = `
+      <div class="filters-pair-header">
+        <span>◆ ${symTxt}</span>
+        <span class="pair-meta">${metaTxt}</span>
+      </div>
+      <div class="grok-filters-grid">
+        ${fList.map(f => `
+          <div class="filter-box ${f.ok ? 'ok' : 'ko'}">
+            <span class="filter-name">${escapeText(f.name)}</span>
+            <span class="filter-val">${escapeText(f.val)}</span>
           </div>
-          <div class="grok-filters-grid">
-            ${fList.map(f => `
-              <div class="filter-box ${f.ok ? 'ok' : 'ko'}">
-                <span class="filter-name">${escapeText(f.name)}</span>
-                <span class="filter-val">${escapeText(f.val)}</span>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }).join('');
-    applyFilterSlideOffset(false);
+        `).join('')}
+      </div>
+    `;
   }
 
-  function applyFilterSlideOffset(animate = true) {
-    const count = watchlistData.length || 1;
-    filterSlideIndex = filterSlideIndex % count;
-    const pageHeight = filtersViewport.clientWidth <= 640 ? 110 : 90;
-    filtersTrack.style.transition = animate ? 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-    filtersTrack.style.transform = `translateY(-${filterSlideIndex * pageHeight}px)`;
-  }
-
-  filtersViewport.addEventListener('mouseenter', () => { filterPauseUntil = Date.now() + 8000; });
-  filtersViewport.addEventListener('touchstart', () => { filterPauseUntil = Date.now() + 8000; }, { passive: true });
-  window.addEventListener('resize', () => applyFilterSlideOffset(false));
-
-  rebuildFilterSlides();
-
-  setInterval(() => {
-    if (Date.now() < filterPauseUntil) return;
-    if (watchlistData.length > 1) {
-      filterSlideIndex = (filterSlideIndex + 1) % watchlistData.length;
-      applyFilterSlideOffset(true);
-    }
-  }, 2400);
+  renderBotFilters(null);
 
   function setBalanceDisplay(val) {
     const num = parseFloat(val);
@@ -1652,11 +1609,56 @@
     updateEquityChart(num);
   }
 
-  // --- COMPTE RENDU D'ANALYSE COMPLET ---
+  // --- COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU DE HAUT EN BAS (BOUCLE SANS RETOUR EN ARRIÈRE) ---
+  const reportViewport = document.getElementById('report-viewport');
+  const reportTrack = document.getElementById('report-track');
   const reportBox = document.getElementById('analysis-report-box');
   let isFirstReport = true;
   let winCount = 0, lossCount = 0, tradeCount = 0, checkedCount = 0;
   let equityPoints = [];
+
+  let reportScrollY = 0;
+  let reportCycleHeight = 1;
+  let reportPaused = false;
+
+  function syncContinuousReportLoop() {
+    // Supprime d'éventuels anciens clones
+    reportTrack.querySelectorAll('.report-cycle.clone').forEach(el => el.remove());
+    const clone = reportBox.cloneNode(true);
+    clone.id = '';
+    clone.classList.add('clone');
+    reportTrack.appendChild(clone);
+
+    requestAnimationFrame(() => {
+      reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
+      if (reportScrollY >= reportCycleHeight) {
+        reportScrollY = reportScrollY % reportCycleHeight;
+      }
+    });
+  }
+
+  reportViewport.addEventListener('mouseenter', () => { reportPaused = true; });
+  reportViewport.addEventListener('mouseleave', () => { reportPaused = false; });
+  reportViewport.addEventListener('touchstart', () => { reportPaused = true; }, { passive: true });
+  reportViewport.addEventListener('touchend', () => { reportPaused = false; }, { passive: true });
+  window.addEventListener('resize', () => {
+    reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
+  });
+
+  syncContinuousReportLoop();
+
+  function stepContinuousReportScroll() {
+    if (!reportPaused && reportCycleHeight > 0) {
+      reportScrollY += 0.45;
+      if (reportScrollY >= reportCycleHeight) {
+        reportScrollY -= reportCycleHeight;
+      }
+      reportTrack.style.transform = `translateY(-${reportScrollY.toFixed(2)}px)`;
+    }
+    requestAnimationFrame(stepContinuousReportScroll);
+  }
+
+  requestAnimationFrame(stepContinuousReportScroll);
 
   function updateEquityChart(newBalance) {
     const num = parseFloat(newBalance);
@@ -1689,8 +1691,8 @@
       ${linesHtml}
     `;
     reportBox.appendChild(block);
-    reportBox.scrollTop = reportBox.scrollHeight;
     if (reportBox.children.length > 25) reportBox.removeChild(reportBox.firstChild);
+    syncContinuousReportLoop();
   }
 
   function formatPairAnalysisLine(p) {
@@ -1740,7 +1742,11 @@
 
       list.forEach(p => updatePairInWatchlist(p));
       renderWatchlist();
-      rebuildFilterSlides();
+
+      if (list.length > 0) {
+        latestPairForFilters = list[list.length - 1];
+        renderBotFilters(latestPairForFilters);
+      }
 
       const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
       const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
@@ -1779,7 +1785,8 @@
 
       updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
       renderWatchlist();
-      rebuildFilterSlides();
+      latestPairForFilters = { ...(latestPairForFilters || {}), symbol: data.coin, status: data.action, price: data.price, reason: data.reason };
+      renderBotFilters(latestPairForFilters);
 
       const timeStr = data.time || new Date().toTimeString().slice(0, 8);
       appendAnalysisBlock(
