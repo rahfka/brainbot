@@ -12,14 +12,13 @@ PROVIDER_URLS = {
     "mistral": "https://api.mistral.ai/v1/chat/completions"
 }
 
-# Modèles par défaut pour chaque fournisseur
+# Modèles par défaut
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
-    "groq": "openai/gpt-oss-120b",  # Modèle actuel et gratuit sur Groq
+    "groq": "llama-3.3-70b-versatile",
     "openrouter": "meta-llama/llama-3-8b-instruct",
     "deepseek": "deepseek-chat",
     "mistral": "mistral-small-latest"
-}
 }
 
 async def get_keys_for_provider(provider: str) -> list[str]:
@@ -30,7 +29,7 @@ async def get_keys_for_provider(provider: str) -> list[str]:
 
 async def generate_response(prompt: str, provider: str = "openai", model: str = None) -> str:
     provider = provider.strip().lower()
-    # Si aucun modèle n'est spécifié, on prend celui par défaut du fournisseur
+    
     if model is None:
         model = DEFAULT_MODELS.get(provider, "gpt-4o-mini")
 
@@ -49,12 +48,11 @@ async def generate_response(prompt: str, provider: str = "openai", model: str = 
             erreurs.append(str(e))
             continue
             
-    # Si on est là, c'est que toutes les clés ont échoué.
     try:
         return await _call_ollama(prompt, model)
     except Exception:
         err_details = " | ".join(erreurs)
-        raise Exception(f"Les clés {provider} ont échoué. Détail exact : {err_details}")
+        raise Exception(f"Les clés {provider} ont échoué. Détail : {err_details}")
 
 async def _call_openai_format(provider: str, key: str, prompt: str, model: str) -> str:
     url = PROVIDER_URLS.get(provider, PROVIDER_URLS["openai"])
@@ -79,7 +77,7 @@ async def _call_openai_format(provider: str, key: str, prompt: str, model: str) 
 async def _call_ollama(prompt: str, model: str) -> str:
     ollama_url = os.environ.get("OLLAMA_URL")
     if not ollama_url:
-        raise Exception("Ollama non configuré (variable OLLAMA_URL absente sur Render).")
+        raise Exception("Ollama non configuré.")
         
     async with httpx.AsyncClient() as client:
         response = await client.post(
