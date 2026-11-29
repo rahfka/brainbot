@@ -1,5 +1,8 @@
+import json
 import os
 import random
+from typing import Any
+
 import httpx
 import db
 import security
@@ -44,7 +47,28 @@ async def _find_available_provider() -> str | None:
     return None
 
 
-async def generate_response(prompt: str, provider: str = "auto", model: str | None = None) -> str:
+def _build_system_prompt(context: dict[str, Any] | None) -> str:
+    base = (
+        "Tu es le Cerveau central de BrainBot. Tu réponds en français de manière précise, "
+        "structurée et directement centrée sur le bot ou le sujet demandé par l'utilisateur. "
+        "Si l'utilisateur pose une question sur un bot précis (ex. Crypto, ActuTV, BMED), "
+        "appuie-toi en priorité sur les données réelles fournies dans le contexte ci-dessous "
+        "et indique clairement ce qui est actif ou en attente sans inventer de chiffres."
+    )
+    if not context:
+        return base
+    compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
+    if len(compact_ctx) > 6000:
+        compact_ctx = compact_ctx[:6000] + "..."
+    return f"{base}\n\n[CONTEXTE TEMPS RÉEL DES BOTS]\n{compact_ctx}"
+
+
+async def generate_response(
+    prompt: str,
+    provider: str = "auto",
+    model: str | None = None,
+    context: dict[str, Any] | None = None,
+) -> str:
     provider = (provider or "auto").strip().lower()
 
     if provider == "auto":
@@ -56,27 +80,34 @@ async def generate_response(prompt: str, provider: str = "auto", model: str | No
 
     if not keys:
         raise Exception(
-            f"Aucune clé API trouvée pour '{provider}'. Ajoute-la via le noyau CORE sur l'accueil."
+            f"Aucune clé API trouvée pour '{provider}'. Ajoute-la via le noyau sur l'accueil."
         )
 
     random.shuffle(keys)
     erreurs: list[str] = []
+    system_prompt = _build_system_prompt(context)
 
     for key in keys:
         try:
-            return await _call_openai_format(provider, key, prompt, resolved_model)
+            return await _call_openai_format(provider, key, prompt, resolved_model, system_prompt)
         except Exception as e:
             erreurs.append(str(e))
             continue
 
     try:
-        return await _call_ollama(prompt, resolved_model)
+        return await _call_ollama(prompt, resolved_model, system_prompt)
     except Exception:
         err_details = " | ".join(erreurs)
         raise Exception(f"Les clés {provider} ont échoué. Détail : {err_details}")
 
 
-async def _call_openai_format(provider: str, key: str, prompt: str, model: str) -> str:
+async def _call_openai_format(
+    provider: str,
+    key: str,
+    prompt: str,
+    model: str,
+    system_prompt: str,
+) -> str:
     url = PROVIDER_URLS.get(provider, PROVIDER_URLS["openai"])
     headers = {
         "Authorization": f"Bearer {key}",
@@ -84,7 +115,7 @@ async def _call_openai_format(provider: str, key: str, prompt: str, model: str) 
     }
     if provider == "openrouter":
         headers["HTTP-Referer"] = "https://brainbot.local"
-        headers["X-Title"] = "BrainBot Cerveau"
+        headers["X-Title"] = "BrainBot Chat"
 
     async with httpx.AsyncClient() as client:
         response = await client.post(
@@ -93,13 +124,7 @@ async def _call_openai_format(provider: str, key: str, prompt: str, model: str) 
             json={
                 "model": model,
                 "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Tu es le Cerveau de BrainBot, un assistant clair, réactif et direct "
-                            "qui aide l'utilisateur à piloter ses bots et analyser ses données."
-                        ),
-                    },
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
                 ],
             },
@@ -113,7 +138,7 @@ async def _call_openai_format(provider: str, key: str, prompt: str, model: str) 
         return data["choices"][0]["message"]["content"]
 
 
-async def _call_ollama(prompt: str, model: str) -> str:
+async def _call_ollama(prompt: str, model: str, system_prompt: str) -> str:
     ollama_url = os.environ.get("OLLAMA_URL")
     if not ollama_url:
         raise Exception("Ollama non configuré.")
@@ -123,7 +148,10 @@ async def _call_ollama(prompt: str, model: str) -> str:
             ollama_url,
             json={
                 "model": model if model else "llama3",
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt},
+                ],
             },
             timeout=120.0,
         )
