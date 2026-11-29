@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -8,7 +8,7 @@ import db
 import llm_manager
 import security
 
-# NOUVEAU : On importe le manager et les routes du bot crypto
+# On importe le manager et les routes du bot crypto
 from bots.registry import manager
 from bots.crypto import router as crypto_router
 
@@ -26,7 +26,7 @@ async def lifespan(app):
 app = FastAPI(title="Cerveau", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# NOUVEAU : On branche les routes du bot crypto (ex: /api/crypto/webhook)
+# On branche les routes HTTP du bot crypto
 app.include_router(crypto_router, prefix="/api/crypto", tags=["Crypto Bot"])
 
 
@@ -228,7 +228,6 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
         return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
 
 
-# --- ROUTE : PARTAGE DE CLÉS API POUR LES BOTS ---
 @app.get("/api/bots/request-key")
 async def request_key(provider: str):
     pool = db.get_pool()
@@ -244,8 +243,21 @@ async def request_key(provider: str):
         return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider}'."}
 
 
-# --- ROUTE : ÉVÉNEMENT GÉNÉRIQUE POUR TOUS LES AUTRES BOTS ---
 @app.post("/api/bots/{bot_name}/event")
 async def bot_generic_event(bot_name: str, data: dict):
     manager.record_bot_event(bot_name, data)
     return {"status": "ok", "bot": bot_name}
+
+
+# ---------- WebSocket (Temps réel global) ----------
+
+@app.websocket("/ws/crypto")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+    except Exception:
+        manager.disconnect(websocket)
