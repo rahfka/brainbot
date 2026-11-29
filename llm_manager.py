@@ -4,7 +4,6 @@ import random
 import db
 import security
 
-# Liste des URLs des fournisseurs compatibles avec le format OpenAI
 PROVIDER_URLS = {
     "openai": "https://api.openai.com/v1/chat/completions",
     "groq": "https://api.groq.com/openai/v1/chat/completions",
@@ -14,36 +13,39 @@ PROVIDER_URLS = {
 }
 
 async def get_keys_for_provider(provider: str) -> list[str]:
-    """Récupère et déchiffre toutes les clés d'un fournisseur."""
     pool = db.get_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch("SELECT encrypted_key FROM api_keys WHERE provider = $1", provider)
+        # On s'assure que le nom est en minuscules et sans espaces
+        rows = await conn.fetch("SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1", provider)
     return [security.decrypt(r['encrypted_key']) for r in rows]
 
 async def generate_response(prompt: str, provider: str = "openai", model: str = "gpt-4o-mini") -> str:
-    """Génère une réponse en utilisant la rotation de clés et le fallback Ollama."""
+    provider = provider.strip().lower()
     keys = await get_keys_for_provider(provider)
     
-    if keys:
-        # Mélange les clés pour répartir la charge (load balancing)
-        random.shuffle(keys)
-        
-        for key in keys:
-            try:
-                return await _call_openai_format(provider, key, prompt, model)
-            except Exception as e:
-                print(f"⚠️ Échec avec une clé {provider} : {e}")
-                continue  # Passe à la clé suivante
-                
-    # Si aucune clé n'a fonctionné ou s'il n'y en a pas, on bascule sur Ollama
-    print(f"🔄 Basculement sur Ollama pour le prompt...")
+    if not keys:
+        raise Exception(f"Aucune clé API trouvée pour le fournisseur '{provider}'. Vérifie que tu l'as bien ajoutée dans l'onglet Clés API.")
+
+    random.shuffle(keys)
+    erreurs = []
+    
+    for key in keys:
+        try:
+            return await _call_openai_format(provider, key, prompt, model)
+        except Exception as e:
+            erreurs.append(str(e))
+            continue
+            
+    # Si on est là, c'est que toutes les clés ont échoué.
+    # On essaie Ollama (qui va probablement échouer si on est sur Render sans tunnel)
     try:
         return await _call_ollama(prompt, model)
     except Exception as e:
-        raise Exception(f"Échec total : Plus aucune clé API ne fonctionne et Ollama est injoignable. Détail : {e}")
+        # On affiche les VRAIES erreurs des clés API maintenant !
+        err_details = " | ".join(erreurs)
+        raise Exception(f"Les clés {provider} ont échoué. Détail exact : {err_details}")
 
 async def _call_openai_format(provider: str, key: str, prompt: str, model: str) -> str:
-    """Appelle une API standard (OpenAI, Groq, DeepSeek...)."""
     url = PROVIDER_URLS.get(provider, PROVIDER_URLS["openai"])
     
     async with httpx.AsyncClient() as client:
@@ -56,15 +58,19 @@ async def _call_openai_format(provider: str, key: str, prompt: str, model: str) 
             },
             timeout=30.0
         )
-        response.raise_for_status()
+        
+        # C'EST ICI QU'ON CAPTURE LA VRAIE ERREUR
+        if response.status_code != 200:
+            raise Exception(f"Erreur API ({response.status_code}): {response.text}")
+            
         data = response.json()
         return data["choices"][0]["message"]["content"]
 
 async def _call_ollama(prompt: str, model: str) -> str:
-    """Appelle une instance Ollama locale (via son API compatible OpenAI)."""
-    # On cherche une variable d'environnement OLLAMA_URL, sinon on suppose que c'est local
-    ollama_url = os.environ.get("OLLAMA_URL", "http://localhost:11434/v1/chat/completions")
-    
+    ollama_url = os.environ.get("OLLAMA_URL")
+    if not ollama_url:
+        raise Exception("Ollama non configuré (variable OLLAMA_URL absente sur Render).")
+        
     async with httpx.AsyncClient() as client:
         response = await client.post(
             ollama_url,
@@ -72,8 +78,9 @@ async def _call_ollama(prompt: str, model: str) -> str:
                 "model": model if model else "llama3",
                 "messages": [{"role": "user", "content": prompt}]
             },
-            timeout=120.0 # Ollama peut être lent sur mobile
+            timeout=120.0
         )
-        response.raise_for_status()
+        if response.status_code != 200:
+            raise Exception(f"Erreur Ollama ({response.status_code}): {response.text}")
         data = response.json()
         return data["choices"][0]["message"]["content"]
