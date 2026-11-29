@@ -263,6 +263,56 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
         raise HTTPException(500, str(e))
 
 
+# --- NOUVELLE ROUTE POUR LE CHAT ---
+@app.post("/api/chat")
+async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
+    provider = (body.provider or "auto").strip().lower()
+    context = {
+        "bots_state": manager.bots_state,
+        "last_crypto_scan": manager.last_scan,
+        "last_crypto_balance": manager.last_balance,
+    }
+    
+    # On ajoute un contexte système pour que l'IA sache qui elle est
+    prompt_avec_contexte = (
+        "Tu es BrainBot, l'IA centrale qui surveille et gère les bots de l'utilisateur. "
+        "Tes bots actuels sont : Crypto (Hyperliquid), ActuTV (articles) et BMED (pronostics). "
+        "Réponds de manière amicale, professionnelle et directe. Voici l'état actuel des bots : "
+        f"{context}\n\n"
+        f"Question de l'utilisateur : {body.prompt}"
+    )
+    
+    try:
+        response = await llm_manager.generate_response(
+            prompt_avec_contexte,
+            provider=provider,
+            context=context,
+        )
+        return {"response": response, "provider": provider}
+    except Exception as e:
+        return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
+
+
+# --- NOUVELLE ROUTE : PARTAGE DE CLÉS API POUR LES BOTS ---
+@app.get("/api/bots/request-key")
+async def request_key(provider: str):
+    """Permet à un bot externe de récupérer une clé API si la sienne est épuisée."""
+    pool = db.get_pool()
+    async with pool.acquire() as conn:
+        # On prend une clé au hasard pour ce fournisseur
+        row = await conn.fetchrow(
+            "SELECT encrypted_key FROM api_keys WHERE provider = $1 ORDER BY RANDOM() LIMIT 1",
+            provider.strip().lower()
+        )
+    if row:
+        decrypted = security.decrypt(row["encrypted_key"])
+        return {"status": "ok", "key": decrypted}
+    else:
+        return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider}'."}
+
+
+# ---------- WebSockets & Webhooks ----------
+
 @app.websocket("/ws/crypto")
 async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
