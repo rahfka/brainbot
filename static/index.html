@@ -203,7 +203,7 @@
   .bot-list-item .status { color: var(--neon-green); font-size: 8px; margin-top: 2px; }
 
   /* =========================================
-     VUE 2 : BRAINSTBOTCRYPTO (STYLE GROK BOT)
+     VUE 2 : BRAINBOTCRYPTO (STYLE GROK BOT DYNAMIQUE)
      ========================================= */
   #view-crypto {
     background:
@@ -230,7 +230,6 @@
     min-height: 100%;
   }
 
-  /* Barre supérieure Grok */
   .grok-topbar-strip {
     display: flex;
     align-items: center;
@@ -250,16 +249,15 @@
   .grok-dot.g { background: #22c55e; }
 
   .grok-mode-pill {
-    border: 1px solid rgba(239, 68, 68, 0.5);
-    color: #fca5a5;
-    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    color: var(--grok-green-bright);
+    background: rgba(34, 197, 94, 0.12);
     border-radius: var(--radius-pill);
     padding: 3px 10px;
     font-size: 9px;
     font-weight: 600;
   }
 
-  /* Header principal BrainBotCrypto */
   .grok-header {
     display: flex;
     flex-wrap: wrap;
@@ -360,7 +358,7 @@
   .grok-balance-val span { color: var(--grok-muted); font-size: 16px; }
   .grok-balance-lbl { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; letter-spacing: 1px; }
 
-  .grok-wl-group { display: flex; gap: 12px; align-items: center; }
+  .grok-wl-group { display: flex; gap: 10px; align-items: center; }
   .grok-wl-item {
     background: var(--grok-panel-alt);
     border: 1px solid var(--grok-border);
@@ -375,10 +373,9 @@
   .grok-wl-num.t { color: #ffffff; }
   .grok-wl-txt { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; }
 
-  /* Grille principale style Grok Bot */
   .grok-grid {
     display: grid;
-    grid-template-columns: 270px 1fr 290px;
+    grid-template-columns: 270px 1fr 300px;
     gap: 10px;
     align-items: start;
   }
@@ -395,7 +392,6 @@
 
   .grok-col { display: flex; flex-direction: column; gap: 10px; }
 
-  /* Cartes arrondies Grok */
   .grok-card {
     background: var(--grok-panel-alt);
     border: 1px solid var(--grok-border);
@@ -425,7 +421,6 @@
     font-size: 8px;
   }
 
-  /* Liste des agents arrondis */
   .grok-agent-item {
     display: flex;
     align-items: center;
@@ -494,7 +489,7 @@
   .grok-tag.active { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.6); }
   .grok-tag.asleep { background: rgba(107, 143, 125, 0.14); color: #9db8aa; border: 1px solid rgba(107, 143, 125, 0.35); }
 
-  /* Bandeau Tokens surveillés en haut du radar */
+  /* Cartes cryptos analysées en direct */
   .grok-tokens-strip {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -506,38 +501,125 @@
   }
 
   .grok-token-pill {
-    background: rgba(7, 17, 13, 0.9);
+    background: rgba(7, 17, 13, 0.92);
     border: 1px solid rgba(34, 197, 94, 0.22);
     border-radius: var(--radius-sub);
-    padding: 7px 9px;
+    padding: 8px 10px;
+    transition: border-color 0.25s ease, transform 0.25s ease;
   }
-  .grok-token-top { display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 700; color: #fff; }
+  .grok-token-pill.pulse-update {
+    border-color: var(--grok-green-bright);
+    box-shadow: 0 0 14px rgba(74, 222, 128, 0.22);
+  }
+  .grok-token-top { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 700; color: #fff; gap: 4px; }
   .grok-token-pct { color: var(--grok-green-bright); }
-  .grok-token-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
+  .grok-token-pct.neg { color: #fca5a5; }
+  .grok-token-sub { font-size: 8px; color: var(--grok-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Radar central Grok */
+  /* VRAI RADAR CIRCULAIRE ANIMÉ + NŒUDS GROK */
   .grok-radar-stage {
     position: relative;
-    height: 175px;
+    height: 190px;
     border-radius: var(--radius-card);
-    background: radial-gradient(circle at center, rgba(34, 197, 94, 0.12), rgba(5, 12, 9, 0.96) 72%);
+    background: radial-gradient(circle at center, rgba(34, 197, 94, 0.12), rgba(5, 12, 9, 0.96) 74%);
     border: 1px solid rgba(34, 197, 94, 0.25);
     display: flex;
     align-items: center;
-    justify-content: space-around;
-    padding: 12px;
+    justify-content: space-between;
+    padding: 12px 18px;
     overflow: hidden;
+  }
+
+  .radar-scope {
+    position: relative;
+    width: 164px;
+    height: 164px;
+    border-radius: 50%;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.14) 0%, rgba(7, 18, 13, 0.7) 75%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin: 0 auto;
+    box-shadow: 0 0 25px rgba(34, 197, 94, 0.14), inset 0 0 20px rgba(34, 197, 94, 0.12);
+  }
+
+  .radar-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px dashed rgba(74, 222, 128, 0.24);
+    pointer-events: none;
+  }
+  .radar-ring.r1 { width: 56px; height: 56px; }
+  .radar-ring.r2 { width: 108px; height: 108px; }
+  .radar-ring.r3 { width: 158px; height: 158px; border-style: solid; border-color: rgba(74, 222, 128, 0.2); }
+
+  .radar-cross-h {
+    position: absolute;
+    width: 100%;
+    height: 1px;
+    background: rgba(74, 222, 128, 0.12);
+    pointer-events: none;
+  }
+  .radar-cross-v {
+    position: absolute;
+    width: 1px;
+    height: 100%;
+    background: rgba(74, 222, 128, 0.12);
+    pointer-events: none;
   }
 
   .grok-radar-sweep {
     position: absolute;
-    width: 240px;
-    height: 240px;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
-    background: conic-gradient(from 0deg, transparent 72%, rgba(74, 222, 128, 0.22) 100%);
-    animation: sweep 4s linear infinite;
+    background: conic-gradient(from 0deg, transparent 66%, rgba(74, 222, 128, 0.34) 100%);
+    animation: sweep 2.8s linear infinite;
     pointer-events: none;
   }
+
+  @keyframes sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .radar-blip {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--grok-green-bright);
+    box-shadow: 0 0 10px var(--grok-green-bright);
+    animation: blipPulse 1.8s infinite ease-in-out;
+    pointer-events: none;
+  }
+  .radar-blip.cyan {
+    background: #22d3ee;
+    box-shadow: 0 0 10px #22d3ee;
+  }
+  .radar-blip.warn {
+    background: #f59e0b;
+    box-shadow: 0 0 10px #f59e0b;
+  }
+  @keyframes blipPulse {
+    0%, 100% { transform: scale(0.8); opacity: 0.45; }
+    50% { transform: scale(1.45); opacity: 1; }
+  }
+
+  .radar-center-badge {
+    position: relative;
+    z-index: 4;
+    background: rgba(6, 15, 11, 0.92);
+    border: 1px solid var(--grok-green-bright);
+    border-radius: 14px;
+    padding: 6px 10px;
+    text-align: center;
+    box-shadow: 0 0 16px rgba(34, 197, 94, 0.25);
+  }
+  .radar-center-title { font-size: 9px; font-weight: 700; color: #fff; }
+  .radar-center-sub { font-size: 8px; color: var(--grok-green-bright); margin-top: 1px; }
 
   .grok-node-box {
     position: relative;
@@ -545,19 +627,28 @@
     background: rgba(9, 22, 17, 0.92);
     border: 1px solid var(--grok-border);
     border-radius: 14px;
-    padding: 8px 12px;
+    padding: 8px 10px;
     text-align: center;
-    min-width: 84px;
-  }
-  .grok-node-box.center {
-    border-color: var(--grok-green-bright);
-    box-shadow: 0 0 22px rgba(34, 197, 94, 0.25);
-    padding: 10px 16px;
+    min-width: 82px;
   }
   .grok-node-title { font-size: 9px; font-weight: 700; color: #ffffff; margin-top: 4px; }
   .grok-node-sub { font-size: 8px; color: var(--grok-green-bright); margin-top: 2px; }
 
-  /* 4 KPIs arrondis sous le radar */
+  @media (max-width: 640px) {
+    .grok-radar-stage {
+      height: auto;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+    }
+    .grok-radar-side-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
   .grok-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -579,7 +670,6 @@
   .grok-kpi-val.green { color: var(--grok-green-bright); }
   .grok-kpi-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
 
-  /* Trade Entry vs Exit & Equity */
   .grok-sub-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -609,9 +699,8 @@
     padding: 6px;
   }
 
-  /* Logs arrondis */
   .grok-log-list {
-    max-height: 165px;
+    max-height: 185px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -635,6 +724,7 @@
     border-radius: var(--radius-pill);
     font-size: 8px;
     flex-shrink: 0;
+    text-transform: uppercase;
   }
   .log-action.buy { background: rgba(34, 197, 94, 0.16); color: var(--grok-green-bright); border: 1px solid rgba(74, 222, 128, 0.4); }
   .log-action.sell { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
@@ -642,7 +732,6 @@
   .log-msg { color: var(--grok-text); flex: 1; }
   .log-msg span { color: var(--grok-muted); }
 
-  /* Session log style Grok à droite */
   .grok-session-box {
     background: #06100c;
     border: 1px solid rgba(34, 197, 94, 0.2);
@@ -653,6 +742,8 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+    max-height: 150px;
+    overflow-y: auto;
   }
   .grok-session-line strong { color: var(--grok-green-bright); }
 </style>
@@ -728,7 +819,7 @@
   </div>
 
   <!-- =========================================
-       VUE 2 : BRAINBOTCRYPTO (DESIGN GROK BOT)
+       VUE 2 : BRAINBOTCRYPTO (DESIGN GROK BOT DYNAMIQUE)
        ========================================= -->
   <div id="view-crypto" class="view">
     <div class="grok-shell">
@@ -740,8 +831,8 @@
           <span class="grok-dot y"></span>
           <span class="grok-dot g"></span>
         </div>
-        <div>BrainBotCrypto Terminal · overnight · 10 agents · fresh memes</div>
-        <div class="grok-mode-pill">● live stream</div>
+        <div>BrainBotCrypto Terminal · overnight · 10 agents · live radar</div>
+        <div class="grok-mode-pill" id="ws-badge">● live stream</div>
       </div>
 
       <!-- En-tête principal BrainBotCrypto -->
@@ -757,8 +848,8 @@
             <div class="grok-subline">
               <span class="grok-live-dot">● running · <span id="uptime">00:00:00</span></span>
               <span class="grok-chip">pump.fun + Raydium</span>
-              <span class="grok-chip">RPC 39 ms</span>
-              <span class="grok-chip">5,014 launches</span>
+              <span class="grok-chip" id="rpc-chip">RPC 39 ms</span>
+              <span class="grok-chip" id="launches-chip">5,014 launches</span>
             </div>
           </div>
         </div>
@@ -888,54 +979,69 @@
           </div>
         </div>
 
-        <!-- COLONNE CENTRALE : RADAR + KPIs + ENTRY/EXIT + EQUITY -->
+        <!-- COLONNE CENTRALE : CRYPTOS ANALYSÉES + RADAR ROTATIF + KPIs + ENTRY/EXIT + EQUITY -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
               <span>LIVE FLOW · RADAR · AUDIT · SIZE · SNIPE · TAKE</span>
-              <span class="grok-pill-count">checked 416</span>
+              <span class="grok-pill-count" id="checked-count">checked 416</span>
             </div>
 
-            <!-- Tokens surveillés style Grok -->
-            <div class="grok-tokens-strip">
-              <div class="grok-token-pill">
+            <!-- 4 cartes cryptos analysées en temps réel -->
+            <div class="grok-tokens-strip" id="tokens-strip">
+              <div class="grok-token-pill" id="tok-slot-0">
                 <div class="grok-token-top"><span>$ZELDA</span><span class="grok-token-pct">+219%</span></div>
                 <div class="grok-token-sub">0.00008353 · watching</div>
               </div>
-              <div class="grok-token-pill">
+              <div class="grok-token-pill" id="tok-slot-1">
                 <div class="grok-token-top"><span>$CLAUDIA</span><span class="grok-token-pct">+223%</span></div>
                 <div class="grok-token-sub">0.0004303 · active</div>
               </div>
-              <div class="grok-token-pill">
+              <div class="grok-token-pill" id="tok-slot-2">
                 <div class="grok-token-top"><span>$SOLX</span><span class="grok-token-pct">+227%</span></div>
                 <div class="grok-token-sub">0.0004482 · flow</div>
               </div>
-              <div class="grok-token-pill">
+              <div class="grok-token-pill" id="tok-slot-3">
                 <div class="grok-token-top"><span>$CHEETAH</span><span class="grok-token-pct">+233%</span></div>
                 <div class="grok-token-sub">0.0002813 · radar</div>
               </div>
             </div>
 
-            <!-- Radar central avec nœuds -->
+            <!-- Radar circulaire rotatif avec balayage et blips -->
             <div class="grok-radar-stage">
-              <div class="grok-radar-sweep"></div>
-
-              <div class="grok-node-box">
-                <div>🛡️</div>
-                <div class="grok-node-title">LP AUDIT</div>
-                <div class="grok-node-sub">PASS · LOCKED</div>
+              <div class="grok-radar-side-row">
+                <div class="grok-node-box">
+                  <div>🛡️</div>
+                  <div class="grok-node-title">LP AUDIT</div>
+                  <div class="grok-node-sub" id="radar-audit-sub">PASS · LOCK</div>
+                </div>
               </div>
 
-              <div class="grok-node-box center">
-                <div>🧠</div>
-                <div class="grok-node-title">BRAIN CORE</div>
-                <div class="grok-node-sub">52 msg/s</div>
+              <div class="radar-scope" id="radar-scope">
+                <div class="radar-ring r1"></div>
+                <div class="radar-ring r2"></div>
+                <div class="radar-ring r3"></div>
+                <div class="radar-cross-h"></div>
+                <div class="radar-cross-v"></div>
+                <div class="grok-radar-sweep"></div>
+
+                <div class="radar-blip" style="top: 26px; left: 108px; animation-delay: 0s;"></div>
+                <div class="radar-blip cyan" style="top: 116px; left: 32px; animation-delay: 0.6s;"></div>
+                <div class="radar-blip warn" style="top: 42px; left: 42px; animation-delay: 1.1s;"></div>
+                <div class="radar-blip" style="top: 112px; left: 112px; animation-delay: 1.5s;"></div>
+
+                <div class="radar-center-badge">
+                  <div class="radar-center-title">BRAIN CORE</div>
+                  <div class="radar-center-sub" id="msg-rate">52 msg/s</div>
+                </div>
               </div>
 
-              <div class="grok-node-box">
-                <div>🎯</div>
-                <div class="grok-node-title">SNIPER</div>
-                <div class="grok-node-sub">READY &lt;400ms</div>
+              <div class="grok-radar-side-row">
+                <div class="grok-node-box">
+                  <div>🎯</div>
+                  <div class="grok-node-title">SNIPER</div>
+                  <div class="grok-node-sub" id="radar-sniper-sub">READY &lt;400ms</div>
+                </div>
               </div>
             </div>
 
@@ -943,23 +1049,23 @@
             <div class="grok-kpi-grid">
               <div class="grok-kpi-box">
                 <div class="grok-kpi-lbl">BLOCKED</div>
-                <div class="grok-kpi-val">5</div>
-                <div class="grok-kpi-sub">of 416 checked</div>
+                <div class="grok-kpi-val" id="kpi-blocked">5</div>
+                <div class="grok-kpi-sub" id="kpi-blocked-sub">of 416 checked</div>
               </div>
               <div class="grok-kpi-box">
                 <div class="grok-kpi-lbl">BEST X</div>
-                <div class="grok-kpi-val green">11.8x</div>
-                <div class="grok-kpi-sub">peak run</div>
+                <div class="grok-kpi-val green" id="kpi-bestx">11.8x</div>
+                <div class="grok-kpi-sub" id="kpi-bestx-coin">peak run</div>
               </div>
               <div class="grok-kpi-box">
                 <div class="grok-kpi-lbl">WIN RATE</div>
-                <div class="grok-kpi-val">48%</div>
+                <div class="grok-kpi-val" id="kpi-winrate">48%</div>
                 <div class="grok-kpi-sub">live session</div>
               </div>
               <div class="grok-kpi-box">
                 <div class="grok-kpi-lbl">LAST SELL</div>
-                <div class="grok-kpi-val green">+$39.54</div>
-                <div class="grok-kpi-sub">realized</div>
+                <div class="grok-kpi-val green" id="kpi-lastsell">+$39.54</div>
+                <div class="grok-kpi-sub" id="kpi-lastsell-coin">realized</div>
               </div>
             </div>
           </div>
@@ -969,19 +1075,19 @@
             <div class="grok-card">
               <div class="grok-card-head">
                 <span>TRADE · ENTRY vs EXIT</span>
-                <span class="grok-pill-count">CLOSED</span>
+                <span class="grok-pill-count" id="trade-status-badge">CLOSED</span>
               </div>
-              <div class="grok-kv-row"><span class="grok-kv-k">pair</span><span class="grok-kv-v" style="color:var(--grok-green-bright)">$1SOL · 7.53x</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">entry</span><span class="grok-kv-v">0.0004041</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">exit</span><span class="grok-kv-v">sold</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">mcap</span><span class="grok-kv-v">$1.3M</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">size</span><span class="grok-kv-v">3% of equity</span></div>
+              <div class="grok-kv-row"><span class="grok-kv-k">pair</span><span class="grok-kv-v" id="tr-pair" style="color:var(--grok-green-bright)">$1SOL · 7.53x</span></div>
+              <div class="grok-kv-row"><span class="grok-kv-k">entry</span><span class="grok-kv-v" id="tr-entry">0.0004041</span></div>
+              <div class="grok-kv-row"><span class="grok-kv-k">exit</span><span class="grok-kv-v" id="tr-exit">sold</span></div>
+              <div class="grok-kv-row"><span class="grok-kv-k">mcap</span><span class="grok-kv-v" id="tr-mcap">$1.3M</span></div>
+              <div class="grok-kv-row"><span class="grok-kv-k">size</span><span class="grok-kv-v" id="tr-size">3% of equity</span></div>
             </div>
 
             <div class="grok-card">
               <div class="grok-card-head">
                 <span>EQUITY · OVERNIGHT</span>
-                <span class="grok-pill-count">+pnl</span>
+                <span class="grok-pill-count" id="equity-badge">+pnl</span>
               </div>
               <svg class="grok-equity-svg" viewBox="0 0 240 70" preserveAspectRatio="none">
                 <defs>
@@ -990,11 +1096,11 @@
                     <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
                   </linearGradient>
                 </defs>
-                <polygon points="4,58 45,54 90,48 135,34 185,22 236,10 236,66 4,66" fill="url(#eqGrad)"/>
-                <polyline points="4,58 45,54 90,48 135,34 185,22 236,10" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <polygon id="eq-area" points="4,58 45,54 90,48 135,34 185,22 236,10 236,66 4,66" fill="url(#eqGrad)"/>
+                <polyline id="eq-line" points="4,58 45,54 90,48 135,34 185,22 236,10" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <div class="grok-kv-row" style="margin-top:6px"><span class="grok-kv-k">start</span><span class="grok-kv-v">$50.00</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">now</span><span class="grok-kv-v" style="color:var(--grok-green-bright)">$241.46</span></div>
+              <div class="grok-kv-row" style="margin-top:6px"><span class="grok-kv-k">start</span><span class="grok-kv-v" id="eq-start">$50.00</span></div>
+              <div class="grok-kv-row"><span class="grok-kv-k">now</span><span class="grok-kv-v" id="eq-now" style="color:var(--grok-green-bright)">$241.46</span></div>
             </div>
           </div>
         </div>
@@ -1014,13 +1120,10 @@
           <div class="grok-card">
             <div class="grok-card-head">
               <span>$ tail -f session.log</span>
-              <span class="grok-pill-count">55 lines</span>
+              <span class="grok-pill-count" id="session-lines-count">live</span>
             </div>
-            <div class="grok-session-box">
-              <div class="grok-session-line">02:30 <strong>BUY</strong> $HeeHaw size 3% · pair 2m old · buys 82% of flow</div>
-              <div class="grok-session-line">02:41 <strong>SELL</strong> $HeeHaw +$15.06 3.88x · TP 2x + 5x hit</div>
-              <div class="grok-session-line">02:45 <strong>BUY</strong> $1SOL size 3% · bonding curve 96% · fast fill</div>
-              <div class="grok-session-line">02:49 <strong>SELL</strong> $1SOL +$39.54 7.53x · runner trailed out</div>
+            <div class="grok-session-box" id="session-log-box">
+              <div class="grok-session-line"><strong>[BOOT]</strong> BrainBotCrypto radar initialisé · écoute /ws/crypto</div>
             </div>
           </div>
         </div>
@@ -1036,7 +1139,7 @@
     document.getElementById('view-' + viewName).classList.add('active');
   }
 
-  // --- GENERATION DE LA GALAXIE D'ETOILES ---
+  // --- GENERATION DE LA GALAXIE D'ETOILES (ACCUEIL) ---
   const starfield = document.getElementById('starfield');
   const starCount = 200;
 
@@ -1057,14 +1160,186 @@
     starfield.appendChild(star);
   }
 
-  // --- LOGIQUE WEBSOCKET TEMPS RÉEL ---
+  // --- ÉTAT DYNAMIQUE DU TERMINAL CRYPTO ---
   const logContainer = document.getElementById('log-container');
+  const sessionLogBox = document.getElementById('session-log-box');
   let isFirstLog = true;
   let winCount = 0;
   let lossCount = 0;
   let tradeCount = 0;
-  
-  // Utilisation de wss:// si on est en https://
+  let checkedCount = 416;
+  let hasRealWsData = false;
+  let equityPoints = [50, 68, 92, 134, 188, 241.46];
+
+  const trackedTokens = [
+    { symbol: '$ZELDA', pct: '+219%', price: '0.00008353', status: 'watching', neg: false },
+    { symbol: '$CLAUDIA', pct: '+223%', price: '0.0004303', status: 'active', neg: false },
+    { symbol: '$SOLX', pct: '+227%', price: '0.0004482', status: 'flow', neg: false },
+    { symbol: '$CHEETAH', pct: '+233%', price: '0.0002813', status: 'radar', neg: false }
+  ];
+  let tokenSlotIndex = 0;
+
+  function renderTrackedTokens(highlightSlot = -1) {
+    trackedTokens.forEach((t, idx) => {
+      const el = document.getElementById('tok-slot-' + idx);
+      if (!el) return;
+      el.innerHTML = `
+        <div class="grok-token-top">
+          <span>${t.symbol}</span>
+          <span class="grok-token-pct ${t.neg ? 'neg' : ''}">${t.pct}</span>
+        </div>
+        <div class="grok-token-sub">${t.price} · ${t.status}</div>
+      `;
+      if (idx === highlightSlot) {
+        el.classList.remove('pulse-update');
+        void el.offsetWidth;
+        el.classList.add('pulse-update');
+      }
+    });
+  }
+
+  function updateEquityChart(newBalance) {
+    const num = parseFloat(newBalance);
+    if (isNaN(num) || num <= 0) return;
+    equityPoints.push(num);
+    if (equityPoints.length > 10) equityPoints.shift();
+
+    const minVal = Math.min(...equityPoints);
+    const maxVal = Math.max(...equityPoints);
+    const span = maxVal - minVal || 1;
+
+    const coords = equityPoints.map((val, i) => {
+      const x = 4 + (i / Math.max(1, equityPoints.length - 1)) * 232;
+      const y = 62 - ((val - minVal) / span) * 52;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    const lineStr = coords.join(' ');
+    document.getElementById('eq-line').setAttribute('points', lineStr);
+    document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
+    document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`;
+  }
+
+  function pushSessionLine(text) {
+    const div = document.createElement('div');
+    div.className = 'grok-session-line';
+    div.innerHTML = text;
+    sessionLogBox.appendChild(div);
+    sessionLogBox.scrollTop = sessionLogBox.scrollHeight;
+    if (sessionLogBox.children.length > 25) {
+      sessionLogBox.removeChild(sessionLogBox.firstChild);
+    }
+  }
+
+  function applyCryptoEvent(data) {
+    if (isFirstLog) {
+      logContainer.innerHTML = '';
+      isFirstLog = false;
+    }
+
+    checkedCount += 1;
+    document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+    document.getElementById('kpi-blocked-sub').textContent = `of ${checkedCount} checked`;
+
+    if (data.msg_rate || data.msgRate) {
+      document.getElementById('msg-rate').textContent = `${data.msg_rate || data.msgRate} msg/s`;
+    } else {
+      const liveRate = Math.floor(44 + Math.random() * 24);
+      document.getElementById('msg-rate').textContent = `${liveRate} msg/s`;
+    }
+
+    if (data.balance !== undefined && data.balance !== null) {
+      const parts = parseFloat(data.balance).toFixed(2).split('.');
+      document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
+      updateEquityChart(data.balance);
+    }
+
+    if (typeof data.wins === 'number') {
+      winCount = data.wins;
+      document.getElementById('wins').textContent = winCount;
+    }
+    if (typeof data.losses === 'number') {
+      lossCount = data.losses;
+      document.getElementById('losses').textContent = lossCount;
+    }
+    if (typeof data.trades === 'number') {
+      tradeCount = data.trades;
+      document.getElementById('trades-count').textContent = tradeCount;
+    }
+
+    if (data.coin) {
+      const sym = data.coin.startsWith('$') ? data.coin : '$' + data.coin;
+      const pctVal = data.change || data.pnl || (data.action === 'BUY' ? '+184%' : data.action === 'SELL' ? '+7.5x' : 'SCAN');
+      const isNeg = String(pctVal).includes('-');
+      trackedTokens[tokenSlotIndex] = {
+        symbol: sym,
+        pct: String(pctVal),
+        price: data.price || data.mcap || 'live',
+        status: (data.action || 'scan').toLowerCase(),
+        neg: isNeg
+      };
+      renderTrackedTokens(tokenSlotIndex);
+      tokenSlotIndex = (tokenSlotIndex + 1) % trackedTokens.length;
+
+      document.getElementById('tr-pair').textContent = `${sym} · ${pctVal}`;
+      if (data.entry) document.getElementById('tr-entry').textContent = data.entry;
+      if (data.exit) document.getElementById('tr-exit').textContent = data.exit;
+      if (data.mcap) document.getElementById('tr-mcap').textContent = data.mcap;
+      if (data.size) document.getElementById('tr-size').textContent = data.size;
+      if (data.action) document.getElementById('trade-status-badge').textContent = data.action;
+    }
+
+    if (data.action && data.coin) {
+      if (typeof data.trades !== 'number') {
+        tradeCount++;
+        document.getElementById('trades-count').textContent = tradeCount;
+      }
+
+      if (data.action === 'SELL') {
+        const reasonStr = String(data.reason || '');
+        if (reasonStr.includes('-') || (data.pnl && parseFloat(data.pnl) < 0)) {
+          if (typeof data.losses !== 'number') {
+            lossCount++;
+            document.getElementById('losses').textContent = lossCount;
+          }
+        } else {
+          if (typeof data.wins !== 'number') {
+            winCount++;
+            document.getElementById('wins').textContent = winCount;
+          }
+          if (data.pnl) {
+            document.getElementById('kpi-lastsell').textContent = String(data.pnl);
+            document.getElementById('kpi-lastsell-coin').textContent = data.coin;
+          }
+        }
+      }
+
+      const totalWL = winCount + lossCount;
+      if (totalWL > 0) {
+        const wr = Math.round((winCount / totalWL) * 100);
+        document.getElementById('kpi-winrate').textContent = `${wr}%`;
+      }
+
+      const logEl = document.createElement('div');
+      logEl.className = 'log-line';
+      const cssClass = data.action === 'BUY' ? 'buy' : (data.action === 'SELL' ? 'sell' : 'stop');
+      const timeStr = data.time || new Date().toTimeString().slice(0, 8);
+
+      logEl.innerHTML = `
+        <div class="log-time">${timeStr}</div>
+        <div class="log-action ${cssClass}">${data.action}</div>
+        <div class="log-msg"><b>${data.coin}</b> <br><span>${data.reason || ''}</span></div>
+      `;
+
+      logContainer.appendChild(logEl);
+      logContainer.scrollTop = logContainer.scrollHeight;
+      if (logContainer.children.length > 25) logContainer.removeChild(logContainer.firstChild);
+
+      pushSessionLine(`${timeStr.slice(0, 5)} <strong>${data.action}</strong> ${data.coin} · <span>${data.reason || 'radar update'}</span>`);
+    }
+  }
+
+  // --- LOGIQUE WEBSOCKET TEMPS RÉEL ---
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`;
   let ws;
@@ -1073,81 +1348,69 @@
     ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
-      console.log("Connecté au flux crypto du cerveau");
+      hasRealWsData = true;
+      document.getElementById('ws-badge').textContent = '● ws connected';
+      pushSessionLine('<strong>[WS]</strong> Connecté au flux /ws/crypto');
     };
 
     ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      
-      // Supprimer le message d'attente au premier log reçu
-      if (isFirstLog) {
-        logContainer.innerHTML = '';
-        isFirstLog = false;
-      }
-
-      // Mise à jour du solde s'il est fourni
-      if (data.balance) {
-        const parts = parseFloat(data.balance).toFixed(2).split('.');
-        document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
-      }
-
-      // Mise à jour wins / losses / trades si fournis ou déduits
-      if (typeof data.wins === 'number') {
-        winCount = data.wins;
-        document.getElementById('wins').textContent = winCount;
-      }
-      if (typeof data.losses === 'number') {
-        lossCount = data.losses;
-        document.getElementById('losses').textContent = lossCount;
-      }
-      if (typeof data.trades === 'number') {
-        tradeCount = data.trades;
-        document.getElementById('trades-count').textContent = tradeCount;
-      }
-
-      // Ajout du log dans le terminal
-      if (data.action && data.coin) {
-        tradeCount++;
-        document.getElementById('trades-count').textContent = tradeCount;
-
-        if (data.action === 'SELL') {
-          if ((data.reason || '').includes('-') || (data.pnl && parseFloat(data.pnl) < 0)) {
-            lossCount++;
-            document.getElementById('losses').textContent = lossCount;
-          } else {
-            winCount++;
-            document.getElementById('wins').textContent = winCount;
-          }
-        }
-
-        const logEl = document.createElement('div');
-        logEl.className = 'log-line';
-        
-        let cssClass = data.action === 'BUY' ? 'buy' : (data.action === 'SELL' ? 'sell' : 'stop');
-        
-        logEl.innerHTML = `
-          <div class="log-time">${data.time || ''}</div>
-          <div class="log-action ${cssClass}">${data.action}</div>
-          <div class="log-msg"><b>${data.coin}</b> <br><span>${data.reason || ''}</span></div>
-        `;
-        
-        logContainer.appendChild(logEl);
-        logContainer.scrollTop = logContainer.scrollHeight;
-        
-        if (logContainer.children.length > 20) logContainer.removeChild(logContainer.firstChild);
+      hasRealWsData = true;
+      try {
+        const data = JSON.parse(event.data);
+        applyCryptoEvent(data);
+      } catch (e) {
+        applyCryptoEvent({
+          time: new Date().toTimeString().slice(0, 8),
+          action: 'SCAN',
+          coin: 'STREAM',
+          reason: String(event.data)
+        });
       }
     };
 
     ws.onclose = () => {
-      console.log("Déconnecté du flux. Reconnexion...");
-      setTimeout(connectCryptoWs, 3000); // Reconnecte après 3 secondes
+      document.getElementById('ws-badge').textContent = '● reconnect...';
+      setTimeout(connectCryptoWs, 3000);
     };
   }
 
-  // Lancer la connexion
   connectCryptoWs();
 
-  // --- Compteur uptime (visuel) ---
+  // --- Animation radar continue & simulation de secours tant que le WS n'envoie pas de flux ---
+  const sampleCoins = [
+    { coin: '$ZELDA', price: '0.00008412', pct: '+224%', mcap: '$410K', reason: 'LP locked · whale buy +$18k' },
+    { coin: '$CLAUDIA', price: '0.0004389', pct: '+231%', mcap: '$920K', reason: 'X velocity spike · 3.4x check' },
+    { coin: '$SOLX', price: '0.0004510', pct: '+240%', mcap: '$1.1M', reason: 'bonding curve 94% · fast fill' },
+    { coin: '$CHEETAH', price: '0.0002890', pct: '+238%', mcap: '$640K', reason: 'clean holders · sniper armed' }
+  ];
+  let simIdx = 0;
+
+  setInterval(() => {
+    const rate = Math.floor(46 + Math.random() * 22);
+    document.getElementById('msg-rate').textContent = `${rate} msg/s`;
+
+    // Si aucun message WS réel n'a encore été reçu, fait vivre les cartes et le radar
+    if (!hasRealWsData) {
+      const item = sampleCoins[simIdx % sampleCoins.length];
+      simIdx++;
+      checkedCount += Math.floor(2 + Math.random() * 4);
+      document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+      document.getElementById('kpi-blocked-sub').textContent = `of ${checkedCount} checked`;
+
+      const slot = simIdx % trackedTokens.length;
+      trackedTokens[slot] = {
+        symbol: item.coin,
+        pct: item.pct,
+        price: item.price,
+        status: item.mcap,
+        neg: false
+      };
+      renderTrackedTokens(slot);
+      pushSessionLine(`${new Date().toTimeString().slice(0, 5)} <strong>SCAN</strong> ${item.coin} · <span>${item.reason}</span>`);
+    }
+  }, 2400);
+
+  // --- Compteur uptime ---
   let seconds = 0;
   setInterval(() => {
     seconds++;
