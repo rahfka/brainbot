@@ -1527,7 +1527,7 @@
     statusSub.textContent = `Réponse (${provider})...`;
 
     try {
-      const res = await fetch('/api/test-llm', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
@@ -1547,7 +1547,7 @@
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
       statusSub.textContent = `En ligne · ${data.provider || provider}`;
     } catch (e) {
-      appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error');
+      appendChatBubbleMsg("Erreur réseau vers /api/chat.", 'error');
       statusSub.textContent = 'Hors ligne';
     }
   }
