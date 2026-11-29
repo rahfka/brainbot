@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e27">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cerveau</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0a0e27; color: #e6e6e6; min-height: 100vh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    padding: 18px 16px 12px;
+    background: linear-gradient(135deg, #1a1f3a, #0a0e27);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    position: sticky; top: 0; z-index: 100;
+    padding-top: calc(18px + env(safe-area-inset-top));
+  }
+  header h1 {
+    font-size: 1.4rem;
+    background: linear-gradient(90deg, #00d4ff, #a855f7);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; font-weight: 700;
+  }
+  .tabs {
+    display: flex; gap: 6px; padding: 12px 16px;
+    overflow-x: auto; scrollbar-width: none; background: #0a0e27;
+    position: sticky; top: 68px; z-index: 99;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 9px 16px; border-radius: 20px;
+    background: rgba(255,255,255,0.05); color: #aaa;
+    font-size: 0.85rem; white-space: nowrap;
+    border: 1px solid rgba(255,255,255,0.08);
+    cursor: pointer; transition: all 0.25s ease;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, #00d4ff, #a855f7);
+    color: white; border-color: transparent;
+    box-shadow: 0 4px 16px rgba(0,212,255,0.35);
+  }
+  .content { padding: 20px 16px 40px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.35s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; padding: 20px; margin-bottom: 16px;
+    backdrop-filter: blur(10px);
+  }
+  .card h2 {
+    font-size: 1rem; margin-bottom: 12px; color: #00d4ff;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card p { font-size: 0.9rem; color: #999; line-height: 1.55; margin-bottom: 12px; }
+  input, button {
+    width: 100%; padding: 12px 14px; margin-bottom: 10px;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.05); color: #e6e6e6;
+    font-size: 0.95rem; font-family: inherit;
+  }
+  input:focus { outline: none; border-color: #00d4ff; }
+  button {
+    background: linear-gradient(135deg, #00d4ff, #a855f7);
+    border: none; color: white; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  button:active { opacity: 0.8; }
+  button.secondary { background: rgba(255,255,255,0.08); color: #ccc; }
+  button.danger { background: rgba(255,60,60,0.2); color: #ff6b6b; border: 1px solid rgba(255,60,60,0.3); }
+  .status {
+    display: inline-block; padding: 5px 12px; border-radius: 12px;
+    font-size: 0.75rem; background: rgba(255,180,0,0.15);
+    color: #ffb400; margin-top: 12px; font-weight: 500;
+  }
+  .status.ok { background: rgba(0,255,136,0.15); color: #00ff88; }
+  .key-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px; margin-bottom: 8px; border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .key-item-info { flex: 1; min-width: 0; }
+  .key-item-provider {
+    font-size: 0.75rem; color: #00d4ff; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .key-item-label { font-size: 0.9rem; margin-top: 2px; word-break: break-word; }
+  .key-item-actions { display: flex; gap: 6px; margin-left: 10px; }
+  .key-item-actions button {
+    width: auto; margin: 0; padding: 6px 10px; font-size: 0.8rem;
+  }
+  .msg { font-size: 0.85rem; margin-top: 8px; }
+  .msg.error { color: #ff6b6b; }
+  .msg.success { color: #00ff88; }
+</style>
+</head>
+<body>
+<header><h1>🧠 Cerveau</h1></header>
+<div class="tabs" id="tabs">
+  <div class="tab active" data-panel="crypto">📈 Crypto</div>
+  <div class="tab" data-panel="actutv">📰 ActuTV09</div>
+  <div class="tab" data-panel="bmed">⚽ BMED</div>
+  <div class="tab" data-panel="keys">🔑 Clés API</div>
+</div>
+<div class="content">
+  <div class="panel active" id="panel-crypto">
+    <div class="card">
+      <h2>📈 Bot Crypto</h2>
+      <p>Affichage temps réel — module en cours de construction.</p>
+      <span class="status">● En attente</span>
+    </div>
+  </div>
+  <div class="panel" id="panel-actutv">
+    <div class="card">
+      <h2>📰 ActuTV09</h2>
+      <p>Contrôle qualité et liste des articles publiés — module en cours de construction.</p>
+      <span class="status">● En attente</span>
+    </div>
+  </div>
+  <div class="panel" id="panel-bmed">
+    <div class="card">
+      <h2>⚽ BMED</h2>
+      <p>Pronostics football et tennis fiables ≥ 70% — module en cours de construction.</p>
+      <span class="status">● En attente</span>
+    </div>
+  </div>
+  <div class="panel" id="panel-keys">
+    <!-- Contenu injecté par JS -->
+  </div>
+</div>
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('panel-' + tab.dataset.panel).classList.add('active');
+      if (tab.dataset.panel === 'keys') checkAuth();
+    });
+  });
+
+  async function api(path, options = {}) {
+    const r = await fetch(path, { credentials: 'include', ...options });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.detail || 'Erreur');
+    }
+    return r.json();
+  }
+
+  let authState = { authenticated: false, password_set: false };
+
+  async function checkAuth() {
+    try {
+      authState = await api('/api/auth/status');
+    } catch (e) {
+      authState = { authenticated: false, password_set: false };
+    }
+    renderKeysPanel();
+  }
+
+  function renderKeysPanel() {
+    const el = document.getElementById('panel-keys');
+    if (!authState.password_set) {
+      el.innerHTML = `
+        <div class="card">
+          <h2>🔑 Première configuration</h2>
+          <p>Définis un mot de passe maître pour protéger tes clés API. Il sera demandé à chaque connexion depuis un nouvel appareil.</p>
+          <input type="password" id="pwd1" placeholder="Mot de passe maître">
+          <input type="password" id="pwd2" placeholder="Confirme le mot de passe">
+          <button onclick="setupPassword()">Définir le mot de passe</button>
+          <div class="msg" id="msg"></div>
+        </div>`;
+    } else if (!authState.authenticated) {
+      el.innerHTML = `
+        <div class="card">
+          <h2>🔑 Déverrouiller</h2>
+          <input type="password" id="pwd" placeholder="Mot de passe maître">
+          <button onclick="login()">Déverrouiller</button>
+          <div class="msg" id="msg"></div>
+        </div>`;
+    } else {
+      el.innerHTML = `
+        <div class="card">
+          <h2>🔑 Ajouter une clé API</h2>
+          <input id="k-provider" placeholder="Fournisseur (openai, anthropic, gemini, ...)" autocapitalize="off">
+          <input id="k-label" placeholder="Libellé (ex : clé perso 1)" autocomplete="off">
+          <input id="k-key" placeholder="Clé API (sera chiffrée)" autocapitalize="off" autocomplete="off">
+          <button onclick="addKey()">Ajouter</button>
+          <div class="msg" id="msg"></div>
+        </div>
+        <div class="card">
+          <h2>📋 Mes clés</h2>
+          <div id="keys-list">Chargement...</div>
+          <button class="secondary" onclick="logout()" style="margin-top:10px">Se déconnecter</button>
+        </div>`;
+      loadKeys();
+    }
+  }
+
+  async function setupPassword() {
+    const p1 = document.getElementById('pwd1').value;
+    const p2 = document.getElementById('pwd2').value;
+    const msg = document.getElementById('msg');
+    if (p1.length < 6) { msg.className = 'msg error'; msg.textContent = '6 caractères minimum'; return; }
+    if (p1 !== p2) { msg.className = 'msg error'; msg.textContent = 'Les mots de passe ne correspondent pas'; return; }
+    try {
+      await api('/api/auth/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: p1 })
+      });
+      await checkAuth();
+    } catch (e) {
+      msg.className = 'msg error'; msg.textContent = e.message;
+    }
+  }
+
+  async function login() {
+    const pwd = document.getElementById('pwd').value;
+    const msg = document.getElementById('msg');
+    try {
+      await api('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pwd })
+      });
+      await checkAuth();
+    } catch (e) {
+      msg.className = 'msg error'; msg.textContent = e.message;
+    }
+  }
+
+  async function logout() {
+    await api('/api/auth/logout', { method: 'POST' });
+    authState.authenticated = false;
+    renderKeysPanel();
+  }
+
+  async function loadKeys() {
+    const el = document.getElementById('keys-list');
+    try {
+      const keys = await api('/api/keys');
+      if (keys.length === 0) {
+        el.innerHTML = '<p style="color:#666;font-size:0.85rem">Aucune clé enregistrée.</p>';
+        return;
+      }
+      el.innerHTML = keys.map(k => `
+        <div class="key-item">
+          <div class="key-item-info">
+            <div class="key-item-provider">${escapeHtml(k.provider)}</div>
+            <div class="key-item-label">${escapeHtml(k.label) || '<em style="color:#666">sans libellé</em>'}</div>
+          </div>
+          <div class="key-item-actions">
+            <button class="danger" onclick="deleteKey(${k.id})">🗑</button>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      el.innerHTML = `<p class="msg error">${e.message}</p>`;
+    }
+  }
+
+  async function addKey() {
+    const provider = document.getElementById('k-provider').value.trim();
+    const label = document.getElementById('k-label').value.trim();
+    const key = document.getElementById('k-key').value.trim();
+    const msg = document.getElementById('msg');
+    if (!provider || !key) {
+      msg.className = 'msg error'; msg.textContent = 'Fournisseur et clé requis'; return;
+    }
+    try {
+      await api('/api/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, label, key })
+      });
+      document.getElementById('k-provider').value = '';
+      document.getElementById('k-label').value = '';
+      document.getElementById('k-key').value = '';
+      msg.className = 'msg success'; msg.textContent = 'Clé ajoutée ✓';
+      setTimeout(() => { msg.textContent = ''; }, 2000);
+      loadKeys();
+    } catch (e) {
+      msg.className = 'msg error'; msg.textContent = e.message;
+    }
+  }
+
+  async function deleteKey(id) {
+    if (!confirm('Supprimer cette clé ?')) return;
+    try {
+      await api('/api/keys/' + id, { method: 'DELETE' });
+      loadKeys();
+    } catch (e) { alert(e.message); }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Badge "Backend connecté"
+  fetch('/health').then(r => r.json()).then(d => {
+    if (d.status === 'ok') {
+      document.querySelectorAll('.status').forEach(s => {
+        s.textContent = '● Backend connecté';
+        s.classList.add('ok');
+      });
+    }
+  }).catch(() => {});
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
