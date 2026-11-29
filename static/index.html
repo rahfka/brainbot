@@ -756,7 +756,7 @@
   }
 
   /* =========================================
-     COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU (SANS RETOUR EN ARRIÈRE)
+     COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU (DÉMARRE APRÈS 1RE ANALYSE)
      ========================================= */
   .report-rotator-viewport {
     position: relative;
@@ -783,7 +783,7 @@
   }
 
   /* =========================================
-     FILTRES DE DÉCISION DU BOT : DÉFILEMENT CONTINU PAR INDICE (SANS RETOUR EN ARRIÈRE)
+     FILTRES DE DÉCISION DU BOT : DÉFILEMENT CONTINU PAR INDICE (DÉMARRE APRÈS 1RE ANALYSE)
      ========================================= */
   .dyn-filters-viewport {
     position: relative;
@@ -1206,7 +1206,7 @@
           </div>
         </div>
 
-        <!-- COLONNE CENTRE : COMPTE RENDU D'ANALYSE (DÉFILEMENT CONTINU) & RADAR -->
+        <!-- COLONNE CENTRE : COMPTE RENDU D'ANALYSE & RADAR -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1214,7 +1214,7 @@
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <!-- Défilement continu de haut en bas (boucle sans retour en arrière) -->
+            <!-- Fixe tant que la 1re analyse n'est pas arrivée, puis défile en continu de haut en bas -->
             <div class="report-rotator-viewport" id="report-viewport">
               <div class="report-rotator-track" id="report-track">
                 <div class="report-cycle" id="analysis-report-box">
@@ -1223,7 +1223,7 @@
                       <span>[CORE]</span>
                       <span>EN ATTENTE</span>
                     </div>
-                    <div class="report-pair-line">En attente du prochain scan complet du bot...</div>
+                    <div class="report-pair-line">En attente de la 1re analyse du bot...</div>
                   </div>
                 </div>
               </div>
@@ -1320,7 +1320,7 @@
           </div>
         </div>
 
-        <!-- COLONNE DROITE : RISK & STATUS + FILTRES DE DÉCISION DU BOT (DYNAMIQUE PAR INDICE) -->
+        <!-- COLONNE DROITE : RISK & STATUS + FILTRES DE DÉCISION DU BOT -->
         <div class="grok-col grok-col-right">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1346,7 +1346,7 @@
           <div class="grok-card">
             <div class="grok-card-head">
               <span>FILTRES DE DÉCISION DU BOT</span>
-              <span class="grok-pill-count" id="filters-active-badge">LIVE · ALL</span>
+              <span class="grok-pill-count" id="filters-active-badge">ATTENTE</span>
             </div>
             <div class="dyn-filters-viewport" id="dyn-filters-viewport">
               <div class="dyn-filters-track" id="dyn-filters-track"></div>
@@ -1588,7 +1588,10 @@
 
   renderWatchlist();
 
-  // --- FILTRES DE DÉCISION DU BOT : DYNAMIQUE PAR INDICE & DÉFILEMENT CONTINU SANS RETOUR EN ARRIÈRE ---
+  // --- ÉTAT : DÉFILEMENT VERROUILLÉ TANT QUE LA 1RE ANALYSE N'EST PAS ARRIVÉE ---
+  let hasFirstAnalysis = false;
+
+  // --- FILTRES DE DÉCISION DU BOT : DYNAMIQUE PAR INDICE & DÉFILEMENT CONTINU APRÈS 1RE ANALYSE ---
   const dynFiltersViewport = document.getElementById('dyn-filters-viewport');
   const dynFiltersTrack = document.getElementById('dyn-filters-track');
   let dynFilterScrollY = 0;
@@ -1623,7 +1626,9 @@
     const items = watchlistData;
     if (!items.length) return;
 
-    document.getElementById('filters-active-badge').textContent = `LIVE · ${items.length} INDICES`;
+    document.getElementById('filters-active-badge').textContent = hasFirstAnalysis
+      ? `LIVE · ${items.length} INDICES`
+      : 'ATTENTE 1RE ANALYSE';
 
     const cardsHtml = items.map((item, idx) => {
       const p = item.raw || {};
@@ -1656,17 +1661,23 @@
       `;
     }).join('');
 
-    dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div><div class="dyn-filters-cycle">${cardsHtml}</div>`;
-
-    requestAnimationFrame(() => {
-      const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
-      if (firstCycle) {
-        dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
-        if (dynFilterScrollY >= dynFilterCycleHeight) {
-          dynFilterScrollY = dynFilterScrollY % dynFilterCycleHeight;
+    if (hasFirstAnalysis) {
+      dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div><div class="dyn-filters-cycle">${cardsHtml}</div>`;
+      requestAnimationFrame(() => {
+        const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
+        if (firstCycle) {
+          dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
+          if (dynFilterScrollY >= dynFilterCycleHeight) {
+            dynFilterScrollY = dynFilterScrollY % dynFilterCycleHeight;
+          }
         }
-      }
-    });
+      });
+    } else {
+      // Avant la 1re analyse : contenu figé, sans duplication ni défilement
+      dynFilterScrollY = 0;
+      dynFiltersTrack.style.transform = 'translateY(0px)';
+      dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div>`;
+    }
   }
 
   dynFiltersViewport.addEventListener('mouseenter', () => { dynFilterPaused = true; });
@@ -1675,7 +1686,7 @@
   dynFiltersViewport.addEventListener('touchend', () => { dynFilterPaused = false; }, { passive: true });
   window.addEventListener('resize', () => {
     const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
-    if (firstCycle) {
+    if (firstCycle && hasFirstAnalysis) {
       dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
     }
   });
@@ -1683,7 +1694,7 @@
   rebuildDynamicFiltersByPair();
 
   function stepContinuousDynamicFiltersScroll() {
-    if (!dynFilterPaused && dynFilterCycleHeight > 0) {
+    if (hasFirstAnalysis && !dynFilterPaused && dynFilterCycleHeight > 0) {
       dynFilterScrollY += 0.45;
       if (dynFilterScrollY >= dynFilterCycleHeight) {
         dynFilterScrollY -= dynFilterCycleHeight;
@@ -1704,7 +1715,7 @@
     updateEquityChart(num);
   }
 
-  // --- COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU DE HAUT EN BAS (BOUCLE SANS RETOUR EN ARRIÈRE) ---
+  // --- COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU APRÈS 1RE ANALYSE ---
   const reportViewport = document.getElementById('report-viewport');
   const reportTrack = document.getElementById('report-track');
   const reportBox = document.getElementById('analysis-report-box');
@@ -1718,6 +1729,13 @@
 
   function syncContinuousReportLoop() {
     reportTrack.querySelectorAll('.report-cycle.clone').forEach(el => el.remove());
+
+    if (!hasFirstAnalysis) {
+      reportScrollY = 0;
+      reportTrack.style.transform = 'translateY(0px)';
+      return;
+    }
+
     const clone = reportBox.cloneNode(true);
     clone.id = '';
     clone.classList.add('clone');
@@ -1736,13 +1754,15 @@
   reportViewport.addEventListener('touchstart', () => { reportPaused = true; }, { passive: true });
   reportViewport.addEventListener('touchend', () => { reportPaused = false; }, { passive: true });
   window.addEventListener('resize', () => {
-    reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
+    if (hasFirstAnalysis) {
+      reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
+    }
   });
 
   syncContinuousReportLoop();
 
   function stepContinuousReportScroll() {
-    if (!reportPaused && reportCycleHeight > 0) {
+    if (hasFirstAnalysis && !reportPaused && reportCycleHeight > 0) {
       reportScrollY += 0.45;
       if (reportScrollY >= reportCycleHeight) {
         reportScrollY -= reportCycleHeight;
@@ -1772,8 +1792,11 @@
     document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
   }
 
-  function appendAnalysisBlock(headerLeft, headerRight, detailLines) {
+  function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
     if (isFirstReport) { reportBox.innerHTML = ''; isFirstReport = false; }
+    if (unlockScroll) {
+      hasFirstAnalysis = true;
+    }
     const block = document.createElement('div');
     block.className = 'report-scan-block';
     const linesHtml = detailLines.map(l => `<div class="report-pair-line">${l}</div>`).join('');
@@ -1830,6 +1853,7 @@
     if (data.trades !== undefined) { tradeCount = Number(data.trades) || 0; document.getElementById('trades-count').textContent = tradeCount; }
 
     if (data.pairs) {
+      hasFirstAnalysis = true;
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
       const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
@@ -1851,10 +1875,11 @@
         `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
         ...list.map(formatPairAnalysisLine)
       ];
-      appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines);
+      appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
     }
 
     if (data.action && data.coin) {
+      hasFirstAnalysis = true;
       tradeCount += 1;
       document.getElementById('trades-count').textContent = tradeCount;
       document.getElementById('kpi-last-action').textContent = data.action;
@@ -1884,7 +1909,8 @@
         [
           `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
           `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
-        ]
+        ],
+        true
       );
     }
   }
@@ -1899,7 +1925,7 @@
     ws.onopen = () => {
       document.getElementById('ws-badge').textContent = '● ws connected';
       document.getElementById('kpi-link').textContent = 'CONNECTED';
-      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto']);
+      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false);
     };
     ws.onmessage = (event) => {
       try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); }
