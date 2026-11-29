@@ -179,23 +179,6 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
     return {"key": security.decrypt(row["encrypted_key"])}
 
 
-# ---------- Chat / Test du LLM ----------
-
-class PromptBody(BaseModel):
-    prompt: str
-    provider: str = "openai"
-
-
-@app.post("/api/test-llm")
-async def test_llm(body: PromptBody, _=Depends(require_auth)):
-    provider = (body.provider or "openai").strip().lower()
-    try:
-        response = await llm_manager.generate_response(body.prompt, provider=provider)
-        return {"response": response, "provider": provider}
-    except Exception as e:
-        raise HTTPException(500, str(e))
-
-
 # ==========================================
 # GESTION DU TEMPS RÉEL (WEBSOCKET, SCAN & WEBHOOK)
 # ==========================================
@@ -205,6 +188,21 @@ class ConnectionManager:
         self.active_connections: list[WebSocket] = []
         self.last_scan: dict[str, Any] | None = None
         self.last_balance: float | None = None
+        self.bots_state: dict[str, Any] = {
+            "Crypto": {"status": "en ligne", "exchange": "Hyperliquid"},
+            "ActuTV": {"status": "en attente"},
+            "BMED": {"status": "en attente"},
+        }
+
+    def record_bot_event(self, bot_name: str, payload: dict[str, Any]):
+        key = next((k for k in self.bots_state if k.lower() == bot_name.strip().lower()), bot_name)
+        current = self.bots_state.get(key, {})
+        current.update({
+            "status": "actif",
+            "last_seen": datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "last_payload": payload,
+        })
+        self.bots_state[key] = current
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
@@ -239,6 +237,32 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+# ---------- Chat / Test du LLM ----------
+
+class PromptBody(BaseModel):
+    prompt: str
+    provider: str = "auto"
+
+
+@app.post("/api/test-llm")
+async def test_llm(body: PromptBody, _=Depends(require_auth)):
+    provider = (body.provider or "auto").strip().lower()
+    context = {
+        "bots_state": manager.bots_state,
+        "last_crypto_scan": manager.last_scan,
+        "last_crypto_balance": manager.last_balance,
+    }
+    try:
+        response = await llm_manager.generate_response(
+            body.prompt,
+            provider=provider,
+            context=context,
+        )
+        return {"response": response, "provider": provider}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
 @app.websocket("/ws/crypto")
 async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
@@ -263,6 +287,7 @@ async def crypto_scan(data: dict):
         except (TypeError, ValueError):
             pass
     manager.last_scan = data
+    manager.record_bot_event("Crypto", data)
     await manager.broadcast(data)
     return {"status": "ok", "clients": len(manager.active_connections)}
 
@@ -278,5 +303,12 @@ async def crypto_webhook(data: dict):
             pass
     if data.get("type") == "scan" or data.get("pairs"):
         manager.last_scan = data
+    manager.record_bot_event("Crypto", data)
     await manager.broadcast(data)
     return {"status": "received", "clients": len(manager.active_connections)}
+
+
+@app.post("/api/bots/{bot_name}/event")
+async def bot_generic_event(bot_name: str, data: dict):
+    manager.record_bot_event(bot_name, data)
+    return {"status": "ok", "bot": bot_name}
