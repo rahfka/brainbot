@@ -3,20 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#020005">
+<meta name="theme-color" content="#000000">
 <title>BrainBot</title>
 <link rel="manifest" href="/manifest.json">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
 
   :root {
-    --bg: #020005;
-    --panel-bg: rgba(8, 16, 10, 0.6);
+    --bg: #000000;
+    --panel-bg: rgba(5, 8, 6, 0.7);
     --border-color: rgba(0, 255, 102, 0.2);
     --neon-green: #00ff66;
     --neon-red: #ff0055;
     --neon-blue: #00d4ff;
-    --neon-purple: #a855f7;
     --text-dim: #4a6b57;
     --text-bright: #e0f7e9;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
@@ -37,44 +36,47 @@
   }
 
   .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow-y: auto; }
-  .view.active { display: flex; animation: fadeIn 0.3s ease; }
+  .view.active { display: flex; animation: fadeIn 0.4s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* =========================================
-     VUE 1 : ACCUEIL (VRAIE GALAXIE)
+     VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D)
      ========================================= */
   #view-home {
     flex-direction: row;
     position: relative;
-    background: radial-gradient(circle at 30% 50%, #0a0514 0%, #020005 60%, #000000 100%);
+    background: radial-gradient(circle at 35% 50%, #050210 0%, #000000 70%);
     overflow: hidden;
   }
 
-  /* Nébuleuses d'arrière-plan */
+  /* Nébuleuses très sombres pour l'ambiance spatiale */
   .nebula {
     position: absolute;
     border-radius: 50%;
-    filter: blur(60px);
+    filter: blur(80px);
     z-index: 1;
-    opacity: 0.4;
-    animation: float 20s infinite alternate;
+    opacity: 0.15; /* Beaucoup plus discret */
+    animation: float 25s infinite alternate;
   }
-  .nebula-1 { width: 300px; height: 300px; background: rgba(0, 212, 255, 0.3); top: -10%; left: -20%; }
-  .nebula-2 { width: 400px; height: 400px; background: rgba(168, 85, 247, 0.2); bottom: -20%; right: -10%; animation-delay: -10s; }
-  @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(30px, 30px) scale(1.1); } }
+  .nebula-1 { width: 400px; height: 400px; background: rgba(0, 212, 255, 0.4); top: -10%; left: -20%; }
+  .nebula-2 { width: 500px; height: 500px; background: rgba(168, 85, 247, 0.3); bottom: -20%; right: -10%; animation-delay: -12s; }
+  @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(40px, 40px) scale(1.1); } }
 
   /* Étoiles générées par JS */
   #starfield { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
   .star { position: absolute; background: white; border-radius: 50%; animation: twinkle infinite alternate; }
-  @keyframes twinkle { 0% { opacity: 0.1; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.2); } }
+  @keyframes twinkle { 0% { opacity: 0.2; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.2); } }
 
-  /* Partie Gauche : L'animation */
+  /* Partie Gauche : Le système solaire */
   .galaxy-container {
     flex: 1;
     display: flex;
     flex-direction: column;
     position: relative;
     z-index: 10;
+    /* C'est ICI que la magie 3D opère */
+    perspective: 1200px; 
+    transform-style: preserve-3d;
   }
 
   .home-header {
@@ -88,94 +90,100 @@
     position: absolute;
     width: 100%;
     top: 0;
-    z-index: 20;
+    z-index: 50;
   }
 
-  /* LE SYSTÈME SOLAIRE EN 3D */
   .orbit-system { 
     flex: 1;
     display: flex; align-items: center; justify-content: center; 
     position: relative;
-    perspective: 1000px; /* Crée la profondeur 3D */
-  }
-  
-  /* Noyau Central GÉANT */
-  .central-core {
-    width: 200px; height: 200px; 
-    background: radial-gradient(circle, rgba(0,255,102,0.2) 0%, rgba(0,255,102,0.05) 70%);
-    border: 2px solid var(--neon-green); border-radius: 50%;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    box-shadow: 
-      0 0 40px rgba(0, 255, 102, 0.4), 
-      inset 0 0 40px rgba(0, 255, 102, 0.3),
-      0 0 80px rgba(0, 255, 102, 0.2);
-    z-index: 10; 
-    animation: pulse 2s infinite alternate;
-    transform: translateZ(50px); /* Le noyau ressort un peu */
-  }
-  @keyframes pulse { 
-    0% { box-shadow: 0 0 30px rgba(0, 255, 102, 0.3), inset 0 0 30px rgba(0, 255, 102, 0.2); } 
-    100% { box-shadow: 0 0 70px rgba(0, 255, 102, 0.8), inset 0 0 50px rgba(0, 255, 102, 0.5), 0 0 120px rgba(0, 255, 102, 0.4); } 
-  }
-  
-  .central-core svg {
-    width: 80px; height: 80px; fill: var(--neon-green); 
-    filter: drop-shadow(0 0 15px var(--neon-green));
-    margin-bottom: 10px;
-  }
-  .core-text { font-size: 16px; font-weight: bold; color: var(--neon-green); text-align: center; letter-spacing: 3px; text-shadow: 0 0 10px var(--neon-green); }
-
-  /* --- ORBITES ELLIPTIQUES 3D --- */
-  .orbit { 
-    position: absolute; 
-    border-radius: 50%; 
-    border: 1px dashed rgba(0, 255, 102, 0.2);
     transform-style: preserve-3d;
   }
   
-  /* Orbite 1 (Crypto) */
-  .orbit-1 { width: 280px; height: 280px; animation: rotate3d 15s linear infinite; }
-  /* Orbite 2 (ActuTV09) */
-  .orbit-2 { width: 400px; height: 400px; animation: rotate3d-reverse 25s linear infinite; }
-  /* Orbite 3 (BMED) */
-  .orbit-3 { width: 520px; height: 520px; animation: rotate3d 35s linear infinite; }
-
-  /* Rotation qui combine l'inclinaison et le mouvement */
-  @keyframes rotate3d { 
-    0% { transform: rotateX(70deg) rotateZ(0deg); } 
-    100% { transform: rotateX(70deg) rotateZ(360deg); } 
+  /* --- NOYAU CENTRAL (LE SOLEIL) --- */
+  .central-core {
+    width: 180px; height: 180px; 
+    background: radial-gradient(circle, rgba(0,255,102,0.2) 0%, rgba(0,255,102,0.02) 70%);
+    border: 2px solid var(--neon-green); border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    /* L'ombre crée le volume */
+    box-shadow: 
+      0 0 50px rgba(0, 255, 102, 0.5), 
+      inset 0 0 40px rgba(0, 255, 102, 0.4);
+    z-index: 20; 
+    animation: pulse 2s infinite alternate;
+    
+    /* LA CLÉ DE LA 3D : On pousse le noyau vers l'avant */
+    transform: translateZ(40px); 
   }
-  @keyframes rotate3d-reverse { 
-    0% { transform: rotateX(70deg) rotateZ(360deg); } 
-    100% { transform: rotateX(70deg) rotateZ(0deg); } 
+  @keyframes pulse { 
+    0% { box-shadow: 0 0 30px rgba(0, 255, 102, 0.3), inset 0 0 30px rgba(0, 255, 102, 0.2); } 
+    100% { box-shadow: 0 0 80px rgba(0, 255, 102, 0.9), inset 0 0 50px rgba(0, 255, 102, 0.6), 0 0 150px rgba(0, 255, 102, 0.4); } 
   }
+  
+  .central-core svg {
+    width: 70px; height: 70px; fill: var(--neon-green); 
+    filter: drop-shadow(0 0 10px var(--neon-green));
+    margin-bottom: 5px;
+  }
+  .core-text { font-size: 14px; font-weight: bold; color: var(--neon-green); text-align: center; letter-spacing: 3px; }
 
-  /* Positionnement du bot */
+  /* --- LES ORBITES (ANNEAUX) --- */
+  .orbit { 
+    position: absolute; 
+    border-radius: 50%; 
+    /* Lueur sur l'anneau */
+    border: 1px solid rgba(0, 255, 102, 0.3);
+    box-shadow: 0 0 15px rgba(0, 255, 102, 0.1), inset 0 0 15px rgba(0, 255, 102, 0.1);
+    transform-style: preserve-3d;
+  }
+  
+  /* Chaque orbite a une inclinaison (rotateX) et une vitesse différentes */
+  .orbit-1 { width: 260px; height: 260px; animation: spin1 20s linear infinite; }
+  .orbit-2 { width: 360px; height: 360px; animation: spin2 35s linear infinite reverse; }
+  .orbit-3 { width: 460px; height: 460px; animation: spin3 50s linear infinite; }
+
+  /* Rotation de l'anneau */
+  @keyframes spin1 { from { transform: rotateX(65deg) rotateZ(0deg); } to { transform: rotateX(65deg) rotateZ(360deg); } }
+  @keyframes spin2 { from { transform: rotateX(75deg) rotateZ(0deg); } to { transform: rotateX(75deg) rotateZ(360deg); } }
+  @keyframes spin3 { from { transform: rotateX(85deg) rotateZ(0deg); } to { transform: rotateX(85deg) rotateZ(360deg); } }
+
+  /* --- LES BOTS (PLANÈTES) --- */
   .bot-node {
     position: absolute; top: -22px; left: calc(50% - 22px);
     width: 44px; height: 44px;
-    background: #050806; border: 2px solid var(--neon-blue);
+    background: #000000; border: 2px solid var(--neon-blue);
     border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 20px rgba(0, 212, 255, 0.6), inset 0 0 10px rgba(0,212,255,0.4);
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.8), inset 0 0 10px rgba(0,212,255,0.4);
     cursor: pointer;
-    /* On annule l'inclinaison X pour que le bot soit bien droit face à nous */
-    transform: rotateX(-70deg); 
+    
+    /* La contre-rotation pour que les bots restent droits face à nous */
+    transform-style: preserve-3d;
   }
   
   .bot-node svg { width: 22px; height: 22px; fill: var(--neon-blue); filter: drop-shadow(0 0 8px var(--neon-blue)); }
 
-  /* Le menu latéral (Glassmorphism) */
+  /* Contre-rotation exacte pour annuler l'inclinaison et la rotation de l'orbite */
+  .orbit-1 .bot-node { animation: counter-spin1 20s linear infinite; }
+  .orbit-2 .bot-node { animation: counter-spin2 35s linear infinite reverse; }
+  .orbit-3 .bot-node { animation: counter-spin3 50s linear infinite; }
+
+  @keyframes counter-spin1 { from { transform: rotateZ(0deg) rotateX(-65deg); } to { transform: rotateZ(-360deg) rotateX(-65deg); } }
+  @keyframes counter-spin2 { from { transform: rotateZ(0deg) rotateX(-75deg); } to { transform: rotateZ(-360deg) rotateX(-75deg); } }
+  @keyframes counter-spin3 { from { transform: rotateZ(0deg) rotateX(-85deg); } to { transform: rotateZ(-360deg) rotateX(-85deg); } }
+
+  /* Menu latéral (Glassmorphism sombre) */
   .sidebar {
     width: 130px;
-    background: rgba(5, 8, 6, 0.7);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(5, 8, 6, 0.6);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
     display: flex;
     flex-direction: column;
     padding: 15px 10px;
     border-left: 1px solid var(--border-color);
     z-index: 30;
-    box-shadow: -5px 0 20px rgba(0,0,0,0.8);
+    box-shadow: -10px 0 30px rgba(0,0,0,0.9);
   }
 
   .sidebar-title { font-size: 9px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 15px; border-bottom: 1px dashed var(--border-color); padding-bottom: 5px; text-align: center; letter-spacing: 2px;}
@@ -196,7 +204,7 @@
   .bot-list-item .status { color: var(--neon-green); font-size: 8px; margin-top: 2px; }
 
   /* =========================================
-     VUE 2 : TERMINAL CRYPTO (Inchangé)
+     VUE 2 : TERMINAL CRYPTO
      ========================================= */
   .top-bar {
     display: flex; justify-content: space-between; align-items: center;
@@ -213,9 +221,7 @@
   .logo-area { display: flex; align-items: center; gap: 8px; }
   .logo-icon { width: 24px; height: 24px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: black; font-weight: bold; font-size: 14px; }
   .logo-text { color: white; font-size: 12px; font-weight: bold; letter-spacing: 1px; }
-  .status-dot { color: var(--neon-green); animation: blink 2s infinite; }
-  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-
+  
   .balance-area { text-align: right; }
   .balance-amount { color: white; font-size: 18px; font-weight: bold; letter-spacing: -0.5px; }
   .balance-amount span { color: var(--text-dim); font-size: 14px; }
@@ -267,11 +273,10 @@
 <body>
 
   <!-- =========================================
-       VUE 1 : ACCUEIL (GALAXIE 3D)
+       VUE 1 : ACCUEIL (SYSTÈME SOLAIRE)
        ========================================= -->
   <div id="view-home" class="view active">
     
-    <!-- Fond Galaxie -->
     <div class="nebula nebula-1"></div>
     <div class="nebula nebula-2"></div>
     <div id="starfield"></div>
@@ -281,21 +286,21 @@
       
       <div class="orbit-system">
         
-        <!-- Orbite 1 -->
+        <!-- Orbite 1 (Crypto) -->
         <div class="orbit orbit-1">
           <div class="bot-node" onclick="switchView('crypto')" title="Bot Crypto">
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           </div>
         </div>
 
-        <!-- Orbite 2 -->
+        <!-- Orbite 2 (ActuTV09) -->
         <div class="orbit orbit-2">
           <div class="bot-node" onclick="alert('ActuTV09 : En cours de dev')" title="Bot ActuTV09">
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           </div>
         </div>
 
-        <!-- Orbite 3 -->
+        <!-- Orbite 3 (BMED) -->
         <div class="orbit orbit-3">
           <div class="bot-node" onclick="alert('BMED : En cours de dev')" title="Bot BMED">
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
@@ -417,31 +422,25 @@
 
   // --- GENERATION DE LA GALAXIE D'ETOILES ---
   const starfield = document.getElementById('starfield');
-  const starCount = 150; // Nombre d'étoiles
+  const starCount = 200;
 
   for (let i = 0; i < starCount; i++) {
     const star = document.createElement('div');
     star.classList.add('star');
     
-    // Taille aléatoire
-    const size = Math.random() * 2 + 0.5;
+    const size = Math.random() * 1.5 + 0.5; // Étoiles plus fines
     star.style.width = `${size}px`;
     star.style.height = `${size}px`;
     
-    // Position aléatoire
     star.style.left = `${Math.random() * 100}%`;
     star.style.top = `${Math.random() * 100}%`;
     
-    // Animation aléatoire (délai et durée)
-    star.style.animationDuration = `${Math.random() * 3 + 1}s`;
-    star.style.animationDelay = `${Math.random() * 2}s`;
+    star.style.animationDuration = `${Math.random() * 4 + 1}s`;
+    star.style.animationDelay = `${Math.random() * 3}s`;
     
-    // Certaines étoiles sont colorées
-    if (Math.random() > 0.8) {
-      star.style.background = Math.random() > 0.5 ? 'var(--neon-blue)' : 'var(--neon-purple)';
-      star.style.boxShadow = `0 0 5px ${star.style.background}`;
-    } else {
-      star.style.background = 'white';
+    if (Math.random() > 0.9) {
+      star.style.background = 'var(--neon-blue)';
+      star.style.boxShadow = `0 0 5px var(--neon-blue)`;
     }
 
     starfield.appendChild(star);
