@@ -77,44 +77,44 @@
     margin-top: 40px;
   }
   
-  /* Noyau Central plus grand */
+  /* Noyau Central BEAUCOUP plus grand */
   .central-core {
-    width: 120px; height: 120px; 
+    width: 160px; height: 160px; 
     background: rgba(0, 255, 102, 0.05);
     border: 2px solid var(--neon-green); border-radius: 50%;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    box-shadow: 0 0 30px rgba(0, 255, 102, 0.3), inset 0 0 20px rgba(0, 255, 102, 0.2);
+    box-shadow: 0 0 40px rgba(0, 255, 102, 0.4), inset 0 0 30px rgba(0, 255, 102, 0.2);
     z-index: 10; animation: pulse 2s infinite alternate;
   }
-  @keyframes pulse { 0% { box-shadow: 0 0 20px rgba(0, 255, 102, 0.2); } 100% { box-shadow: 0 0 50px rgba(0, 255, 102, 0.6), inset 0 0 30px rgba(0, 255, 102, 0.4); } }
+  @keyframes pulse { 0% { box-shadow: 0 0 25px rgba(0, 255, 102, 0.3); } 100% { box-shadow: 0 0 60px rgba(0, 255, 102, 0.7), inset 0 0 40px rgba(0, 255, 102, 0.5); } }
   
-  /* Icône du noyau */
+  /* Icône du noyau agrandie */
   .central-core svg {
-    width: 40px; height: 40px; fill: var(--neon-green); 
-    filter: drop-shadow(0 0 8px var(--neon-green));
-    margin-bottom: 5px;
+    width: 60px; height: 60px; fill: var(--neon-green); 
+    filter: drop-shadow(0 0 10px var(--neon-green));
+    margin-bottom: 8px;
   }
-  .core-text { font-size: 11px; font-weight: bold; color: var(--neon-green); text-align: center; letter-spacing: 1px; }
+  .core-text { font-size: 14px; font-weight: bold; color: var(--neon-green); text-align: center; letter-spacing: 2px; }
 
-  /* --- ORBITES ET BOTS --- */
+  /* --- ORBITES ET BOTS (Élargies pour le grand noyau) --- */
   .orbit { 
     position: absolute; border-radius: 50%; 
     border: 1px dashed rgba(0, 255, 102, 0.15); 
   }
   
   /* Orbite 1 (Crypto) */
-  .orbit-1 { width: 160px; height: 160px; animation: rotate 15s linear infinite; }
+  .orbit-1 { width: 230px; height: 230px; animation: rotate 15s linear infinite; }
   /* Orbite 2 (ActuTV09) */
-  .orbit-2 { width: 230px; height: 230px; animation: rotate-reverse 25s linear infinite; }
+  .orbit-2 { width: 310px; height: 310px; animation: rotate-reverse 25s linear infinite; }
   /* Orbite 3 (BMED) */
-  .orbit-3 { width: 300px; height: 300px; animation: rotate 35s linear infinite; }
+  .orbit-3 { width: 390px; height: 390px; animation: rotate 35s linear infinite; }
 
   @keyframes rotate { 100% { transform: rotate(360deg); } }
   @keyframes rotate-reverse { 100% { transform: rotate(-360deg); } }
 
   /* Positionnement du bot sur chaque orbite */
   .bot-node {
-    position: absolute; top: -22px; left: calc(50% - 22px); /* Centré sur la ligne de l'orbite */
+    position: absolute; top: -22px; left: calc(50% - 22px);
     width: 44px; height: 44px;
     background: #08100a; border: 1px solid var(--neon-blue);
     border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -122,7 +122,7 @@
     cursor: pointer;
   }
   
-  .bot-node svg { width: 20px; height: 20px; fill: var(--neon-blue); filter: drop-shadow(0 0 5px var(--neon-blue)); }
+  .bot-node svg { width: 22px; height: 22px; fill: var(--neon-blue); filter: drop-shadow(0 0 5px var(--neon-blue)); }
 
   /* Contre-rotation pour que le bot reste toujours droit */
   .orbit-1 .bot-node { animation: counter-rotate 15s linear infinite; }
@@ -158,7 +158,7 @@
   .bot-list-item .status { color: var(--neon-green); font-size: 8px; }
 
   /* =========================================
-     VUE 2 : TERMINAL CRYPTO (Inchangé)
+     VUE 2 : TERMINAL CRYPTO (Nettoyé)
      ========================================= */
   .top-bar {
     display: flex; justify-content: space-between; align-items: center;
@@ -185,12 +185,8 @@
   .stat-win { color: var(--neon-green); }
   .stat-loss { color: var(--neon-red); }
 
-  .nav-tabs { display: flex; gap: 15px; padding: 10px 15px; border-bottom: 1px solid var(--border-color); overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-  .nav-tabs::-webkit-scrollbar { display: none; }
-  .tab { color: var(--text-dim); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; padding-bottom: 5px; border-bottom: 2px solid transparent; }
-  .tab.active { color: var(--neon-green); border-bottom: 2px solid var(--neon-green); text-shadow: 0 0 8px rgba(0, 255, 102, 0.5); }
-
-  .main-content { flex: 1; overflow-y: auto; padding: 10px 15px; display: flex; flex-direction: column; gap: 10px; }
+  /* Plus d'onglets inutiles, on passe direct au contenu */
+  .main-content { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
 
   .panel { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; position: relative; box-shadow: inset 0 0 20px rgba(0, 255, 102, 0.02); }
   .panel-header { font-size: 9px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 4px; }
@@ -319,13 +315,6 @@
           <span class="stat-loss" id="losses">13 L</span>
         </div>
       </div>
-    </div>
-
-    <div class="nav-tabs">
-      <div class="tab active">LIVE FLOW</div>
-      <div class="tab">RADAR</div>
-      <div class="tab">AUDIT</div>
-      <div class="tab">SIZE</div>
     </div>
 
     <div class="main-content">
