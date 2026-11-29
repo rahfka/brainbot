@@ -126,9 +126,7 @@
     cursor: pointer;
     transition: transform 0.2s ease;
   }
-  .central-core:hover {
-    transform: translateZ(48px) scale(1.03);
-  }
+  .central-core:hover { transform: translateZ(48px) scale(1.03); }
   @keyframes pulse {
     0% { box-shadow: 0 0 30px rgba(0, 255, 102, 0.3), inset 0 0 30px rgba(0, 255, 102, 0.2); }
     100% { box-shadow: 0 0 80px rgba(0, 255, 102, 0.9), inset 0 0 50px rgba(0, 255, 102, 0.6), 0 0 150px rgba(0, 255, 102, 0.4); }
@@ -533,7 +531,6 @@
     box-shadow: 0 0 18px rgba(34, 197, 94, 0.28), inset 0 0 12px rgba(74, 222, 128, 0.15);
     flex-shrink: 0;
   }
-  /* Nouveau Logo SVG */
   .grok-avatar svg { width: 32px; height: 32px; }
 
   .grok-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -589,7 +586,7 @@
 
   .grok-grid {
     display: grid;
-    grid-template-columns: 270px 1fr 300px;
+    grid-template-columns: 270px 1fr 310px;
     gap: 10px;
     align-items: start;
   }
@@ -618,6 +615,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.8px;
@@ -633,48 +631,99 @@
     border-radius: var(--radius-pill);
     padding: 2px 8px;
     font-size: 8px;
+    white-space: nowrap;
   }
 
   /* =========================================
-     WATCHLIST AVEC NEON ANIMÉ
+     WATCHLIST : NÉON QUI FAIT LE TOUR AVEC TRAÎNÉE ESTOMPÉE
      ========================================= */
+  @property --neon-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+  }
+
   .watchlist-item {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 9px 12px;
+    padding: 10px 12px;
     border-radius: var(--radius-sub);
-    background: rgba(7, 17, 13, 0.95);
-    margin-bottom: 8px;
+    background: #07110d;
+    border: 1px solid rgba(34, 197, 94, 0.14);
+    margin-bottom: 9px;
     z-index: 1;
-    overflow: hidden;
     transition: transform 0.2s ease;
   }
+  .watchlist-item:last-child { margin-bottom: 0; }
   .watchlist-item:hover { transform: translateX(2px); }
 
+  /* Bordure néon : comète vive à l'avant + traînée qui s'estompe derrière */
   .watchlist-item::before {
     content: '';
     position: absolute;
-    inset: -50%;
-    z-index: -1;
-    background: conic-gradient(from 0deg, transparent 60%, var(--neon-color) 100%);
-    animation: rotate-neon 3s linear infinite;
-  }
-  .watchlist-item::after {
-    content: '';
-    position: absolute;
-    inset: 1px;
-    background: #07110d;
-    border-radius: inherit;
-    z-index: -1;
-  }
-  @keyframes rotate-neon {
-    100% { transform: rotate(360deg); }
+    inset: -1.5px;
+    border-radius: calc(var(--radius-sub) + 1.5px);
+    padding: 1.5px;
+    background: conic-gradient(
+      from var(--neon-angle),
+      transparent 0deg,
+      transparent 230deg,
+      color-mix(in srgb, var(--neon-color) 14%, transparent) 275deg,
+      color-mix(in srgb, var(--neon-color) 45%, transparent) 315deg,
+      var(--neon-color) 352deg,
+      #ffffff 358deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: neon-comet-tour 3.6s linear infinite;
+    pointer-events: none;
+    z-index: 2;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--neon-color) 70%, transparent));
   }
 
-  /* Couleurs des néons par crypto */
+  @keyframes neon-comet-tour {
+    to { --neon-angle: 360deg; }
+  }
+
+  /* Fallback navigateurs sans @property */
+  @supports not (syntax: '<angle>') {
+    .watchlist-item { overflow: hidden; }
+    .watchlist-item::before {
+      inset: -60%;
+      padding: 0;
+      -webkit-mask: none;
+      mask: none;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        transparent 240deg,
+        color-mix(in srgb, var(--neon-color) 35%, transparent) 305deg,
+        var(--neon-color) 355deg,
+        transparent 360deg
+      );
+      animation: neon-fallback-spin 3.6s linear infinite;
+      z-index: -1;
+    }
+    .watchlist-item::after {
+      content: '';
+      position: absolute;
+      inset: 1.5px;
+      border-radius: calc(var(--radius-sub) - 1px);
+      background: #07110d;
+      z-index: -1;
+    }
+    @keyframes neon-fallback-spin {
+      to { transform: rotate(360deg); }
+    }
+  }
+
   .neon-btc { --neon-color: #f7931a; }
   .neon-sol { --neon-color: #9945FF; }
   .neon-xrp { --neon-color: #00d4ff; }
@@ -682,10 +731,10 @@
   .neon-paxg { --neon-color: #ffd700; }
   .neon-default { --neon-color: var(--grok-green-bright); }
 
-  .watchlist-left { min-width: 0; }
+  .watchlist-left { min-width: 0; position: relative; z-index: 3; }
   .watchlist-sym { font-size: 10.5px; font-weight: 700; color: #ffffff; }
   .watchlist-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .watchlist-right { text-align: right; flex-shrink: 0; }
+  .watchlist-right { text-align: right; flex-shrink: 0; position: relative; z-index: 3; }
   .watchlist-idx { font-size: 10px; font-weight: 700; color: #e6f4ec; }
   .watchlist-chg {
     display: inline-block;
@@ -707,34 +756,76 @@
   }
 
   /* =========================================
-     FILTRES DYNAMIQUES (AU-DESSUS DU RADAR)
+     FILTRES DYNAMIQUES (ROTATION VERTICALE AUTO)
      ========================================= */
+  .filters-rotator-viewport {
+    position: relative;
+    height: 98px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    border-radius: var(--radius-sub);
+    background: rgba(5, 13, 9, 0.72);
+    border: 1px solid rgba(34, 197, 94, 0.18);
+    padding: 6px;
+  }
+
+  .filters-rotator-track {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .filter-slide-page {
+    height: 84px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .filter-slide-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8.5px;
+    color: var(--grok-green-bright);
+    font-weight: 700;
+    padding: 0 2px;
+  }
+  .filter-slide-header span.pair-meta {
+    color: var(--grok-muted);
+    font-weight: 400;
+  }
+
   .grok-filters-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    margin-bottom: 10px;
+    gap: 5px;
   }
   @media (max-width: 640px) {
     .grok-filters-grid { grid-template-columns: repeat(2, 1fr); }
+    .filters-rotator-viewport { height: 118px; }
+    .filter-slide-page { height: 104px; }
   }
 
   .filter-box {
     background: rgba(7, 17, 13, 0.92);
     border: 1px solid rgba(34, 197, 94, 0.16);
-    border-radius: var(--radius-sub);
-    padding: 7px 8px;
+    border-radius: 9px;
+    padding: 5px 7px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    transition: all 0.3s;
+    gap: 4px;
+    transition: all 0.25s;
   }
-  .filter-name { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; }
-  .filter-val { font-size: 10px; font-weight: 700; }
-  
-  .filter-box.ok { border-color: rgba(74, 222, 128, 0.5); background: rgba(34, 197, 94, 0.08); }
+  .filter-name { font-size: 7.5px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+  .filter-val { font-size: 9px; font-weight: 700; white-space: nowrap; }
+
+  .filter-box.ok { border-color: rgba(74, 222, 128, 0.45); background: rgba(34, 197, 94, 0.08); }
   .filter-box.ok .filter-val { color: var(--grok-green-bright); }
-  .filter-box.ko { border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05); }
+  .filter-box.ko { border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.06); }
   .filter-box.ko .filter-val { color: #fca5a5; }
 
   /* =========================================
@@ -833,53 +924,71 @@
   .grok-equity-svg { width: 100%; height: 78px; background: rgba(6, 15, 11, 0.85); border: 1px solid rgba(34, 197, 94, 0.18); border-radius: var(--radius-sub); padding: 6px; }
 
   /* =========================================
-     PANNEAU DROIT : RISK & STATUS
+     PANNEAU DROIT : RISK & STATUS + COMPTE RENDU D'ANALYSE
      ========================================= */
   .risk-panel-grid {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-bottom: 10px;
+    gap: 8px;
   }
   .risk-box {
     background: rgba(7, 17, 13, 0.9);
     border: 1px solid rgba(34, 197, 94, 0.2);
     border-radius: var(--radius-sub);
-    padding: 12px;
+    padding: 10px 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
   .risk-box-lbl { font-size: 9px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; }
-  .risk-box-val { font-size: 18px; font-weight: 700; color: #fff; }
+  .risk-box-val { font-size: 16px; font-weight: 700; color: #fff; }
   .risk-box-val.green { color: var(--grok-green-bright); }
   .risk-box-val.red { color: var(--grok-red); }
 
-  .grok-log-list { max-height: 185px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-  .log-line { display: flex; align-items: flex-start; gap: 8px; background: rgba(7, 17, 13, 0.88); border: 1px solid rgba(34, 197, 94, 0.16); border-radius: 12px; padding: 7px 10px; font-size: 9px; }
-  .log-time { color: var(--grok-muted); flex-shrink: 0; }
-  .log-action { font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); font-size: 8px; flex-shrink: 0; text-transform: uppercase; }
-  .log-action.buy { background: rgba(34, 197, 94, 0.16); color: var(--grok-green-bright); border: 1px solid rgba(74, 222, 128, 0.4); }
-  .log-action.sell { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
-  .log-action.stop { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); }
-  .log-action.scan { background: rgba(6, 182, 212, 0.16); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.4); }
-  .log-msg { color: var(--grok-text); flex: 1; }
-  .log-msg span { color: var(--grok-muted); }
-
-  .grok-session-box {
+  .grok-report-box {
     background: #06100c;
-    border: 1px solid rgba(34, 197, 94, 0.2);
+    border: 1px solid rgba(34, 197, 94, 0.22);
     border-radius: var(--radius-sub);
     padding: 9px;
     font-size: 8.5px;
-    color: #b7d6c6;
+    color: #c7e2d4;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    max-height: 150px;
+    gap: 8px;
+    max-height: 440px;
     overflow-y: auto;
   }
-  .grok-session-line strong { color: var(--grok-green-bright); }
+
+  .report-scan-block {
+    background: rgba(10, 25, 19, 0.85);
+    border: 1px solid rgba(34, 197, 94, 0.22);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .report-scan-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--grok-green-bright);
+    font-weight: 700;
+    font-size: 9px;
+    border-bottom: 1px dashed rgba(34, 197, 94, 0.2);
+    padding-bottom: 4px;
+  }
+  .report-pair-line {
+    font-size: 8px;
+    line-height: 1.38;
+    color: #dcefe5;
+    padding-left: 6px;
+    border-left: 2px solid rgba(74, 222, 128, 0.35);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .report-pair-line strong { color: #ffffff; }
+  .report-pair-line span.muted { color: var(--grok-muted); }
 </style>
 </head>
 <body>
@@ -1027,7 +1136,6 @@
         <div class="grok-brand-left">
           <button class="back-btn" onclick="switchView('home')" title="Retour à BrainBot">←</button>
           <div class="grok-avatar" title="BrainBotCrypto — Cerveau & Bot">
-            <!-- Nouveau Logo SVG Cerveau Cybernétique -->
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2a3 3 0 0 0-3 3v2a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3v2a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3v-2a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3V5a3 3 0 0 0-3-3h-2z"/>
               <path d="M9 10h.01M15 10h.01M9 14h6"/>
@@ -1078,7 +1186,7 @@
           </div>
         </div>
 
-        <!-- COLONNE CENTRE : FILTRES & RADAR -->
+        <!-- COLONNE CENTRE : FILTRES DYNAMIQUES & RADAR -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1086,32 +1194,9 @@
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <!-- Nouvelle grille de filtres -->
-            <div class="grok-filters-grid" id="filters-grid">
-              <div class="filter-box" id="f-htf">
-                <span class="filter-name">HTF Trend</span>
-                <span class="filter-val">-</span>
-              </div>
-              <div class="filter-box" id="f-ema">
-                <span class="filter-name">EMA Cross</span>
-                <span class="filter-val">-</span>
-              </div>
-              <div class="filter-box" id="f-rsi">
-                <span class="filter-name">RSI Rebond</span>
-                <span class="filter-val">-</span>
-              </div>
-              <div class="filter-box" id="f-adx">
-                <span class="filter-name">ADX Force</span>
-                <span class="filter-val">-</span>
-              </div>
-              <div class="filter-box" id="f-vol">
-                <span class="filter-name">Volume</span>
-                <span class="filter-val">-</span>
-              </div>
-              <div class="filter-box" id="f-pb">
-                <span class="filter-name">Pullback</span>
-                <span class="filter-val">-</span>
-              </div>
+            <!-- Carrousel vertical automatique des filtres par indice -->
+            <div class="filters-rotator-viewport" id="filters-viewport">
+              <div class="filters-rotator-track" id="filters-track"></div>
             </div>
 
             <div class="grok-radar-stage">
@@ -1205,12 +1290,11 @@
           </div>
         </div>
 
-        <!-- COLONNE DROITE : RISK & STATUS + JOURNAL -->
+        <!-- COLONNE DROITE : RISK & STATUS + COMPTE RENDU D'ANALYSE -->
         <div class="grok-col grok-col-right">
-          
           <div class="grok-card">
             <div class="grok-card-head">
-              <span>RISK & STATUS</span>
+              <span>RISK &amp; STATUS</span>
               <span class="grok-pill-count">live</span>
             </div>
             <div class="risk-panel-grid">
@@ -1231,21 +1315,17 @@
 
           <div class="grok-card">
             <div class="grok-card-head">
-              <span>SCAN &amp; TRADE LOGS</span>
-              <span style="color:var(--grok-green-bright)">● LIVE</span>
-            </div>
-            <div class="grok-log-list" id="log-container">
-              <div class="log-line" style="color:var(--grok-muted);">En attente des scans du bot...</div>
-            </div>
-          </div>
-
-          <div class="grok-card">
-            <div class="grok-card-head">
-              <span>$ tail -f session.log</span>
+              <span>Compte rendu d'analyse</span>
               <span class="grok-pill-count">live</span>
             </div>
-            <div class="grok-session-box" id="session-log-box">
-              <div class="grok-session-line"><strong>[CORE]</strong> Cerveau prêt · écoute /ws/crypto</div>
+            <div class="grok-report-box" id="analysis-report-box">
+              <div class="report-scan-block">
+                <div class="report-scan-head">
+                  <span>[CORE]</span>
+                  <span>EN ATTENTE</span>
+                </div>
+                <div class="report-pair-line">En attente du prochain scan complet du bot...</div>
+              </div>
             </div>
           </div>
         </div>
@@ -1411,7 +1491,7 @@
     statusSub.textContent = `Réponse (${provider})...`;
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch('/api/test-llm', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ prompt, provider }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1419,17 +1499,17 @@
       if (!res.ok) { appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error'); statusSub.textContent = 'Erreur'; return; }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
       statusSub.textContent = `En ligne · ${data.provider || provider}`;
-    } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/chat.", 'error'); statusSub.textContent = 'Hors ligne'; }
+    } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error'); statusSub.textContent = 'Hors ligne'; }
   }
 
-  // --- WATCHLIST & NEON ---
+  // --- WATCHLIST & NEON COMÈTE ---
   const watchlistContainer = document.getElementById('watchlist-container');
-  let watchlistData = [
-    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc' },
-    { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol' },
-    { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp' },
-    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda' },
-    { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg' }
+  const watchlistData = [
+    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc', raw: {} },
+    { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol', raw: {} },
+    { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp', raw: {} },
+    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda', raw: {} },
+    { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg', raw: {} }
   ];
 
   function renderWatchlist() {
@@ -1439,12 +1519,12 @@
       el.className = `watchlist-item ${item.neonClass}`;
       el.innerHTML = `
         <div class="watchlist-left">
-          <div class="watchlist-sym">${item.symbol}</div>
-          <div class="watchlist-sub">${item.tag}</div>
+          <div class="watchlist-sym">${escapeText(item.symbol)}</div>
+          <div class="watchlist-sub">${escapeText(item.tag)}</div>
         </div>
         <div class="watchlist-right">
-          <div class="watchlist-idx">${item.indexVal}</div>
-          <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${item.change}</span>
+          <div class="watchlist-idx">${escapeText(item.indexVal)}</div>
+          <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${escapeText(item.change)}</span>
         </div>
       `;
       watchlistContainer.appendChild(el);
@@ -1464,39 +1544,104 @@
 
     const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
     if (existing) {
-      existing.indexVal = priceStr; existing.change = volStr; existing.tag = metaTag; existing.pos = !isLowVol;
+      existing.indexVal = priceStr;
+      existing.change = volStr;
+      existing.tag = metaTag;
+      existing.pos = !isLowVol;
+      existing.raw = { ...existing.raw, ...pairObj };
     } else {
-      watchlistData.push({ symbol: sym, indexVal: priceStr, change: volStr, tag: metaTag, pos: !isLowVol, neonClass: 'neon-default' });
+      watchlistData.push({
+        symbol: sym,
+        indexVal: priceStr,
+        change: volStr,
+        tag: metaTag,
+        pos: !isLowVol,
+        neonClass: 'neon-default',
+        raw: { ...pairObj }
+      });
     }
   }
 
   renderWatchlist();
 
-  // --- FILTRES DYNAMIQUES ---
-  function updateFilters(pair) {
-    // Met à jour l'état des filtres (Vert/Rouge) en fonction des données d'une paire spécifique.
-    if (!pair) return;
-    const setFilter = (id, isOk, labelVal) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const valEl = el.querySelector('.filter-val');
-      if (isOk) { el.className = 'filter-box ok'; valEl.textContent = labelVal || 'OK'; }
-      else { el.className = 'filter-box ko'; valEl.textContent = labelVal || 'KO'; }
-    };
+  // --- FILTRES DYNAMIQUES : ROTATION VERTICALE AUTOMATIQUE SUR TOUS LES INDICES ---
+  const filtersTrack = document.getElementById('filters-track');
+  const filtersViewport = document.getElementById('filters-viewport');
+  let filterSlideIndex = 0;
+  let filterPauseUntil = 0;
 
-    const status = String(pair.status || '').toLowerCase();
-    const adx = pair.adx || 0;
-    const rsi = pair.rsi || 0;
-    const vol = pair.vol_ratio || 0;
+  function computePairFilters(pair) {
+    const p = pair || {};
+    const status = String(p.status || '').toLowerCase();
+    const adx = Number(p.adx ?? 0);
+    const rsi = Number(p.rsi ?? 0);
+    const vol = Number(p.vol_ratio ?? 0);
 
-    // On simule un check basé sur ce que le bot renvoie (faute de données explicites sur les filtres)
-    setFilter('f-htf', !status.includes('hors'), 'OK');
-    setFilter('f-ema', !status.includes('veille'), 'OK');
-    setFilter('f-rsi', rsi > 40 && rsi < 60, rsi > 0 ? rsi : '-');
-    setFilter('f-adx', adx > 17, adx > 0 ? adx : '-');
-    setFilter('f-vol', vol > 0.7, vol > 0 ? vol+'x' : '-');
-    setFilter('f-pb', !status.includes('veille'), 'OK');
+    const htfOk = !status.includes('hors') && !status.includes('htf');
+    const emaOk = !status.includes('veille') && !status.includes('ema');
+    const rsiOk = rsi > 0 ? (rsi >= 35 && rsi <= 70) : !status.includes('rsi');
+    const adxOk = adx > 0 ? (adx >= 17) : !status.includes('adx');
+    const volOk = vol > 0 ? (vol >= 0.7) : !status.includes('volume');
+    const pbOk = !status.includes('veille') && !status.includes('pullback');
+
+    return [
+      { name: 'HTF Trend', ok: htfOk, val: p.htf || (htfOk ? 'OK' : 'KO') },
+      { name: 'EMA Cross', ok: emaOk, val: p.ema || (emaOk ? 'OK' : 'KO') },
+      { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') },
+      { name: 'ADX Force', ok: adxOk, val: adx > 0 ? `${adx}` : (adxOk ? 'OK' : 'KO') },
+      { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') },
+      { name: 'Pullback', ok: pbOk, val: p.pullback || (pbOk ? 'OK' : 'KO') },
+    ];
   }
+
+  function rebuildFilterSlides() {
+    const items = watchlistData;
+    if (!items.length) return;
+    filtersTrack.innerHTML = items.map((item, idx) => {
+      const fList = computePairFilters(item.raw);
+      const px = (item.raw && item.raw.price !== undefined && item.raw.price !== null) ? `${item.raw.price}$` : item.indexVal;
+      const st = (item.raw && item.raw.status) ? item.raw.status : 'en attente';
+      return `
+        <div class="filter-slide-page">
+          <div class="filter-slide-header">
+            <span>◆ ${escapeText(item.symbol)} (${idx + 1}/${items.length})</span>
+            <span class="pair-meta">${escapeText(px)} · ${escapeText(st)}</span>
+          </div>
+          <div class="grok-filters-grid">
+            ${fList.map(f => `
+              <div class="filter-box ${f.ok ? 'ok' : 'ko'}">
+                <span class="filter-name">${escapeText(f.name)}</span>
+                <span class="filter-val">${escapeText(f.val)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+    applyFilterSlideOffset(false);
+  }
+
+  function applyFilterSlideOffset(animate = true) {
+    const count = watchlistData.length || 1;
+    filterSlideIndex = filterSlideIndex % count;
+    const pageHeight = filtersViewport.clientWidth <= 640 ? 110 : 90;
+    filtersTrack.style.transition = animate ? 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+    filtersTrack.style.transform = `translateY(-${filterSlideIndex * pageHeight}px)`;
+  }
+
+  filtersViewport.addEventListener('mouseenter', () => { filterPauseUntil = Date.now() + 8000; });
+  filtersViewport.addEventListener('touchstart', () => { filterPauseUntil = Date.now() + 8000; }, { passive: true });
+  window.addEventListener('resize', () => applyFilterSlideOffset(false));
+
+  rebuildFilterSlides();
+
+  setInterval(() => {
+    if (Date.now() < filterPauseUntil) return;
+    if (watchlistData.length > 1) {
+      filterSlideIndex = (filterSlideIndex + 1) % watchlistData.length;
+      applyFilterSlideOffset(true);
+    }
+  }, 2400);
 
   function setBalanceDisplay(val) {
     const num = parseFloat(val);
@@ -1507,10 +1652,9 @@
     updateEquityChart(num);
   }
 
-  // --- TERMINAL DYNAMIQUE ---
-  const logContainer = document.getElementById('log-container');
-  const sessionLogBox = document.getElementById('session-log-box');
-  let isFirstLog = true;
+  // --- COMPTE RENDU D'ANALYSE COMPLET ---
+  const reportBox = document.getElementById('analysis-report-box');
+  let isFirstReport = true;
   let winCount = 0, lossCount = 0, tradeCount = 0, checkedCount = 0;
   let equityPoints = [];
 
@@ -1532,23 +1676,38 @@
     document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
   }
 
-  function pushSessionLine(text) {
-    const div = document.createElement('div');
-    div.className = 'grok-session-line';
-    div.innerHTML = text;
-    sessionLogBox.appendChild(div);
-    sessionLogBox.scrollTop = sessionLogBox.scrollHeight;
-    if (sessionLogBox.children.length > 30) sessionLogBox.removeChild(sessionLogBox.firstChild);
+  function appendAnalysisBlock(headerLeft, headerRight, detailLines) {
+    if (isFirstReport) { reportBox.innerHTML = ''; isFirstReport = false; }
+    const block = document.createElement('div');
+    block.className = 'report-scan-block';
+    const linesHtml = detailLines.map(l => `<div class="report-pair-line">${l}</div>`).join('');
+    block.innerHTML = `
+      <div class="report-scan-head">
+        <span>${escapeText(headerLeft)}</span>
+        <span>${escapeText(headerRight)}</span>
+      </div>
+      ${linesHtml}
+    `;
+    reportBox.appendChild(block);
+    reportBox.scrollTop = reportBox.scrollHeight;
+    if (reportBox.children.length > 25) reportBox.removeChild(reportBox.firstChild);
   }
 
-  function appendLogItem(timeStr, badgeText, badgeClass, title, detail) {
-    if (isFirstLog) { logContainer.innerHTML = ''; isFirstLog = false; }
-    const logEl = document.createElement('div');
-    logEl.className = 'log-line';
-    logEl.innerHTML = `<div class="log-time">${timeStr}</div><div class="log-action ${badgeClass}">${badgeText}</div><div class="log-msg"><b>${title}</b> <br><span>${detail}</span></div>`;
-    logContainer.appendChild(logEl);
-    logContainer.scrollTop = logContainer.scrollHeight;
-    if (logContainer.children.length > 35) logContainer.removeChild(logContainer.firstChild);
+  function formatPairAnalysisLine(p) {
+    const sym = escapeText(p.symbol || 'PAIRE');
+    const px = (p.price !== undefined && p.price !== null) ? `${escapeText(p.price)}$` : '—';
+    const st = escapeText(p.status || 'analysé');
+    const metrics = [
+      p.rsi !== undefined && p.rsi !== null ? `RSI7=${escapeText(p.rsi)}` : null,
+      p.adx !== undefined && p.adx !== null ? `ADX=${escapeText(p.adx)}` : null,
+      p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol=${escapeText(p.vol_ratio)}x` : null,
+      p.htf ? `HTF=${escapeText(p.htf)}` : null,
+      p.ema ? `EMA=${escapeText(p.ema)}` : null,
+      p.reason ? `Raison=${escapeText(p.reason)}` : null,
+    ].filter(Boolean).join(' · ');
+
+    const extraLine = p.line ? `\n<span class="muted">${escapeText(p.line)}</span>` : '';
+    return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
   }
 
   function applyCryptoEvent(rawData) {
@@ -1557,8 +1716,7 @@
     if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) setBalanceDisplay(balRaw);
 
     if (data.margin_used !== undefined) document.getElementById('radar-margin').textContent = `Marge ${Number(data.margin_used).toFixed(2)}$`;
-    
-    // MISE À JOUR DU PANNEAU RISK
+
     if (data.positions_open !== undefined && data.max_positions !== undefined) {
       document.getElementById('risk-pos').textContent = `${data.positions_open}/${data.max_positions}`;
     }
@@ -1579,24 +1737,25 @@
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
       const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
-      
+
       list.forEach(p => updatePairInWatchlist(p));
       renderWatchlist();
-      
-      // Mise à jour des filtres (on prend la première paire comme exemple pour l'affichage)
-      if (list.length > 0) updateFilters(list[0]);
+      rebuildFilterSlides();
 
       const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
-      const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : '';
+      const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
       const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
       const pnlTxt = data.pnl_day !== undefined ? `PnL ${Number(data.pnl_day) >= 0 ? '+' : ''}${Number(data.pnl_day).toFixed(2)}` : '';
-      
+
       document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
       document.getElementById('kpi-last-action').textContent = 'SCAN OK';
       document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
 
-      appendLogItem(timeStr, 'SCAN', 'scan', `Solde ${balTxt}`, `${posTxt} · ${pnlTxt}`);
-      pushSessionLine(`${timeStr.slice(0, 5)} <strong>SCAN</strong> Solde ${balTxt} · <span>${posTxt} · ${pnlTxt}</span>`);
+      const lines = [
+        `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
+        ...list.map(formatPairAnalysisLine)
+      ];
+      appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines);
     }
 
     if (data.action && data.coin) {
@@ -1618,13 +1777,19 @@
       const totalWL = winCount + lossCount;
       if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
 
-      updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price });
+      updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
       renderWatchlist();
+      rebuildFilterSlides();
 
       const timeStr = data.time || new Date().toTimeString().slice(0, 8);
-      const cssClass = data.action === 'BUY' ? 'buy' : (data.action === 'SELL' ? 'sell' : 'stop');
-      appendLogItem(timeStr, data.action, cssClass, data.coin, data.reason || '');
-      pushSessionLine(`${timeStr.slice(0, 5)} <strong>${data.action}</strong> ${String(data.coin).split(':')[0]} · <span>${data.reason || ''}</span>`);
+      appendAnalysisBlock(
+        `SIGNAL ${data.action} · ${timeStr}`,
+        String(data.coin),
+        [
+          `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
+          `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
+        ]
+      );
     }
   }
 
@@ -1638,7 +1803,7 @@
     ws.onopen = () => {
       document.getElementById('ws-badge').textContent = '● ws connected';
       document.getElementById('kpi-link').textContent = 'CONNECTED';
-      pushSessionLine('<strong>[WS]</strong> Connecté au flux /ws/crypto');
+      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto']);
     };
     ws.onmessage = (event) => {
       try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); }
