@@ -114,12 +114,15 @@
 </div>
 <div class="content">
   <div class="panel active" id="panel-crypto">
-    <div class="card">
-      <h2>📈 Bot Crypto</h2>
-      <p>Affichage temps réel — module en cours de construction.</p>
-      <span class="status">● En attente</span>
+  <div class="card" style="border-color: rgba(0, 212, 255, 0.3); box-shadow: 0 0 20px rgba(0, 212, 255, 0.1);">
+    <h2>📈 Marché en direct</h2>
+    <p style="margin-bottom: 20px;">Flux temps réel - Simulation visuelle</p>
+    <div id="crypto-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <!-- Les cartes crypto vont s'afficher ici -->
     </div>
+    <span class="status ok" id="crypto-status">● Connecté au flux</span>
   </div>
+</div>
   <div class="panel" id="panel-actutv">
     <div class="card">
       <h2>📰 ActuTV09</h2>
