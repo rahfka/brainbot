@@ -1,3 +1,5 @@
+import asyncio
+from fastapi import WebSocket, WebSocketDisconnect
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, Response, Depends
@@ -220,3 +222,46 @@ async def websocket_crypto(websocket: WebSocket):
             await asyncio.sleep(1.5) # Mise à jour toutes les 1.5 secondes
     except WebSocketDisconnect:
         print("Client crypto déconnecté")
+# ==========================================
+# GESTION DU TEMPS RÉEL (WEBSOCKET & WEBHOOK)
+# ==========================================
+
+# Gestionnaire de connexions pour envoyer les données au téléphone
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in self.active_connections:
+            await connection.send_json(message)
+
+manager = ConnectionManager()
+
+# 1. Le WebSocket (c'est ce que ton téléphone écoute en permanence)
+@app.websocket("/ws/crypto")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            # On maintient la connexion ouverte
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+
+# 2. Le Webhook (c'est ce que ton bot crypto va appeler)
+@app.post("/api/crypto/webhook")
+async def crypto_webhook(data: dict):
+    # On ajoute un timestamp pour l'affichage
+    from datetime import datetime
+    data["time"] = datetime.now().strftime("%H:%M:%S")
+    
+    # On envoie instantanément au téléphone
+    await manager.broadcast(data)
+    return {"status": "received"}
