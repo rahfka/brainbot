@@ -671,6 +671,7 @@
   .log-action.buy { background: rgba(34, 197, 94, 0.16); color: var(--grok-green-bright); border: 1px solid rgba(74, 222, 128, 0.4); }
   .log-action.sell { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
   .log-action.stop { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .log-action.scan { background: rgba(6, 182, 212, 0.16); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.4); }
   .log-msg { color: var(--grok-text); flex: 1; }
   .log-msg span { color: var(--grok-muted); }
 
@@ -773,7 +774,7 @@
           <span class="grok-dot y"></span>
           <span class="grok-dot g"></span>
         </div>
-        <div>BrainBotCrypto · Cerveau &amp; Bot Trader Hyperliquid · live radar</div>
+        <div id="scan-header-line">BrainBotCrypto · Cerveau &amp; Bot Trader Hyperliquid · en attente de scan</div>
         <div class="grok-mode-pill" id="ws-badge">● live stream</div>
       </div>
 
@@ -800,9 +801,9 @@
             </div>
             <div class="grok-subline">
               <span class="grok-live-dot">● running · <span id="uptime">00:00:00</span></span>
-              <span class="grok-chip">Hyperliquid Perps</span>
-              <span class="grok-chip">TF 5m / 15m-1h</span>
-              <span class="grok-chip">EMA · RSI7 · ADX</span>
+              <span class="grok-chip" id="chip-pos">Pos: 0/3</span>
+              <span class="grok-chip" id="chip-stake">Mise: 30$</span>
+              <span class="grok-chip" id="chip-pnl">PnL jour: +0.00$</span>
             </div>
           </div>
         </div>
@@ -810,7 +811,7 @@
         <div class="grok-header-right">
           <div class="grok-balance-box">
             <div class="grok-balance-val" id="balance">$0<span>.00</span></div>
-            <div class="grok-balance-lbl">trader balance</div>
+            <div class="grok-balance-lbl">solde libre usdc</div>
           </div>
           <div class="grok-wl-group">
             <div class="grok-wl-item">
@@ -832,7 +833,7 @@
       <!-- Grille 3 colonnes façon Grok Bot Terminal -->
       <div class="grok-grid">
 
-        <!-- COLONNE GAUCHE : INDICES DES CRYPTOS SUIVIES PAR BOT.PY -->
+        <!-- COLONNE GAUCHE : INDICES DES CRYPTOS SUIVIES -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -853,20 +854,20 @@
 
             <div class="grok-tokens-strip" id="tokens-strip">
               <div class="grok-token-pill" id="tok-slot-0">
-                <div class="grok-token-top"><span>BTC/USDC</span><span class="grok-token-pct">LIVE</span></div>
-                <div class="grok-token-sub">5m/15m · waiting</div>
+                <div class="grok-token-top"><span>BTC/USDC</span><span class="grok-token-pct">—</span></div>
+                <div class="grok-token-sub">waiting scan</div>
               </div>
               <div class="grok-token-pill" id="tok-slot-1">
-                <div class="grok-token-top"><span>SOL/USDC</span><span class="grok-token-pct">LIVE</span></div>
-                <div class="grok-token-sub">5m/15m · waiting</div>
+                <div class="grok-token-top"><span>SOL/USDC</span><span class="grok-token-pct">—</span></div>
+                <div class="grok-token-sub">waiting scan</div>
               </div>
               <div class="grok-token-pill" id="tok-slot-2">
-                <div class="grok-token-top"><span>XRP/USDC</span><span class="grok-token-pct">LIVE</span></div>
-                <div class="grok-token-sub">5m/15m · waiting</div>
+                <div class="grok-token-top"><span>XRP/USDC</span><span class="grok-token-pct">—</span></div>
+                <div class="grok-token-sub">waiting scan</div>
               </div>
               <div class="grok-token-pill" id="tok-slot-3">
-                <div class="grok-token-top"><span>PAXG/USDC</span><span class="grok-token-pct">LIVE</span></div>
-                <div class="grok-token-sub">5m/15m · waiting</div>
+                <div class="grok-token-top"><span>XYZ-NVDA</span><span class="grok-token-pct">—</span></div>
+                <div class="grok-token-sub">waiting scan</div>
               </div>
             </div>
 
@@ -903,16 +904,16 @@
                 <div class="grok-node-box">
                   <div>⚡</div>
                   <div class="grok-node-title">HL TRADER</div>
-                  <div class="grok-node-sub">WEBHOOK</div>
+                  <div class="grok-node-sub" id="radar-margin">Marge 0.00$</div>
                 </div>
               </div>
             </div>
 
             <div class="grok-kpi-grid">
               <div class="grok-kpi-box">
-                <div class="grok-kpi-lbl">LAST ACTION</div>
+                <div class="grok-kpi-lbl">LAST SCAN</div>
                 <div class="grok-kpi-val" id="kpi-last-action">-</div>
-                <div class="grok-kpi-sub" id="kpi-last-coin">awaiting bot.py</div>
+                <div class="grok-kpi-sub" id="kpi-last-coin">awaiting scan</div>
               </div>
               <div class="grok-kpi-box">
                 <div class="grok-kpi-lbl">WIN RATE</div>
@@ -968,11 +969,11 @@
         <div class="grok-col grok-col-right">
           <div class="grok-card">
             <div class="grok-card-head">
-              <span>TRADE LOGS</span>
+              <span>SCAN &amp; TRADE LOGS</span>
               <span style="color:var(--grok-green-bright)">● LIVE</span>
             </div>
             <div class="grok-log-list" id="log-container">
-              <div class="log-line" style="color:var(--grok-muted);">En attente des webhooks de bot.py...</div>
+              <div class="log-line" style="color:var(--grok-muted);">En attente des scans du bot...</div>
             </div>
           </div>
 
@@ -1015,13 +1016,13 @@
     starfield.appendChild(star);
   }
 
-  // --- INDICES DES CRYPTOS SUIVIES (ISSUES DE BOT.PY) ---
+  // --- INDICES DES CRYPTOS SUIVIES ---
   const watchlistContainer = document.getElementById('watchlist-container');
   const watchlistData = [
     { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true },
     { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true },
     { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true },
-    { symbol: 'NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true },
+    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true },
     { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true }
   ];
 
@@ -1045,34 +1046,43 @@
     document.getElementById('watchlist-count').textContent = `${watchlistData.length} paires`;
   }
 
-  function upsertWatchlistFromEvent(data) {
-    if (!data.coin) return;
-    const sym = String(data.coin);
-    const isNeg = String(data.reason || '').includes('-') || data.action === 'STOP';
-    const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
-    const badgeText = data.action || 'LIVE';
-    const priceMatch = String(data.reason || '').match(/@\s*([0-9.,]+)\$/);
-    const idxPrice = data.price || (priceMatch ? priceMatch[1] + '$' : 'ACTIVE');
+  function updatePairInWatchlist(pairObj) {
+    if (!pairObj || !pairObj.symbol) return;
+    const sym = String(pairObj.symbol);
+    const priceStr = (pairObj.price !== null && pairObj.price !== undefined) ? `${pairObj.price}$` : '—';
+    const volStr = (pairObj.vol_ratio !== null && pairObj.vol_ratio !== undefined) ? `Vol ${pairObj.vol_ratio}x` : (pairObj.status || 'SCAN');
+    const adxStr = (pairObj.adx !== null && pairObj.adx !== undefined) ? `ADX ${pairObj.adx}` : '';
+    const rsiStr = (pairObj.rsi !== null && pairObj.rsi !== undefined) ? `RSI7 ${pairObj.rsi}` : '';
+    const metaTag = [rsiStr, adxStr, pairObj.status || ''].filter(Boolean).join(' · ') || 'Scan actif';
+    const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume') || String(pairObj.status || '').toLowerCase().includes('stop');
 
+    const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
     if (existing) {
-      existing.indexVal = String(idxPrice);
-      existing.change = badgeText;
-      existing.tag = String(data.reason || existing.tag);
-      existing.pos = !isNeg;
+      existing.indexVal = priceStr;
+      existing.change = volStr;
+      existing.tag = metaTag;
+      existing.pos = !isLowVol;
     } else {
-      watchlistData.unshift({
+      watchlistData.push({
         symbol: sym,
-        indexVal: String(idxPrice),
-        change: badgeText,
-        tag: String(data.reason || 'Bot trader'),
-        pos: !isNeg
+        indexVal: priceStr,
+        change: volStr,
+        tag: metaTag,
+        pos: !isLowVol
       });
-      if (watchlistData.length > 7) watchlistData.pop();
     }
-    renderWatchlist();
   }
 
   renderWatchlist();
+
+  function setBalanceDisplay(val) {
+    const num = parseFloat(val);
+    if (isNaN(num)) return;
+    const parts = num.toFixed(2).split('.');
+    document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
+    document.getElementById('tr-bal').textContent = `$${num.toFixed(2)}`;
+    updateEquityChart(num);
+  }
 
   // --- ÉTAT DYNAMIQUE DU TERMINAL ---
   const logContainer = document.getElementById('log-container');
@@ -1083,31 +1093,35 @@
   let tradeCount = 0;
   let checkedCount = 0;
   let equityPoints = [];
-  let tokenSlotIndex = 0;
 
-  const trackedTokens = [
-    { symbol: 'BTC/USDC', pct: '5m/15m', sub: 'waiting', neg: false },
-    { symbol: 'SOL/USDC', pct: '5m/15m', sub: 'waiting', neg: false },
-    { symbol: 'XRP/USDC', pct: '5m/15m', sub: 'waiting', neg: false },
-    { symbol: 'PAXG/USDC', pct: '5m/15m', sub: 'waiting', neg: false }
-  ];
+  const stripSymbols = ['BTC/USDC:USDC', 'SOL/USDC:USDC', 'XRP/USDC:USDC', 'XYZ-NVDA/USDC:USDC'];
 
-  function renderTrackedTokens(highlightSlot = -1) {
-    trackedTokens.forEach((t, idx) => {
+  function updateStripFromPairs(pairsMapOrList) {
+    const list = Array.isArray(pairsMapOrList) ? pairsMapOrList : Object.values(pairsMapOrList || {});
+    stripSymbols.forEach((sym, idx) => {
       const el = document.getElementById('tok-slot-' + idx);
       if (!el) return;
+      const found = list.find(p => String(p.symbol || '').toUpperCase().startsWith(sym.split('/')[0].toUpperCase()));
+      const shortName = sym.split(':')[0];
+      if (!found) return;
+      const pxText = (found.price !== null && found.price !== undefined) ? `${found.price}$` : (found.status || 'SCAN');
+      const subText = [
+        found.rsi !== null && found.rsi !== undefined ? `RSI ${found.rsi}` : null,
+        found.adx !== null && found.adx !== undefined ? `ADX ${found.adx}` : null,
+        found.vol_ratio !== null && found.vol_ratio !== undefined ? `V ${found.vol_ratio}x` : (found.status || null)
+      ].filter(Boolean).join(' · ') || 'updated';
+
+      const isNeg = String(found.status || '').toLowerCase().includes('volume');
       el.innerHTML = `
         <div class="grok-token-top">
-          <span>${t.symbol}</span>
-          <span class="grok-token-pct ${t.neg ? 'neg' : ''}">${t.pct}</span>
+          <span>${shortName}</span>
+          <span class="grok-token-pct ${isNeg ? 'neg' : ''}">${pxText}</span>
         </div>
-        <div class="grok-token-sub">${t.sub}</div>
+        <div class="grok-token-sub">${subText}</div>
       `;
-      if (idx === highlightSlot) {
-        el.classList.remove('pulse-update');
-        void el.offsetWidth;
-        el.classList.add('pulse-update');
-      }
+      el.classList.remove('pulse-update');
+      void el.offsetWidth;
+      el.classList.add('pulse-update');
     });
   }
 
@@ -1141,30 +1155,93 @@
     div.innerHTML = text;
     sessionLogBox.appendChild(div);
     sessionLogBox.scrollTop = sessionLogBox.scrollHeight;
-    if (sessionLogBox.children.length > 25) {
+    if (sessionLogBox.children.length > 30) {
       sessionLogBox.removeChild(sessionLogBox.firstChild);
     }
   }
 
-  function applyCryptoEvent(data) {
+  function appendLogItem(timeStr, badgeText, badgeClass, title, detail) {
     if (isFirstLog) {
       logContainer.innerHTML = '';
       isFirstLog = false;
     }
+    const logEl = document.createElement('div');
+    logEl.className = 'log-line';
+    logEl.innerHTML = `
+      <div class="log-time">${timeStr}</div>
+      <div class="log-action ${badgeClass}">${badgeText}</div>
+      <div class="log-msg"><b>${title}</b> <br><span>${detail}</span></div>
+    `;
+    logContainer.appendChild(logEl);
+    logContainer.scrollTop = logContainer.scrollHeight;
+    if (logContainer.children.length > 35) logContainer.removeChild(logContainer.firstChild);
+  }
 
-    checkedCount += 1;
-    document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+  function applyCryptoEvent(rawData) {
+    const data = (rawData && typeof rawData.data === 'object' && !rawData.type && !rawData.action)
+      ? rawData.data
+      : rawData;
 
-    if (data.balance !== undefined && data.balance !== null && !isNaN(parseFloat(data.balance))) {
-      const balNum = parseFloat(data.balance);
-      const parts = balNum.toFixed(2).split('.');
-      document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
-      document.getElementById('tr-bal').textContent = `$${balNum.toFixed(2)}`;
-      updateEquityChart(balNum);
+    // 1. Mise à jour du solde et stats de scan si présents
+    const balRaw = data.balance ?? data.free_usdc ?? data.solde ?? data.usdc;
+    if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) {
+      setBalanceDisplay(balRaw);
     }
 
+    if (data.margin_used !== undefined) {
+      document.getElementById('radar-margin').textContent = `Marge ${Number(data.margin_used).toFixed(2)}$`;
+    }
+    if (data.positions_open !== undefined && data.max_positions !== undefined) {
+      document.getElementById('chip-pos').textContent = `Pos: ${data.positions_open}/${data.max_positions}`;
+    }
+    if (data.stake !== undefined) {
+      document.getElementById('chip-stake').textContent = `Mise: ${Number(data.stake).toFixed(0)}$`;
+    }
+    if (data.pnl_day !== undefined) {
+      const pnlNum = Number(data.pnl_day);
+      document.getElementById('chip-pnl').textContent = `PnL jour: ${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
+    }
+    if (data.losses !== undefined) {
+      lossCount = Number(data.losses) || 0;
+      document.getElementById('losses').textContent = lossCount;
+    }
+    if (data.trades !== undefined) {
+      tradeCount = Number(data.trades) || 0;
+      document.getElementById('trades-count').textContent = tradeCount;
+    }
+
+    // 2. Si c'est un message de scan complet avec tableau/dictionnaire de paires
+    if (data.pairs) {
+      checkedCount += 1;
+      document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+      const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
+      list.forEach(p => updatePairInWatchlist(p));
+      renderWatchlist();
+      updateStripFromPairs(list);
+
+      const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
+      const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : '';
+      const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
+      const pnlTxt = data.pnl_day !== undefined ? `PnL ${Number(data.pnl_day) >= 0 ? '+' : ''}${Number(data.pnl_day).toFixed(2)}` : '';
+      const summaryLine = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
+
+      document.getElementById('scan-header-line').textContent = summaryLine;
+      document.getElementById('kpi-last-action').textContent = 'SCAN OK';
+      document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
+
+      appendLogItem(timeStr, 'SCAN', 'scan', `Solde ${balTxt}`, `${posTxt} · ${pnlTxt}`);
+      pushSessionLine(`${timeStr.slice(0, 5)} <strong>SCAN</strong> Solde ${balTxt} · <span>${posTxt} · ${pnlTxt}</span>`);
+
+      list.forEach(p => {
+        if (p.line) {
+          pushSessionLine(`${timeStr.slice(0, 5)} <strong>${String(p.symbol || '').split(':')[0]}</strong> · <span>${p.status || ''} (${p.price ?? '-$'})</span>`);
+        }
+      });
+    }
+
+    // 3. Si c'est un événement de trade (BUY / SELL / STOP)
     if (data.action && data.coin) {
-      tradeCount++;
+      tradeCount += 1;
       document.getElementById('trades-count').textContent = tradeCount;
       document.getElementById('kpi-last-action').textContent = data.action;
       document.getElementById('kpi-last-coin').textContent = data.coin;
@@ -1174,12 +1251,11 @@
       document.getElementById('trade-status-badge').textContent = data.action;
 
       if (data.action === 'SELL' || data.action === 'STOP') {
-        const reasonStr = String(data.reason || '');
-        if (data.action === 'STOP' || reasonStr.includes('-')) {
-          lossCount++;
+        if (data.action === 'STOP' || String(data.reason || '').includes('-')) {
+          lossCount += 1;
           document.getElementById('losses').textContent = lossCount;
         } else {
-          winCount++;
+          winCount += 1;
           document.getElementById('wins').textContent = winCount;
         }
       }
@@ -1190,32 +1266,17 @@
         document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
       }
 
-      upsertWatchlistFromEvent(data);
-
-      const shortSym = String(data.coin).split(':')[0];
-      trackedTokens[tokenSlotIndex] = {
-        symbol: shortSym,
-        pct: data.action,
-        sub: data.reason || 'updated',
-        neg: data.action === 'STOP' || String(data.reason || '').includes('-')
-      };
-      renderTrackedTokens(tokenSlotIndex);
-      tokenSlotIndex = (tokenSlotIndex + 1) % trackedTokens.length;
+      updatePairInWatchlist({
+        symbol: data.coin,
+        status: data.action,
+        price: data.price
+      });
+      renderWatchlist();
 
       const timeStr = data.time || new Date().toTimeString().slice(0, 8);
       const cssClass = data.action === 'BUY' ? 'buy' : (data.action === 'SELL' ? 'sell' : 'stop');
-      const logEl = document.createElement('div');
-      logEl.className = 'log-line';
-      logEl.innerHTML = `
-        <div class="log-time">${timeStr}</div>
-        <div class="log-action ${cssClass}">${data.action}</div>
-        <div class="log-msg"><b>${data.coin}</b> <br><span>${data.reason || ''}</span></div>
-      `;
-      logContainer.appendChild(logEl);
-      logContainer.scrollTop = logContainer.scrollHeight;
-      if (logContainer.children.length > 30) logContainer.removeChild(logContainer.firstChild);
-
-      pushSessionLine(`${timeStr.slice(0, 5)} <strong>${data.action}</strong> ${shortSym} · <span>${data.reason || ''}</span>`);
+      appendLogItem(timeStr, data.action, cssClass, data.coin, data.reason || '');
+      pushSessionLine(`${timeStr.slice(0, 5)} <strong>${data.action}</strong> ${String(data.coin).split(':')[0]} · <span>${data.reason || ''}</span>`);
     }
   }
 
