@@ -135,12 +135,9 @@
   }
 
   .central-core svg {
-    width: 70px; height: 70px; fill: var(--neon-green);
+    width: 76px; height: 76px; fill: var(--neon-green);
     filter: drop-shadow(0 0 10px var(--neon-green));
-    margin-bottom: 5px;
   }
-  .core-text { font-size: 14px; font-weight: bold; color: var(--neon-green); text-align: center; letter-spacing: 3px; }
-  .core-sub { font-size: 8px; color: var(--text-bright); opacity: 0.85; margin-top: 3px; letter-spacing: 1px; }
 
   .orbit {
     position: absolute;
@@ -209,7 +206,7 @@
   .bot-list-item .status { color: var(--neon-green); font-size: 8px; margin-top: 2px; }
 
   /* =========================================
-     MODAL CLÉS API (OUVERTURE VIA LE NOYAU CORE)
+     MODAL CLÉS API (OUVERTURE VIA LE NOYAU)
      ========================================= */
   .modal-backdrop {
     display: none;
@@ -308,7 +305,7 @@
   .api-err { font-size: 9.5px; color: #fca5a5; margin-top: 6px; white-space: pre-wrap; }
 
   /* =========================================
-     BULLE DE CHAT AVEC LE BOT CERVEAU
+     BULLE CHAT
      ========================================= */
   .brain-chat-fab {
     position: fixed;
@@ -969,11 +966,9 @@
           </div>
         </div>
 
-        <!-- Noyau central -> Accès Clés API -->
-        <div class="central-core" onclick="openApiKeysModal()" title="Gérer les clés API">
+        <!-- Noyau central -->
+        <div class="central-core" onclick="openApiKeysModal()">
           <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
-          <div class="core-text">CORE</div>
-          <div class="core-sub">CLÉS API</div>
         </div>
       </div>
     </div>
@@ -1004,12 +999,12 @@
   </div>
 
   <!-- =========================================
-       MODAL CLÉS API (CORE)
+       MODAL CLÉS API (OUVERTURE SUR LE NOYAU)
        ========================================= -->
   <div id="api-keys-modal" class="modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
     <div class="modal-panel">
       <div class="modal-head">
-        <div class="modal-title">CORE — Gestion des Clés API</div>
+        <div class="modal-title">Gestion des Clés API</div>
         <button class="modal-close" onclick="closeApiKeysModal()">✕ Fermer</button>
       </div>
 
@@ -1029,7 +1024,7 @@
             <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
           </div>
           <div class="api-form-row">
-            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, anthropic, gemini)" />
+            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, groq, openrouter)" />
             <input id="key-label" class="api-input" type="text" placeholder="Libellé (optionnel)" />
           </div>
           <div class="api-form-row">
@@ -1049,36 +1044,38 @@
   </div>
 
   <!-- =========================================
-       BULLE DE DISCUSSION AVEC LE BOT CERVEAU
+       BULLE CHAT
        ========================================= -->
-  <button class="brain-chat-fab" onclick="toggleBrainChat()" title="Parler avec le bot Cerveau">
-    <span>🧠</span>
-    <span>Cerveau</span>
+  <button class="brain-chat-fab" onclick="toggleBrainChat()">
+    <span>💬</span>
+    <span>Chat</span>
   </button>
 
   <div id="brain-chat-bubble" class="brain-chat-bubble">
     <div class="chat-bubble-head">
       <div>
-        <div class="chat-bubble-title">🧠 Bot Cerveau</div>
-        <div class="chat-bubble-sub" id="chat-status-sub">Prêt à discuter</div>
+        <div class="chat-bubble-title">💬 Chat</div>
+        <div class="chat-bubble-sub" id="chat-status-sub">Prêt</div>
       </div>
       <div style="display:flex; align-items:center; gap:6px;">
-        <select id="chat-provider" class="chat-provider-select" title="Fournisseur LLM">
+        <select id="chat-provider" class="chat-provider-select" title="Fournisseur">
+          <option value="auto">auto</option>
           <option value="openai">openai</option>
-          <option value="anthropic">anthropic</option>
-          <option value="gemini">gemini</option>
           <option value="groq">groq</option>
+          <option value="openrouter">openrouter</option>
+          <option value="deepseek">deepseek</option>
+          <option value="mistral">mistral</option>
         </select>
         <button class="modal-close" onclick="toggleBrainChat()">✕</button>
       </div>
     </div>
 
     <div id="chat-messages" class="chat-messages">
-      <div class="chat-msg bot">Salut ! Je suis le bot Cerveau. Pose-moi une question ou demande-moi une analyse. (Si tu n'es pas connecté, clique sur CORE pour t'authentifier.)</div>
+      <div class="chat-msg bot">Chat prêt. Pose une question sur n'importe quel bot ou sujet.</div>
     </div>
 
     <div class="chat-input-bar">
-      <input id="chat-input" class="chat-input" type="text" placeholder="Écrire au bot cerveau..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
+      <input id="chat-input" class="chat-input" type="text" placeholder="Écrire dans le Chat..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
       <button class="api-btn" onclick="sendChatMessage()">Envoyer</button>
     </div>
   </div>
@@ -1331,7 +1328,7 @@
     starfield.appendChild(star);
   }
 
-  // --- MODAL CLÉS API (OUVERTURE SUR LE NOYAU CORE) ---
+  // --- MODAL CLÉS API (OUVERTURE SUR LE NOYAU) ---
   let authNeedsSetup = false;
 
   function openApiKeysModal() {
@@ -1370,7 +1367,7 @@
         authNeedsSetup = !data.password_set;
         document.getElementById('auth-title').textContent = authNeedsSetup
           ? 'Définir le mot de passe maître'
-          : 'Connexion au Cerveau';
+          : 'Connexion';
         document.getElementById('auth-submit-btn').textContent = authNeedsSetup ? 'Créer' : 'Connexion';
       }
     } catch (e) {
@@ -1500,7 +1497,7 @@
     } catch (_) {}
   }
 
-  // --- BULLE DE CHAT AVEC LE BOT CERVEAU ---
+  // --- BULLE CHAT ---
   function toggleBrainChat() {
     const bubble = document.getElementById('brain-chat-bubble');
     bubble.classList.toggle('open');
@@ -1527,7 +1524,7 @@
 
     appendChatBubbleMsg(prompt, 'user');
     input.value = '';
-    statusSub.textContent = `Réflexion (${provider})...`;
+    statusSub.textContent = `Réponse (${provider})...`;
 
     try {
       const res = await fetch('/api/test-llm', {
@@ -1538,7 +1535,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
-        appendChatBubbleMsg("Session non connectée. Clique sur le noyau CORE pour entrer ton mot de passe.", 'error');
+        appendChatBubbleMsg("Session non connectée. Clique sur le noyau central pour entrer ton mot de passe.", 'error');
         statusSub.textContent = 'Connexion requise';
         return;
       }
@@ -1548,7 +1545,7 @@
         return;
       }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
-      statusSub.textContent = `En ligne · ${provider}`;
+      statusSub.textContent = `En ligne · ${data.provider || provider}`;
     } catch (e) {
       appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error');
       statusSub.textContent = 'Hors ligne';
