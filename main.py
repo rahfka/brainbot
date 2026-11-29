@@ -190,3 +190,33 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
         return {"response": response}
     except Exception as e:
         raise HTTPException(500, str(e))
+
+# ---------- Websocket Crypto ----------
+import asyncio
+import random
+from fastapi import WebSocket, WebSocketDisconnect
+
+@app.websocket("/ws/crypto")
+async def websocket_crypto(websocket: WebSocket):
+    await websocket.accept()
+    # Prix de départ fictifs pour l'animation
+    prices = {"BTC": 64000.0, "ETH": 3100.0, "SOL": 145.0, "BNB": 590.0}
+    
+    try:
+        while True:
+            # Simulation de mouvement des prix
+            for coin in prices:
+                variation = random.uniform(-0.005, 0.005) # Entre -0.5% et +0.5%
+                prices[coin] = round(prices[coin] * (1 + variation), 2)
+            
+            # Envoi des données au front-end
+            await websocket.send_json({
+                "type": "prices",
+                "data": [
+                    {"symbol": coin, "price": price, "variation": round(random.uniform(-2.5, 2.5), 2)}
+                    for coin, price in prices.items()
+                ]
+            })
+            await asyncio.sleep(1.5) # Mise à jour toutes les 1.5 secondes
+    except WebSocketDisconnect:
+        print("Client crypto déconnecté")
