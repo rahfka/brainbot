@@ -58,7 +58,7 @@
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* =========================================
-     VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D - INTACT)
+     VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D)
      ========================================= */
   #view-home {
     flex-direction: row;
@@ -206,7 +206,7 @@
   .bot-list-item .status { color: var(--neon-green); font-size: 8px; margin-top: 2px; }
 
   /* =========================================
-     MODAL CLÉS API (OUVERTURE VIA LE NOYAU)
+     MODAL CLÉS API
      ========================================= */
   .modal-backdrop {
     display: none;
@@ -361,15 +361,8 @@
     background: #0b1d16;
     border-bottom: 1px solid var(--grok-border);
   }
-  .chat-bubble-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: #fff;
-  }
-  .chat-bubble-sub {
-    font-size: 8px;
-    color: var(--grok-green-bright);
-  }
+  .chat-bubble-title { font-size: 11px; font-weight: 700; color: #fff; }
+  .chat-bubble-sub { font-size: 8px; color: var(--grok-green-bright); }
   .chat-provider-select {
     background: #050d0a;
     color: var(--grok-green-bright);
@@ -436,12 +429,10 @@
     font-size: 10px;
     outline: none;
   }
-  .chat-input:focus {
-    border-color: var(--grok-green-bright);
-  }
+  .chat-input:focus { border-color: var(--grok-green-bright); }
 
   /* =========================================
-     VUE 2 : BRAINBOTCRYPTO (STYLE GROK BOT)
+     VUE 2 : BRAINBOTCRYPTO
      ========================================= */
   #view-crypto {
     background:
@@ -542,7 +533,8 @@
     box-shadow: 0 0 18px rgba(34, 197, 94, 0.28), inset 0 0 12px rgba(74, 222, 128, 0.15);
     flex-shrink: 0;
   }
-  .grok-avatar svg { width: 30px; height: 30px; }
+  /* Nouveau Logo SVG */
+  .grok-avatar svg { width: 32px; height: 32px; }
 
   .grok-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .grok-title {
@@ -550,14 +542,6 @@
     font-weight: 700;
     color: #ffffff;
     letter-spacing: 0.4px;
-  }
-  .grok-badge {
-    font-size: 9px;
-    padding: 2px 9px;
-    border-radius: var(--radius-pill);
-    background: rgba(34, 197, 94, 0.14);
-    border: 1px solid rgba(74, 222, 128, 0.4);
-    color: var(--grok-green-bright);
   }
 
   .grok-subline {
@@ -570,13 +554,6 @@
     color: var(--grok-muted);
   }
   .grok-live-dot { color: var(--grok-green-bright); font-weight: 700; }
-  .grok-chip {
-    background: rgba(12, 29, 23, 0.9);
-    border: 1px solid rgba(34, 197, 94, 0.18);
-    border-radius: var(--radius-pill);
-    padding: 2px 8px;
-    color: #a7cbb9;
-  }
 
   .grok-header-right {
     display: flex;
@@ -658,31 +635,61 @@
     font-size: 8px;
   }
 
+  /* =========================================
+     WATCHLIST AVEC NEON ANIMÉ
+     ========================================= */
   .watchlist-item {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-radius: var(--radius-sub);
-    background: rgba(7, 17, 13, 0.88);
-    border: 1px solid rgba(34, 197, 94, 0.16);
-    margin-bottom: 7px;
-    transition: border-color 0.2s ease, transform 0.2s ease;
+    background: rgba(7, 17, 13, 0.95);
+    margin-bottom: 8px;
+    z-index: 1;
+    overflow: hidden;
+    transition: transform 0.2s ease;
   }
-  .watchlist-item:last-child { margin-bottom: 0; }
-  .watchlist-item:hover {
-    border-color: var(--grok-border-bright);
-    transform: translateX(2px);
+  .watchlist-item:hover { transform: translateX(2px); }
+
+  .watchlist-item::before {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    z-index: -1;
+    background: conic-gradient(from 0deg, transparent 60%, var(--neon-color) 100%);
+    animation: rotate-neon 3s linear infinite;
   }
+  .watchlist-item::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    background: #07110d;
+    border-radius: inherit;
+    z-index: -1;
+  }
+  @keyframes rotate-neon {
+    100% { transform: rotate(360deg); }
+  }
+
+  /* Couleurs des néons par crypto */
+  .neon-btc { --neon-color: #f7931a; }
+  .neon-sol { --neon-color: #9945FF; }
+  .neon-xrp { --neon-color: #00d4ff; }
+  .neon-nvda { --neon-color: #76b900; }
+  .neon-paxg { --neon-color: #ffd700; }
+  .neon-default { --neon-color: var(--grok-green-bright); }
+
   .watchlist-left { min-width: 0; }
-  .watchlist-sym { font-size: 10px; font-weight: 700; color: #ffffff; }
-  .watchlist-sub { font-size: 8px; color: var(--grok-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .watchlist-sym { font-size: 10.5px; font-weight: 700; color: #ffffff; }
+  .watchlist-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .watchlist-right { text-align: right; flex-shrink: 0; }
-  .watchlist-idx { font-size: 9.5px; font-weight: 700; color: #e6f4ec; }
+  .watchlist-idx { font-size: 10px; font-weight: 700; color: #e6f4ec; }
   .watchlist-chg {
     display: inline-block;
-    margin-top: 2px;
+    margin-top: 3px;
     font-size: 8px;
     font-weight: 700;
     padding: 2px 7px;
@@ -699,32 +706,40 @@
     border: 1px solid rgba(239, 68, 68, 0.4);
   }
 
-  .grok-tokens-strip {
+  /* =========================================
+     FILTRES DYNAMIQUES (AU-DESSUS DU RADAR)
+     ========================================= */
+  .grok-filters-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
     margin-bottom: 10px;
   }
   @media (max-width: 640px) {
-    .grok-tokens-strip { grid-template-columns: repeat(2, 1fr); }
+    .grok-filters-grid { grid-template-columns: repeat(2, 1fr); }
   }
 
-  .grok-token-pill {
+  .filter-box {
     background: rgba(7, 17, 13, 0.92);
-    border: 1px solid rgba(34, 197, 94, 0.22);
+    border: 1px solid rgba(34, 197, 94, 0.16);
     border-radius: var(--radius-sub);
-    padding: 8px 10px;
-    transition: border-color 0.25s ease;
+    padding: 7px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.3s;
   }
-  .grok-token-pill.pulse-update {
-    border-color: var(--grok-green-bright);
-    box-shadow: 0 0 14px rgba(74, 222, 128, 0.22);
-  }
-  .grok-token-top { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 700; color: #fff; gap: 4px; }
-  .grok-token-pct { color: var(--grok-green-bright); }
-  .grok-token-pct.neg { color: #fca5a5; }
-  .grok-token-sub { font-size: 8px; color: var(--grok-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .filter-name { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; }
+  .filter-val { font-size: 10px; font-weight: 700; }
+  
+  .filter-box.ok { border-color: rgba(74, 222, 128, 0.5); background: rgba(34, 197, 94, 0.08); }
+  .filter-box.ok .filter-val { color: var(--grok-green-bright); }
+  .filter-box.ko { border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05); }
+  .filter-box.ko .filter-val { color: #fca5a5; }
 
+  /* =========================================
+     RADAR
+     ========================================= */
   .grok-radar-stage {
     position: relative;
     height: 190px;
@@ -753,50 +768,19 @@
     box-shadow: 0 0 25px rgba(34, 197, 94, 0.14), inset 0 0 20px rgba(34, 197, 94, 0.12);
   }
 
-  .radar-ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px dashed rgba(74, 222, 128, 0.24);
-    pointer-events: none;
-  }
+  .radar-ring { position: absolute; border-radius: 50%; border: 1px dashed rgba(74, 222, 128, 0.24); pointer-events: none; }
   .radar-ring.r1 { width: 56px; height: 56px; }
   .radar-ring.r2 { width: 108px; height: 108px; }
   .radar-ring.r3 { width: 158px; height: 158px; border-style: solid; border-color: rgba(74, 222, 128, 0.2); }
-
   .radar-cross-h { position: absolute; width: 100%; height: 1px; background: rgba(74, 222, 128, 0.12); pointer-events: none; }
   .radar-cross-v { position: absolute; width: 1px; height: 100%; background: rgba(74, 222, 128, 0.12); pointer-events: none; }
+  .grok-radar-sweep { position: absolute; width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 66%, rgba(74, 222, 128, 0.34) 100%); animation: sweep 2.8s linear infinite; pointer-events: none; }
+  @keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-  .grok-radar-sweep {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: conic-gradient(from 0deg, transparent 66%, rgba(74, 222, 128, 0.34) 100%);
-    animation: sweep 2.8s linear infinite;
-    pointer-events: none;
-  }
-
-  @keyframes sweep {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-
-  .radar-blip {
-    position: absolute;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--grok-green-bright);
-    box-shadow: 0 0 10px var(--grok-green-bright);
-    animation: blipPulse 1.8s infinite ease-in-out;
-    pointer-events: none;
-  }
+  .radar-blip { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--grok-green-bright); box-shadow: 0 0 10px var(--grok-green-bright); animation: blipPulse 1.8s infinite ease-in-out; pointer-events: none; }
   .radar-blip.cyan { background: #22d3ee; box-shadow: 0 0 10px #22d3ee; }
   .radar-blip.warn { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
-  @keyframes blipPulse {
-    0%, 100% { transform: scale(0.8); opacity: 0.45; }
-    50% { transform: scale(1.45); opacity: 1; }
-  }
+  @keyframes blipPulse { 0%, 100% { transform: scale(0.8); opacity: 0.45; } 50% { transform: scale(1.45); opacity: 1; } }
 
   .radar-center-badge {
     position: relative;
@@ -829,83 +813,52 @@
     .grok-radar-side-row { display: flex; gap: 10px; width: 100%; justify-content: center; }
   }
 
-  .grok-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-top: 10px;
-  }
-  @media (max-width: 640px) {
-    .grok-kpi-grid { grid-template-columns: repeat(2, 1fr); }
-  }
+  .grok-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  @media (max-width: 640px) { .grok-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
 
-  .grok-kpi-box {
-    background: rgba(7, 17, 13, 0.9);
-    border: 1px solid rgba(34, 197, 94, 0.2);
-    border-radius: var(--radius-sub);
-    padding: 9px 10px;
-  }
+  .grok-kpi-box { background: rgba(7, 17, 13, 0.9); border: 1px solid rgba(34, 197, 94, 0.2); border-radius: var(--radius-sub); padding: 9px 10px; }
   .grok-kpi-lbl { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; }
   .grok-kpi-val { font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 3px; }
   .grok-kpi-val.green { color: var(--grok-green-bright); }
   .grok-kpi-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
 
-  .grok-sub-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  @media (max-width: 640px) {
-    .grok-sub-grid { grid-template-columns: 1fr; }
-  }
+  .grok-sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .grok-sub-grid { grid-template-columns: 1fr; } }
 
-  .grok-kv-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 9px;
-    padding: 4px 0;
-    border-bottom: 1px dashed rgba(34, 197, 94, 0.14);
-  }
+  .grok-kv-row { display: flex; justify-content: space-between; font-size: 9px; padding: 4px 0; border-bottom: 1px dashed rgba(34, 197, 94, 0.14); }
   .grok-kv-row:last-child { border-bottom: none; }
   .grok-kv-k { color: var(--grok-muted); }
   .grok-kv-v { color: #ffffff; font-weight: 600; }
 
-  .grok-equity-svg {
-    width: 100%;
-    height: 78px;
-    background: rgba(6, 15, 11, 0.85);
-    border: 1px solid rgba(34, 197, 94, 0.18);
-    border-radius: var(--radius-sub);
-    padding: 6px;
-  }
+  .grok-equity-svg { width: 100%; height: 78px; background: rgba(6, 15, 11, 0.85); border: 1px solid rgba(34, 197, 94, 0.18); border-radius: var(--radius-sub); padding: 6px; }
 
-  .grok-log-list {
-    max-height: 185px;
-    overflow-y: auto;
+  /* =========================================
+     PANNEAU DROIT : RISK & STATUS
+     ========================================= */
+  .risk-panel-grid {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
+    margin-bottom: 10px;
   }
-
-  .log-line {
+  .risk-box {
+    background: rgba(7, 17, 13, 0.9);
+    border: 1px solid rgba(34, 197, 94, 0.2);
+    border-radius: var(--radius-sub);
+    padding: 12px;
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    background: rgba(7, 17, 13, 0.88);
-    border: 1px solid rgba(34, 197, 94, 0.16);
-    border-radius: 12px;
-    padding: 7px 10px;
-    font-size: 9px;
+    justify-content: space-between;
+    align-items: center;
   }
+  .risk-box-lbl { font-size: 9px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; }
+  .risk-box-val { font-size: 18px; font-weight: 700; color: #fff; }
+  .risk-box-val.green { color: var(--grok-green-bright); }
+  .risk-box-val.red { color: var(--grok-red); }
+
+  .grok-log-list { max-height: 185px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .log-line { display: flex; align-items: flex-start; gap: 8px; background: rgba(7, 17, 13, 0.88); border: 1px solid rgba(34, 197, 94, 0.16); border-radius: 12px; padding: 7px 10px; font-size: 9px; }
   .log-time { color: var(--grok-muted); flex-shrink: 0; }
-  .log-action {
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: var(--radius-pill);
-    font-size: 8px;
-    flex-shrink: 0;
-    text-transform: uppercase;
-  }
+  .log-action { font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); font-size: 8px; flex-shrink: 0; text-transform: uppercase; }
   .log-action.buy { background: rgba(34, 197, 94, 0.16); color: var(--grok-green-bright); border: 1px solid rgba(74, 222, 128, 0.4); }
   .log-action.sell { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
   .log-action.stop { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); }
@@ -932,82 +885,64 @@
 <body>
 
   <!-- =========================================
-       VUE 1 : ACCUEIL (SYSTÈME SOLAIRE - INTACT)
+       VUE 1 : ACCUEIL (SYSTÈME SOLAIRE)
        ========================================= -->
   <div id="view-home" class="view active">
-
     <div class="nebula nebula-1"></div>
     <div class="nebula nebula-2"></div>
     <div id="starfield"></div>
 
     <div class="galaxy-container">
       <div class="home-header">BrainBot</div>
-
       <div class="orbit-system">
-
-        <!-- Orbite 1 (Crypto) -->
         <div class="orbit orbit-1">
           <div class="bot-node" onclick="switchView('crypto')" title="Bot Crypto">
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           </div>
         </div>
-
-        <!-- Orbite 2 (ActuTV09) -->
         <div class="orbit orbit-2">
           <div class="bot-node" onclick="alert('ActuTV09 : En cours de dev')" title="Bot ActuTV09">
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           </div>
         </div>
-
-        <!-- Orbite 3 (BMED) -->
         <div class="orbit orbit-3">
           <div class="bot-node" onclick="alert('BMED : En cours de dev')" title="Bot BMED">
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           </div>
         </div>
-
-        <!-- Noyau central -->
         <div class="central-core" onclick="openApiKeysModal()">
           <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         </div>
       </div>
     </div>
 
-    <!-- Liste des bots -->
     <div class="sidebar">
       <div class="sidebar-title">Bots</div>
-
       <div class="bot-list-item" onclick="switchView('crypto')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">Crypto</div>
         <div class="status">● En ligne</div>
       </div>
-
       <div class="bot-list-item" onclick="alert('ActuTV09 : En cours de dev')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">ActuTV</div>
         <div class="status" style="color:var(--text-dim)">● En attente</div>
       </div>
-
       <div class="bot-list-item" onclick="alert('BMED : En cours de dev')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">BMED</div>
         <div class="status" style="color:var(--text-dim)">● En attente</div>
       </div>
-
     </div>
   </div>
 
-  <!-- =========================================
-       MODAL CLÉS API (OUVERTURE SUR LE NOYAU)
-       ========================================= -->
+  <!-- MODAL CLÉS API -->
   <div id="api-keys-modal" class="modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
     <div class="modal-panel">
       <div class="modal-head">
         <div class="modal-title">Gestion des Clés API</div>
         <button class="modal-close" onclick="closeApiKeysModal()">✕ Fermer</button>
       </div>
-
       <div id="auth-box" class="api-section">
         <h3 id="auth-title">Authentification</h3>
         <div class="api-form-row">
@@ -1016,7 +951,6 @@
         </div>
         <div id="auth-feedback" class="api-err"></div>
       </div>
-
       <div id="keys-manager-box" style="display:none;">
         <div class="api-section">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -1034,7 +968,6 @@
           <div id="keys-feedback" class="api-msg"></div>
           <div id="keys-error" class="api-err"></div>
         </div>
-
         <div class="api-section">
           <h3>Clés enregistrées</h3>
           <div id="keys-list">Chargement...</div>
@@ -1043,14 +976,11 @@
     </div>
   </div>
 
-  <!-- =========================================
-       BULLE CHAT
-       ========================================= -->
+  <!-- BULLE CHAT -->
   <button class="brain-chat-fab" onclick="toggleBrainChat()">
     <span>💬</span>
     <span>Chat</span>
   </button>
-
   <div id="brain-chat-bubble" class="brain-chat-bubble">
     <div class="chat-bubble-head">
       <div>
@@ -1069,11 +999,9 @@
         <button class="modal-close" onclick="toggleBrainChat()">✕</button>
       </div>
     </div>
-
     <div id="chat-messages" class="chat-messages">
       <div class="chat-msg bot">Chat prêt. Pose une question sur n'importe quel bot ou sujet.</div>
     </div>
-
     <div class="chat-input-bar">
       <input id="chat-input" class="chat-input" type="text" placeholder="Écrire dans le Chat..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
       <button class="api-btn" onclick="sendChatMessage()">Envoyer</button>
@@ -1081,11 +1009,10 @@
   </div>
 
   <!-- =========================================
-       VUE 2 : BRAINBOTCRYPTO (STYLE GROK BOT)
+       VUE 2 : BRAINBOTCRYPTO
        ========================================= -->
   <div id="view-crypto" class="view">
     <div class="grok-shell">
-
       <div class="grok-topbar-strip">
         <div class="grok-dots">
           <span class="grok-dot r"></span>
@@ -1100,27 +1027,19 @@
         <div class="grok-brand-left">
           <button class="back-btn" onclick="switchView('home')" title="Retour à BrainBot">←</button>
           <div class="grok-avatar" title="BrainBotCrypto — Cerveau & Bot">
-            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="16" y1="2" x2="16" y2="6"/>
-              <circle cx="16" cy="2" r="1.4" fill="currentColor"/>
-              <path d="M16 7c-2.6-1.4-6.2-.8-7.5 1.6-1.4 2.4-.7 5.4 1.3 6.9-.6 1.8.2 3.9 2.1 4.7 1.3.5 2.8.3 4.1-.5"/>
-              <path d="M16 7c2.6-1.4 6.2-.8 7.5 1.6 1.4 2.4.7 5.4-1.3 6.9.6 1.8-.2 3.9-2.1 4.7-1.3.5-2.8.3-4.1-.5"/>
-              <line x1="16" y1="7" x2="16" y2="20"/>
-              <rect x="8" y="21.5" width="16" height="7.5" rx="3.5"/>
-              <circle cx="12.5" cy="25.2" r="1.3" fill="currentColor" stroke="none"/>
-              <circle cx="19.5" cy="25.2" r="1.3" fill="currentColor" stroke="none"/>
+            <!-- Nouveau Logo SVG Cerveau Cybernétique -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v2a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3v2a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3v-2a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3V5a3 3 0 0 0-3-3h-2z"/>
+              <path d="M9 10h.01M15 10h.01M9 14h6"/>
+              <path d="M12 2v20"/>
             </svg>
           </div>
           <div>
             <div class="grok-title-row">
               <div class="grok-title">BrainBotCrypto</div>
-              <span class="grok-badge">CERVEAU + TRADER</span>
             </div>
             <div class="grok-subline">
               <span class="grok-live-dot">● running · <span id="uptime">00:00:00</span></span>
-              <span class="grok-chip" id="chip-pos">Pos: 0/3</span>
-              <span class="grok-chip" id="chip-stake">Mise: 30$</span>
-              <span class="grok-chip" id="chip-pnl">PnL jour: +0.00$</span>
             </div>
           </div>
         </div>
@@ -1148,7 +1067,7 @@
       </div>
 
       <div class="grok-grid">
-
+        <!-- COLONNE GAUCHE : WATCHLIST NEON -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1159,29 +1078,39 @@
           </div>
         </div>
 
+        <!-- COLONNE CENTRE : FILTRES & RADAR -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
-              <span>LIVE FLOW · RADAR · EMA/ADX · SL/TP · TRAILING</span>
+              <span>FILTRES DE DÉCISION DU BOT</span>
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <div class="grok-tokens-strip" id="tokens-strip">
-              <div class="grok-token-pill" id="tok-slot-0">
-                <div class="grok-token-top"><span>BTC/USDC</span><span class="grok-token-pct">—</span></div>
-                <div class="grok-token-sub">waiting scan</div>
+            <!-- Nouvelle grille de filtres -->
+            <div class="grok-filters-grid" id="filters-grid">
+              <div class="filter-box" id="f-htf">
+                <span class="filter-name">HTF Trend</span>
+                <span class="filter-val">-</span>
               </div>
-              <div class="grok-token-pill" id="tok-slot-1">
-                <div class="grok-token-top"><span>SOL/USDC</span><span class="grok-token-pct">—</span></div>
-                <div class="grok-token-sub">waiting scan</div>
+              <div class="filter-box" id="f-ema">
+                <span class="filter-name">EMA Cross</span>
+                <span class="filter-val">-</span>
               </div>
-              <div class="grok-token-pill" id="tok-slot-2">
-                <div class="grok-token-top"><span>XRP/USDC</span><span class="grok-token-pct">—</span></div>
-                <div class="grok-token-sub">waiting scan</div>
+              <div class="filter-box" id="f-rsi">
+                <span class="filter-name">RSI Rebond</span>
+                <span class="filter-val">-</span>
               </div>
-              <div class="grok-token-pill" id="tok-slot-3">
-                <div class="grok-token-top"><span>XYZ-NVDA</span><span class="grok-token-pct">—</span></div>
-                <div class="grok-token-sub">waiting scan</div>
+              <div class="filter-box" id="f-adx">
+                <span class="filter-name">ADX Force</span>
+                <span class="filter-val">-</span>
+              </div>
+              <div class="filter-box" id="f-vol">
+                <span class="filter-name">Volume</span>
+                <span class="filter-val">-</span>
+              </div>
+              <div class="filter-box" id="f-pb">
+                <span class="filter-name">Pullback</span>
+                <span class="filter-val">-</span>
               </div>
             </div>
 
@@ -1201,12 +1130,10 @@
                 <div class="radar-cross-h"></div>
                 <div class="radar-cross-v"></div>
                 <div class="grok-radar-sweep"></div>
-
                 <div class="radar-blip" style="top: 26px; left: 108px; animation-delay: 0s;"></div>
                 <div class="radar-blip cyan" style="top: 116px; left: 32px; animation-delay: 0.6s;"></div>
                 <div class="radar-blip warn" style="top: 42px; left: 42px; animation-delay: 1.1s;"></div>
                 <div class="radar-blip" style="top: 112px; left: 112px; animation-delay: 1.5s;"></div>
-
                 <div class="radar-center-badge">
                   <div class="radar-center-title">BRAIN CORE</div>
                   <div class="radar-center-sub" id="msg-rate">30s loop</div>
@@ -1278,7 +1205,30 @@
           </div>
         </div>
 
+        <!-- COLONNE DROITE : RISK & STATUS + JOURNAL -->
         <div class="grok-col grok-col-right">
+          
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span>RISK & STATUS</span>
+              <span class="grok-pill-count">live</span>
+            </div>
+            <div class="risk-panel-grid">
+              <div class="risk-box">
+                <span class="risk-box-lbl">Positions</span>
+                <span class="risk-box-val" id="risk-pos">0/3</span>
+              </div>
+              <div class="risk-box">
+                <span class="risk-box-lbl">Mise</span>
+                <span class="risk-box-val green" id="risk-stake">30$</span>
+              </div>
+              <div class="risk-box">
+                <span class="risk-box-lbl">PnL Jour</span>
+                <span class="risk-box-val" id="risk-pnl">+0.00$</span>
+              </div>
+            </div>
+          </div>
+
           <div class="grok-card">
             <div class="grok-card-head">
               <span>SCAN &amp; TRADE LOGS</span>
@@ -1299,7 +1249,6 @@
             </div>
           </div>
         </div>
-
       </div>
     </div>
   </div>
@@ -1328,32 +1277,17 @@
     starfield.appendChild(star);
   }
 
-  // --- MODAL CLÉS API (OUVERTURE SUR LE NOYAU) ---
+  // --- MODAL CLÉS API ---
   let authNeedsSetup = false;
-
-  function openApiKeysModal() {
-    document.getElementById('api-keys-modal').classList.add('open');
-    checkAuthAndLoadKeys();
-  }
-
-  function closeApiKeysModal() {
-    document.getElementById('api-keys-modal').classList.remove('open');
-  }
-
-  function escapeText(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  function openApiKeysModal() { document.getElementById('api-keys-modal').classList.add('open'); checkAuthAndLoadKeys(); }
+  function closeApiKeysModal() { document.getElementById('api-keys-modal').classList.remove('open'); }
+  function escapeText(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   async function checkAuthAndLoadKeys() {
     const authBox = document.getElementById('auth-box');
     const keysBox = document.getElementById('keys-manager-box');
     const authFeedback = document.getElementById('auth-feedback');
     authFeedback.textContent = '';
-
     try {
       const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
       const data = await res.json();
@@ -1365,48 +1299,30 @@
         keysBox.style.display = 'none';
         authBox.style.display = 'block';
         authNeedsSetup = !data.password_set;
-        document.getElementById('auth-title').textContent = authNeedsSetup
-          ? 'Définir le mot de passe maître'
-          : 'Connexion';
+        document.getElementById('auth-title').textContent = authNeedsSetup ? 'Définir le mot de passe maître' : 'Connexion';
         document.getElementById('auth-submit-btn').textContent = authNeedsSetup ? 'Créer' : 'Connexion';
       }
-    } catch (e) {
-      authFeedback.textContent = 'Erreur réseau lors de la vérification auth.';
-    }
+    } catch (e) { authFeedback.textContent = 'Erreur réseau lors de la vérification auth.'; }
   }
 
   async function submitAuth() {
     const password = document.getElementById('auth-password').value;
     const authFeedback = document.getElementById('auth-feedback');
     authFeedback.textContent = '';
-    if (!password) {
-      authFeedback.textContent = 'Veuillez entrer un mot de passe.';
-      return;
-    }
+    if (!password) { authFeedback.textContent = 'Veuillez entrer un mot de passe.'; return; }
     const endpoint = authNeedsSetup ? '/api/auth/setup' : '/api/auth/login';
     try {
       const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ password }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ password }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        authFeedback.textContent = data.detail || 'Authentification refusée.';
-        return;
-      }
+      if (!res.ok) { authFeedback.textContent = data.detail || 'Authentification refusée.'; return; }
       document.getElementById('auth-password').value = '';
       await checkAuthAndLoadKeys();
-    } catch (e) {
-      authFeedback.textContent = 'Erreur réseau.';
-    }
+    } catch (e) { authFeedback.textContent = 'Erreur réseau.'; }
   }
 
-  async function logoutAuth() {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    await checkAuthAndLoadKeys();
-  }
+  async function logoutAuth() { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); await checkAuthAndLoadKeys(); }
 
   async function loadApiKeys() {
     const listEl = document.getElementById('keys-list');
@@ -1414,15 +1330,9 @@
     errEl.textContent = '';
     try {
       const res = await fetch('/api/keys', { credentials: 'same-origin' });
-      if (res.status === 401) {
-        await checkAuthAndLoadKeys();
-        return;
-      }
+      if (res.status === 401) { await checkAuthAndLoadKeys(); return; }
       const keys = await res.json();
-      if (!Array.isArray(keys) || keys.length === 0) {
-        listEl.innerHTML = '<div style="color:var(--grok-muted);">Aucune clé API enregistrée.</div>';
-        return;
-      }
+      if (!Array.isArray(keys) || keys.length === 0) { listEl.innerHTML = '<div style="color:var(--grok-muted);">Aucune clé API enregistrée.</div>'; return; }
       listEl.innerHTML = keys.map(k => `
         <div class="api-list-item">
           <div>
@@ -1436,9 +1346,7 @@
           </div>
         </div>
       `).join('');
-    } catch (e) {
-      errEl.textContent = 'Impossible de charger les clés API.';
-    }
+    } catch (e) { errEl.textContent = 'Impossible de charger les clés API.'; }
   }
 
   async function addApiKey() {
@@ -1447,32 +1355,18 @@
     const key = document.getElementById('key-value').value.trim();
     const okEl = document.getElementById('keys-feedback');
     const errEl = document.getElementById('keys-error');
-    okEl.textContent = '';
-    errEl.textContent = '';
-
-    if (!provider || !key) {
-      errEl.textContent = 'Le fournisseur et la clé API sont requis.';
-      return;
-    }
+    okEl.textContent = ''; errEl.textContent = '';
+    if (!provider || !key) { errEl.textContent = 'Le fournisseur et la clé API sont requis.'; return; }
     try {
       const res = await fetch('/api/keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ provider, label, key }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ provider, label, key }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.';
-        return;
-      }
-      document.getElementById('key-label').value = '';
-      document.getElementById('key-value').value = '';
+      if (!res.ok) { errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.'; return; }
+      document.getElementById('key-label').value = ''; document.getElementById('key-value').value = '';
       okEl.textContent = `Clé enregistrée pour ${provider}.`;
       await loadApiKeys();
-    } catch (e) {
-      errEl.textContent = 'Erreur réseau.';
-    }
+    } catch (e) { errEl.textContent = 'Erreur réseau.'; }
   }
 
   async function revealApiKey(id) {
@@ -1481,29 +1375,19 @@
     try {
       const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' });
       const data = await res.json();
-      if (res.ok && data.key) {
-        target.textContent = data.key;
-        target.style.color = 'var(--grok-green-bright)';
-      }
+      if (res.ok && data.key) { target.textContent = data.key; target.style.color = 'var(--grok-green-bright)'; }
     } catch (_) {}
   }
 
   async function deleteApiKey(id) {
-    try {
-      const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' });
-      if (res.ok) {
-        await loadApiKeys();
-      }
-    } catch (_) {}
+    try { const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' }); if (res.ok) { await loadApiKeys(); } } catch (_) {}
   }
 
   // --- BULLE CHAT ---
   function toggleBrainChat() {
     const bubble = document.getElementById('brain-chat-bubble');
     bubble.classList.toggle('open');
-    if (bubble.classList.contains('open')) {
-      setTimeout(() => document.getElementById('chat-input').focus(), 50);
-    }
+    if (bubble.classList.contains('open')) { setTimeout(() => document.getElementById('chat-input').focus(), 50); }
   }
 
   function appendChatBubbleMsg(text, kind = 'bot') {
@@ -1528,45 +1412,31 @@
 
     try {
       const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ prompt, provider }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ prompt, provider }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) {
-        appendChatBubbleMsg("Session non connectée. Clique sur le noyau central pour entrer ton mot de passe.", 'error');
-        statusSub.textContent = 'Connexion requise';
-        return;
-      }
-      if (!res.ok) {
-        appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error');
-        statusSub.textContent = 'Erreur';
-        return;
-      }
+      if (res.status === 401) { appendChatBubbleMsg("Session non connectée. Clique sur le noyau central.", 'error'); statusSub.textContent = 'Connexion requise'; return; }
+      if (!res.ok) { appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error'); statusSub.textContent = 'Erreur'; return; }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
       statusSub.textContent = `En ligne · ${data.provider || provider}`;
-    } catch (e) {
-      appendChatBubbleMsg("Erreur réseau vers /api/chat.", 'error');
-      statusSub.textContent = 'Hors ligne';
-    }
+    } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/chat.", 'error'); statusSub.textContent = 'Hors ligne'; }
   }
 
-  // --- INDICES DES CRYPTOS SUIVIES ---
+  // --- WATCHLIST & NEON ---
   const watchlistContainer = document.getElementById('watchlist-container');
-  const watchlistData = [
-    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true },
-    { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true },
-    { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true },
-    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true },
-    { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true }
+  let watchlistData = [
+    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc' },
+    { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol' },
+    { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp' },
+    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda' },
+    { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg' }
   ];
 
   function renderWatchlist() {
     watchlistContainer.innerHTML = '';
     watchlistData.forEach(item => {
       const el = document.createElement('div');
-      el.className = 'watchlist-item';
+      el.className = `watchlist-item ${item.neonClass}`;
       el.innerHTML = `
         <div class="watchlist-left">
           <div class="watchlist-sym">${item.symbol}</div>
@@ -1594,22 +1464,39 @@
 
     const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
     if (existing) {
-      existing.indexVal = priceStr;
-      existing.change = volStr;
-      existing.tag = metaTag;
-      existing.pos = !isLowVol;
+      existing.indexVal = priceStr; existing.change = volStr; existing.tag = metaTag; existing.pos = !isLowVol;
     } else {
-      watchlistData.push({
-        symbol: sym,
-        indexVal: priceStr,
-        change: volStr,
-        tag: metaTag,
-        pos: !isLowVol
-      });
+      watchlistData.push({ symbol: sym, indexVal: priceStr, change: volStr, tag: metaTag, pos: !isLowVol, neonClass: 'neon-default' });
     }
   }
 
   renderWatchlist();
+
+  // --- FILTRES DYNAMIQUES ---
+  function updateFilters(pair) {
+    // Met à jour l'état des filtres (Vert/Rouge) en fonction des données d'une paire spécifique.
+    if (!pair) return;
+    const setFilter = (id, isOk, labelVal) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const valEl = el.querySelector('.filter-val');
+      if (isOk) { el.className = 'filter-box ok'; valEl.textContent = labelVal || 'OK'; }
+      else { el.className = 'filter-box ko'; valEl.textContent = labelVal || 'KO'; }
+    };
+
+    const status = String(pair.status || '').toLowerCase();
+    const adx = pair.adx || 0;
+    const rsi = pair.rsi || 0;
+    const vol = pair.vol_ratio || 0;
+
+    // On simule un check basé sur ce que le bot renvoie (faute de données explicites sur les filtres)
+    setFilter('f-htf', !status.includes('hors'), 'OK');
+    setFilter('f-ema', !status.includes('veille'), 'OK');
+    setFilter('f-rsi', rsi > 40 && rsi < 60, rsi > 0 ? rsi : '-');
+    setFilter('f-adx', adx > 17, adx > 0 ? adx : '-');
+    setFilter('f-vol', vol > 0.7, vol > 0 ? vol+'x' : '-');
+    setFilter('f-pb', !status.includes('veille'), 'OK');
+  }
 
   function setBalanceDisplay(val) {
     const num = parseFloat(val);
@@ -1620,66 +1507,26 @@
     updateEquityChart(num);
   }
 
-  // --- ÉTAT DYNAMIQUE DU TERMINAL ---
+  // --- TERMINAL DYNAMIQUE ---
   const logContainer = document.getElementById('log-container');
   const sessionLogBox = document.getElementById('session-log-box');
   let isFirstLog = true;
-  let winCount = 0;
-  let lossCount = 0;
-  let tradeCount = 0;
-  let checkedCount = 0;
+  let winCount = 0, lossCount = 0, tradeCount = 0, checkedCount = 0;
   let equityPoints = [];
-
-  const stripSymbols = ['BTC/USDC:USDC', 'SOL/USDC:USDC', 'XRP/USDC:USDC', 'XYZ-NVDA/USDC:USDC'];
-
-  function updateStripFromPairs(pairsMapOrList) {
-    const list = Array.isArray(pairsMapOrList) ? pairsMapOrList : Object.values(pairsMapOrList || {});
-    stripSymbols.forEach((sym, idx) => {
-      const el = document.getElementById('tok-slot-' + idx);
-      if (!el) return;
-      const found = list.find(p => String(p.symbol || '').toUpperCase().startsWith(sym.split('/')[0].toUpperCase()));
-      const shortName = sym.split(':')[0];
-      if (!found) return;
-      const pxText = (found.price !== null && found.price !== undefined) ? `${found.price}$` : (found.status || 'SCAN');
-      const subText = [
-        found.rsi !== null && found.rsi !== undefined ? `RSI ${found.rsi}` : null,
-        found.adx !== null && found.adx !== undefined ? `ADX ${found.adx}` : null,
-        found.vol_ratio !== null && found.vol_ratio !== undefined ? `V ${found.vol_ratio}x` : (found.status || null)
-      ].filter(Boolean).join(' · ') || 'updated';
-
-      const isNeg = String(found.status || '').toLowerCase().includes('volume');
-      el.innerHTML = `
-        <div class="grok-token-top">
-          <span>${shortName}</span>
-          <span class="grok-token-pct ${isNeg ? 'neg' : ''}">${pxText}</span>
-        </div>
-        <div class="grok-token-sub">${subText}</div>
-      `;
-      el.classList.remove('pulse-update');
-      void el.offsetWidth;
-      el.classList.add('pulse-update');
-    });
-  }
 
   function updateEquityChart(newBalance) {
     const num = parseFloat(newBalance);
     if (isNaN(num)) return;
     equityPoints.push(num);
     if (equityPoints.length > 12) equityPoints.shift();
-
     document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`;
     if (equityPoints.length < 2) return;
-
-    const minVal = Math.min(...equityPoints);
-    const maxVal = Math.max(...equityPoints);
-    const span = maxVal - minVal || 1;
-
+    const minVal = Math.min(...equityPoints); const maxVal = Math.max(...equityPoints); const span = maxVal - minVal || 1;
     const coords = equityPoints.map((val, i) => {
       const x = 4 + (i / (equityPoints.length - 1)) * 232;
       const y = 62 - ((val - minVal) / span) * 52;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
-
     const lineStr = coords.join(' ');
     document.getElementById('eq-line').setAttribute('points', lineStr);
     document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
@@ -1691,86 +1538,65 @@
     div.innerHTML = text;
     sessionLogBox.appendChild(div);
     sessionLogBox.scrollTop = sessionLogBox.scrollHeight;
-    if (sessionLogBox.children.length > 30) {
-      sessionLogBox.removeChild(sessionLogBox.firstChild);
-    }
+    if (sessionLogBox.children.length > 30) sessionLogBox.removeChild(sessionLogBox.firstChild);
   }
 
   function appendLogItem(timeStr, badgeText, badgeClass, title, detail) {
-    if (isFirstLog) {
-      logContainer.innerHTML = '';
-      isFirstLog = false;
-    }
+    if (isFirstLog) { logContainer.innerHTML = ''; isFirstLog = false; }
     const logEl = document.createElement('div');
     logEl.className = 'log-line';
-    logEl.innerHTML = `
-      <div class="log-time">${timeStr}</div>
-      <div class="log-action ${badgeClass}">${badgeText}</div>
-      <div class="log-msg"><b>${title}</b> <br><span>${detail}</span></div>
-    `;
+    logEl.innerHTML = `<div class="log-time">${timeStr}</div><div class="log-action ${badgeClass}">${badgeText}</div><div class="log-msg"><b>${title}</b> <br><span>${detail}</span></div>`;
     logContainer.appendChild(logEl);
     logContainer.scrollTop = logContainer.scrollHeight;
     if (logContainer.children.length > 35) logContainer.removeChild(logContainer.firstChild);
   }
 
   function applyCryptoEvent(rawData) {
-    const data = (rawData && typeof rawData.data === 'object' && !rawData.type && !rawData.action)
-      ? rawData.data
-      : rawData;
-
+    const data = (rawData && typeof rawData.data === 'object' && !rawData.type && !rawData.action) ? rawData.data : rawData;
     const balRaw = data.balance ?? data.free_usdc ?? data.solde ?? data.usdc;
-    if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) {
-      setBalanceDisplay(balRaw);
-    }
+    if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) setBalanceDisplay(balRaw);
 
-    if (data.margin_used !== undefined) {
-      document.getElementById('radar-margin').textContent = `Marge ${Number(data.margin_used).toFixed(2)}$`;
-    }
+    if (data.margin_used !== undefined) document.getElementById('radar-margin').textContent = `Marge ${Number(data.margin_used).toFixed(2)}$`;
+    
+    // MISE À JOUR DU PANNEAU RISK
     if (data.positions_open !== undefined && data.max_positions !== undefined) {
-      document.getElementById('chip-pos').textContent = `Pos: ${data.positions_open}/${data.max_positions}`;
+      document.getElementById('risk-pos').textContent = `${data.positions_open}/${data.max_positions}`;
     }
     if (data.stake !== undefined) {
-      document.getElementById('chip-stake').textContent = `Mise: ${Number(data.stake).toFixed(0)}$`;
+      document.getElementById('risk-stake').textContent = `${Number(data.stake).toFixed(0)}$`;
     }
     if (data.pnl_day !== undefined) {
       const pnlNum = Number(data.pnl_day);
-      document.getElementById('chip-pnl').textContent = `PnL jour: ${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
+      const el = document.getElementById('risk-pnl');
+      el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
+      el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
     }
-    if (data.losses !== undefined) {
-      lossCount = Number(data.losses) || 0;
-      document.getElementById('losses').textContent = lossCount;
-    }
-    if (data.trades !== undefined) {
-      tradeCount = Number(data.trades) || 0;
-      document.getElementById('trades-count').textContent = tradeCount;
-    }
+
+    if (data.losses !== undefined) { lossCount = Number(data.losses) || 0; document.getElementById('losses').textContent = lossCount; }
+    if (data.trades !== undefined) { tradeCount = Number(data.trades) || 0; document.getElementById('trades-count').textContent = tradeCount; }
 
     if (data.pairs) {
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
       const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
+      
       list.forEach(p => updatePairInWatchlist(p));
       renderWatchlist();
-      updateStripFromPairs(list);
+      
+      // Mise à jour des filtres (on prend la première paire comme exemple pour l'affichage)
+      if (list.length > 0) updateFilters(list[0]);
 
       const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
       const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : '';
       const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
       const pnlTxt = data.pnl_day !== undefined ? `PnL ${Number(data.pnl_day) >= 0 ? '+' : ''}${Number(data.pnl_day).toFixed(2)}` : '';
-      const summaryLine = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
-
-      document.getElementById('scan-header-line').textContent = summaryLine;
+      
+      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
       document.getElementById('kpi-last-action').textContent = 'SCAN OK';
       document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
 
       appendLogItem(timeStr, 'SCAN', 'scan', `Solde ${balTxt}`, `${posTxt} · ${pnlTxt}`);
       pushSessionLine(`${timeStr.slice(0, 5)} <strong>SCAN</strong> Solde ${balTxt} · <span>${posTxt} · ${pnlTxt}</span>`);
-
-      list.forEach(p => {
-        if (p.line) {
-          pushSessionLine(`${timeStr.slice(0, 5)} <strong>${String(p.symbol || '').split(':')[0]}</strong> · <span>${p.status || ''} (${p.price ?? '-$'})</span>`);
-        }
-      });
     }
 
     if (data.action && data.coin) {
@@ -1784,26 +1610,15 @@
       document.getElementById('trade-status-badge').textContent = data.action;
 
       if (data.action === 'SELL' || data.action === 'STOP') {
-        if (data.action === 'STOP' || String(data.reason || '').includes('-')) {
-          lossCount += 1;
-          document.getElementById('losses').textContent = lossCount;
-        } else {
-          winCount += 1;
-          document.getElementById('wins').textContent = winCount;
-        }
+        if (data.action === 'STOP' || String(data.reason || '').includes('-')) { lossCount += 1; document.getElementById('losses').textContent = lossCount; }
+        else { winCount += 1; document.getElementById('wins').textContent = winCount; }
       }
 
       document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
       const totalWL = winCount + lossCount;
-      if (totalWL > 0) {
-        document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
-      }
+      if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
 
-      updatePairInWatchlist({
-        symbol: data.coin,
-        status: data.action,
-        price: data.price
-      });
+      updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price });
       renderWatchlist();
 
       const timeStr = data.time || new Date().toTimeString().slice(0, 8);
@@ -1813,29 +1628,21 @@
     }
   }
 
-  // --- LOGIQUE WEBSOCKET TEMPS RÉEL ---
+  // --- WEBSOCKET ---
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`;
   let ws;
 
   function connectCryptoWs() {
     ws = new WebSocket(wsUrl);
-
     ws.onopen = () => {
       document.getElementById('ws-badge').textContent = '● ws connected';
       document.getElementById('kpi-link').textContent = 'CONNECTED';
       pushSessionLine('<strong>[WS]</strong> Connecté au flux /ws/crypto');
     };
-
     ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        applyCryptoEvent(data);
-      } catch (e) {
-        console.error("Message WS non-JSON:", event.data);
-      }
+      try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); }
     };
-
     ws.onclose = () => {
       document.getElementById('ws-badge').textContent = '● reconnect...';
       document.getElementById('kpi-link').textContent = 'RETRY';
@@ -1845,7 +1652,6 @@
 
   connectCryptoWs();
 
-  // --- Compteur uptime ---
   let seconds = 0;
   setInterval(() => {
     seconds++;
