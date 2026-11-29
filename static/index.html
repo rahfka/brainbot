@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#000000">
 <title>BrainBot</title>
 <link rel="manifest" href="/manifest.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
 
@@ -57,32 +58,14 @@
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* =========================================
-     VUE 1 : ACCUEIL (SYSTÈME SOLAIRE RÉEL)
+     VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D)
      ========================================= */
   #view-home {
     flex-direction: row;
     position: relative;
-    background:
-      radial-gradient(circle at 42% 48%, rgba(255, 145, 36, 0.12) 0%, rgba(12, 18, 36, 0.45) 38%, #000000 76%);
+    background: radial-gradient(circle at 42% 50%, #090d1a 0%, #020408 55%, #000000 100%);
     overflow: hidden;
   }
-
-  .nebula {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(90px);
-    z-index: 1;
-    opacity: 0.18;
-    pointer-events: none;
-    animation: float 28s infinite alternate;
-  }
-  .nebula-1 { width: 460px; height: 460px; background: rgba(255, 130, 30, 0.28); top: -14%; left: -12%; }
-  .nebula-2 { width: 540px; height: 540px; background: rgba(30, 85, 165, 0.26); bottom: -22%; right: 6%; animation-delay: -14s; }
-  @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(35px, 30px) scale(1.08); } }
-
-  #starfield { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-  .star { position: absolute; background: white; border-radius: 50%; animation: twinkle infinite alternate; }
-  @keyframes twinkle { 0% { opacity: 0.25; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.2); } }
 
   .galaxy-container {
     flex: 1;
@@ -90,8 +73,7 @@
     flex-direction: column;
     position: relative;
     z-index: 10;
-    perspective: 1400px;
-    transform-style: preserve-3d;
+    overflow: hidden;
   }
 
   .home-header {
@@ -109,138 +91,20 @@
     pointer-events: none;
   }
 
-  .orbit-system {
+  #solar-3d-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
     flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    transform-style: preserve-3d;
-    transform: translate3d(var(--px, 0px), var(--py, 0px), 0) rotateX(calc(8deg + var(--ry, 0deg))) rotateY(var(--rx, 0deg));
-    transition: transform 0.22s ease-out;
+    cursor: grab;
+    touch-action: none;
   }
-
-  .central-core {
-    width: 196px;
-    height: 196px;
-    border-radius: 50%;
-    position: relative;
-    overflow: hidden;
-    background-color: #1c0800;
-    background-image:
-      radial-gradient(circle at 35% 32%, rgba(255, 240, 175, 0.36) 0%, rgba(255, 138, 24, 0.14) 48%, rgba(28, 6, 0, 0.88) 100%),
-      url("https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048");
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    border: 1.5px solid rgba(255, 196, 92, 0.72);
-    box-shadow:
-      0 0 38px rgba(255, 145, 25, 0.72),
-      0 0 95px rgba(255, 95, 15, 0.36),
-      inset 0 0 28px rgba(255, 225, 140, 0.42),
-      inset -18px -18px 36px rgba(35, 6, 0, 0.75);
-    z-index: 25;
-    transform: translateZ(56px);
-    cursor: pointer;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-  }
-  .central-core:hover {
-    transform: translateZ(68px) scale(1.04);
-    box-shadow:
-      0 0 52px rgba(255, 165, 45, 0.9),
-      0 0 120px rgba(255, 110, 20, 0.48),
-      inset 0 0 34px rgba(255, 235, 165, 0.52),
-      inset -18px -18px 36px rgba(35, 6, 0, 0.72);
-  }
-
-  .orbit {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid rgba(215, 232, 255, 0.16);
-    box-shadow:
-      0 0 22px rgba(255, 155, 60, 0.06),
-      inset 0 0 18px rgba(120, 170, 255, 0.04);
-    transform-style: preserve-3d;
-    pointer-events: none;
-  }
-
-  .orbit-1 { width: 280px; height: 280px; animation: spin1 26s linear infinite; }
-  .orbit-2 { width: 390px; height: 390px; animation: spin2 42s linear infinite reverse; }
-  .orbit-3 { width: 500px; height: 500px; animation: spin3 62s linear infinite; }
-
-  @keyframes spin1 { from { transform: rotateX(66deg) rotateZ(0deg); } to { transform: rotateX(66deg) rotateZ(360deg); } }
-  @keyframes spin2 { from { transform: rotateX(72deg) rotateZ(0deg); } to { transform: rotateX(72deg) rotateZ(360deg); } }
-  @keyframes spin3 { from { transform: rotateX(78deg) rotateZ(0deg); } to { transform: rotateX(78deg) rotateZ(360deg); } }
-
-  .bot-node {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    border-radius: 50%;
-    overflow: hidden;
-    background-color: #090c12;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    cursor: pointer;
-    pointer-events: auto;
-    transform-style: preserve-3d;
-  }
-
-  .planet-crypto {
-    width: 46px;
-    height: 46px;
-    background-image:
-      radial-gradient(circle at 28% 26%, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.12) 48%, rgba(0, 0, 0, 0.88) 100%),
-      url("https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg");
-    box-shadow:
-      0 0 18px rgba(215, 110, 62, 0.45),
-      inset -7px -7px 12px rgba(0, 0, 0, 0.85),
-      inset 3px 3px 6px rgba(255, 210, 175, 0.35);
-    animation: counter-spin1 26s linear infinite;
-  }
-
-  .planet-actu {
-    width: 62px;
-    height: 62px;
-    background-image:
-      radial-gradient(circle at 28% 26%, rgba(255, 255, 255, 0.22) 0%, rgba(0, 0, 0, 0.14) 50%, rgba(0, 0, 0, 0.9) 100%),
-      url("https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg");
-    box-shadow:
-      0 0 24px rgba(210, 165, 115, 0.42),
-      inset -10px -10px 16px rgba(0, 0, 0, 0.86),
-      inset 4px 4px 8px rgba(255, 235, 205, 0.32);
-    animation: counter-spin2 42s linear infinite reverse;
-  }
-
-  .planet-bmed {
-    width: 56px;
-    height: 56px;
-    background-image:
-      radial-gradient(circle at 28% 26%, rgba(255, 255, 255, 0.22) 0%, rgba(0, 0, 0, 0.14) 50%, rgba(0, 0, 0, 0.9) 100%),
-      url("https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg");
-    box-shadow:
-      0 0 22px rgba(220, 195, 145, 0.38),
-      inset -9px -9px 15px rgba(0, 0, 0, 0.86),
-      inset 4px 4px 8px rgba(255, 245, 215, 0.32);
-    animation: counter-spin3 62s linear infinite;
-  }
-
-  .bot-node:hover {
-    filter: brightness(1.14);
-  }
-
-  @keyframes counter-spin1 {
-    from { transform: rotateZ(0deg) translateY(-140px) rotateZ(0deg) rotateX(-66deg) translateZ(14px); }
-    to   { transform: rotateZ(-360deg) translateY(-140px) rotateZ(360deg) rotateX(-66deg) translateZ(14px); }
-  }
-  @keyframes counter-spin2 {
-    from { transform: rotateZ(0deg) translateY(-195px) rotateZ(0deg) rotateX(-72deg) translateZ(24px); }
-    to   { transform: rotateZ(-360deg) translateY(-195px) rotateZ(360deg) rotateX(-72deg) translateZ(24px); }
-  }
-  @keyframes counter-spin3 {
-    from { transform: rotateZ(0deg) translateY(-250px) rotateZ(0deg) rotateX(-78deg) translateZ(34px); }
-    to   { transform: rotateZ(-360deg) translateY(-250px) rotateZ(360deg) rotateX(-78deg) translateZ(34px); }
+  #solar-3d-stage:active { cursor: grabbing; }
+  #solar-3d-stage.is-hovering { cursor: pointer; }
+  #solar-3d-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   .sidebar {
@@ -1086,45 +950,30 @@
 <body>
 
   <!-- =========================================
-       VUE 1 : ACCUEIL (SYSTÈME SOLAIRE)
+       VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D)
        ========================================= -->
   <div id="view-home" class="view active">
-    <div class="nebula nebula-1"></div>
-    <div class="nebula nebula-2"></div>
-    <div id="starfield"></div>
-
     <div class="galaxy-container">
       <div class="home-header">BrainBot</div>
-      <div class="orbit-system" id="orbit-system">
-        <div class="orbit orbit-1">
-          <div class="bot-node planet-crypto" onclick="switchView('crypto')" aria-label="Crypto"></div>
-        </div>
-        <div class="orbit orbit-2">
-          <div class="bot-node planet-actu" onclick="alert('ActuTV09 : En cours de dev')" aria-label="ActuTV09"></div>
-        </div>
-        <div class="orbit orbit-3">
-          <div class="bot-node planet-bmed" onclick="alert('BMED : En cours de dev')" aria-label="BMED"></div>
-        </div>
-        <div class="central-core" onclick="openApiKeysModal()" aria-label="Clés API"></div>
-      </div>
+      <div id="solar-3d-stage" aria-label="Système solaire 3D BrainBot"></div>
     </div>
 
     <div class="sidebar">
       <div class="sidebar-title">Bots</div>
-      <div class="bot-list-item" onclick="switchView('crypto')">
+      <div class="bot-list-item" onclick="brainManageBot('crypto')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">Crypto</div>
         <div class="status">● En ligne</div>
       </div>
-      <div class="bot-list-item" onclick="alert('ActuTV09 : En cours de dev')">
+      <div class="bot-list-item" onclick="brainManageBot('actu')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">ActuTV</div>
-        <div class="status" style="color:var(--text-dim)">● En attente</div>
+        <div class="status" id="bot-status-actu" style="color:var(--text-dim)">● En attente</div>
       </div>
-      <div class="bot-list-item" onclick="alert('BMED : En cours de dev')">
+      <div class="bot-list-item" onclick="brainManageBot('bmed')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">BMED</div>
-        <div class="status" style="color:var(--text-dim)">● En attente</div>
+        <div class="status" id="bot-status-bmed" style="color:var(--text-dim)">● En attente</div>
       </div>
     </div>
   </div>
@@ -1425,43 +1274,346 @@
   function switchView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById('view-' + viewName).classList.add('active');
-  }
-
-  const starfield = document.getElementById('starfield');
-  for (let i = 0; i < 200; i++) {
-    const star = document.createElement('div');
-    star.classList.add('star');
-    const size = Math.random() * 1.5 + 0.5;
-    star.style.width = `${size}px`;
-    star.style.height = `${size}px`;
-    star.style.left = `${Math.random() * 100}%`;
-    star.style.top = `${Math.random() * 100}%`;
-    star.style.animationDuration = `${Math.random() * 4 + 1}s`;
-    star.style.animationDelay = `${Math.random() * 3}s`;
-    if (Math.random() > 0.9) {
-      star.style.background = 'var(--neon-blue)';
-      star.style.boxShadow = `0 0 5px var(--neon-blue)`;
+    if (viewName === 'home' && typeof resizeSolar3D === 'function') {
+      requestAnimationFrame(resizeSolar3D);
     }
-    starfield.appendChild(star);
   }
 
-  const orbitSystem = document.getElementById('orbit-system');
-  const homeView = document.getElementById('view-home');
-  homeView.addEventListener('pointermove', (e) => {
-    const rect = homeView.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    orbitSystem.style.setProperty('--px', `${(-nx * 14).toFixed(1)}px`);
-    orbitSystem.style.setProperty('--py', `${(-ny * 10).toFixed(1)}px`);
-    orbitSystem.style.setProperty('--rx', `${(nx * 5).toFixed(2)}deg`);
-    orbitSystem.style.setProperty('--ry', `${(-ny * 4).toFixed(2)}deg`);
-  });
-  homeView.addEventListener('pointerleave', () => {
-    orbitSystem.style.setProperty('--px', '0px');
-    orbitSystem.style.setProperty('--py', '0px');
-    orbitSystem.style.setProperty('--rx', '0deg');
-    orbitSystem.style.setProperty('--ry', '0deg');
-  });
+  const brainBotState = {
+    crypto: { active: true },
+    actu: { active: false },
+    bmed: { active: false }
+  };
+
+  function brainManageBot(botKey) {
+    if (botKey === 'crypto') {
+      brainBotState.crypto.active = true;
+      switchView('crypto');
+      return;
+    }
+
+    brainBotState[botKey].active = !brainBotState[botKey].active;
+    const isActive = brainBotState[botKey].active;
+    const label = botKey === 'actu' ? 'ActuTV09' : 'BMED';
+    const statusEl = document.getElementById(`bot-status-${botKey}`);
+    if (statusEl) {
+      statusEl.textContent = isActive ? '● Géré' : '● En attente';
+      statusEl.style.color = isActive ? 'var(--neon-green)' : 'var(--text-dim)';
+    }
+
+    if (typeof planetRegistry !== 'undefined' && planetRegistry[botKey]) {
+      const p = planetRegistry[botKey];
+      p.haloMat.opacity = isActive ? 0.52 : 0.24;
+      p.haloMesh.scale.setScalar(isActive ? 1.48 : 1.26);
+    }
+
+    if (typeof sendBrainCommand === 'function') {
+      sendBrainCommand(botKey, isActive);
+    }
+
+    alert(`${label} : ${isActive ? 'Activé et géré par le cerveau' : 'Mis en veille par le cerveau'}`);
+  }
+
+  function sendBrainCommand(botKey, active) {
+    if (typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'brain_bot_control', bot: botKey, active }));
+    }
+  }
+
+  // --- SYSTÈME SOLAIRE 3D (SOLEIL + PLANÈTES + HALOS 3D CLIQUABLES) ---
+  let resizeSolar3D = null;
+  let planetRegistry = {};
+
+  (function initSolar3D() {
+    const stage = document.getElementById('solar-3d-stage');
+    if (!stage || typeof THREE === 'undefined') return;
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(
+      44,
+      Math.max(stage.clientWidth, 1) / Math.max(stage.clientHeight, 1),
+      0.1,
+      200
+    );
+    camera.position.set(0, 7.6, 15.8);
+    camera.lookAt(0, -0.2, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(stage.clientWidth || 1, stage.clientHeight || 1);
+    stage.appendChild(renderer.domElement);
+
+    const sunLight = new THREE.PointLight(0xffb86b, 2.8, 65, 1.35);
+    sunLight.position.set(0, 0, 0);
+    scene.add(sunLight);
+
+    const ambientLight = new THREE.AmbientLight(0x4c628a, 0.72);
+    scene.add(ambientLight);
+
+    const rimLight = new THREE.DirectionalLight(0x9bc4ff, 0.55);
+    rimLight.position.set(-10, 9, 12);
+    scene.add(rimLight);
+
+    // Champ d'étoiles 3D en profondeur
+    const starCount = 900;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 24 + Math.random() * 55;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.cos(phi);
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starsGeo = new THREE.BufferGeometry();
+    starsGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starsMat = new THREE.PointsMaterial({ color: 0xeaf4ff, size: 0.16, transparent: true, opacity: 0.85 });
+    const starPoints = new THREE.Points(starsGeo, starsMat);
+    scene.add(starPoints);
+
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+
+    function createHaloSprite(colorHex, sizePx = 256, innerStop = 'rgba(255,255,255,0.92)', midStop = 'rgba(255,180,80,0.34)') {
+      const c = document.createElement('canvas');
+      c.width = sizePx;
+      c.height = sizePx;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(sizePx / 2, sizePx / 2, sizePx * 0.08, sizePx / 2, sizePx / 2, sizePx * 0.5);
+      g.addColorStop(0, innerStop);
+      g.addColorStop(0.45, midStop);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, sizePx, sizePx);
+      const tex = new THREE.CanvasTexture(c);
+      return new THREE.SpriteMaterial({
+        map: tex,
+        color: new THREE.Color(colorHex),
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+    }
+
+    const clickableMeshes = [];
+
+    // Soleil 3D cliquable (accès clés API) — image fixe (pas de rotation de texture)
+    const sunGroup = new THREE.Group();
+    const sunTex = loader.load('https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048');
+    const sunGeo = new THREE.SphereGeometry(2.15, 48, 48);
+    const sunMat = new THREE.MeshBasicMaterial({ map: sunTex, color: 0xffd296 });
+    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+    sunMesh.userData = { action: 'keys' };
+    sunGroup.add(sunMesh);
+    clickableMeshes.push(sunMesh);
+
+    const sunHaloMat = createHaloSprite(0xff9d2e, 320, 'rgba(255,245,210,0.95)', 'rgba(255,130,20,0.42)');
+    sunHaloMat.opacity = 0.85;
+    const sunHalo = new THREE.Sprite(sunHaloMat);
+    sunHalo.scale.set(7.4, 7.4, 1);
+    sunGroup.add(sunHalo);
+
+    scene.add(sunGroup);
+
+    // Planètes 3D + halos 3D cliquables autour du Soleil (images fixes)
+    const planetsSpec = [
+      {
+        key: 'crypto',
+        radius: 4.5,
+        size: 0.62,
+        speed: 0.34,
+        angle: 0.6,
+        tiltX: 0.14,
+        tiltZ: -0.06,
+        haloColor: 0x38bdf8,
+        imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
+      },
+      {
+        key: 'actu',
+        radius: 6.7,
+        size: 0.86,
+        speed: 0.21,
+        angle: 2.5,
+        tiltX: -0.18,
+        tiltZ: 0.08,
+        haloColor: 0xf59e0b,
+        imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
+      },
+      {
+        key: 'bmed',
+        radius: 9.0,
+        size: 0.76,
+        speed: 0.14,
+        angle: 4.3,
+        tiltX: 0.22,
+        tiltZ: 0.05,
+        haloColor: 0x4ade80,
+        imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
+      }
+    ];
+
+    planetRegistry = {};
+
+    planetsSpec.forEach((spec) => {
+      const orbitPlane = new THREE.Group();
+      orbitPlane.rotation.x = spec.tiltX;
+      orbitPlane.rotation.z = spec.tiltZ;
+
+      const orbitPoints = [];
+      const segs = 128;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        orbitPoints.push(new THREE.Vector3(Math.cos(a) * spec.radius, 0, Math.sin(a) * spec.radius));
+      }
+      const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+      const orbitMat = new THREE.LineBasicMaterial({ color: 0x9ec5ff, transparent: true, opacity: 0.22 });
+      const orbitLine = new THREE.Line(orbitGeo, orbitMat);
+      orbitPlane.add(orbitLine);
+
+      const planetGroup = new THREE.Group();
+      const tex = loader.load(spec.imgUrl);
+      const pGeo = new THREE.SphereGeometry(spec.size, 36, 36);
+      const pMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.78,
+        metalness: 0.08
+      });
+      const pMesh = new THREE.Mesh(pGeo, pMat);
+      pMesh.userData = { action: 'bot', botKey: spec.key };
+      planetGroup.add(pMesh);
+      clickableMeshes.push(pMesh);
+
+      const haloMat = createHaloSprite(spec.haloColor, 192, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.22)');
+      haloMat.opacity = spec.key === 'crypto' ? 0.56 : 0.3;
+      const haloMesh = new THREE.Sprite(haloMat);
+      const baseScale = spec.size * 2.85;
+      haloMesh.scale.set(baseScale, baseScale, 1);
+      planetGroup.add(haloMesh);
+
+      // Zone cliquable 3D englobant planète + halo
+      const hitGeo = new THREE.SphereGeometry(spec.size * 1.55, 16, 16);
+      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      hitMesh.userData = { action: 'bot', botKey: spec.key };
+      planetGroup.add(hitMesh);
+      clickableMeshes.push(hitMesh);
+
+      orbitPlane.add(planetGroup);
+      scene.add(orbitPlane);
+
+      planetRegistry[spec.key] = {
+        spec,
+        group: planetGroup,
+        mesh: pMesh,
+        haloMesh,
+        haloMat,
+        baseScale
+      };
+    });
+
+    // Interaction : rotation de scène + clic précis sur le Soleil ou les planètes/halos
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let isDragging = false;
+    let dragMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let yawOffset = 0;
+    let pitchOffset = 0;
+    let targetYaw = 0;
+    let targetPitch = 0;
+
+    function updatePointer(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1;
+    }
+
+    function pickHit(clientX, clientY) {
+      updatePointer(clientX, clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      return hits.length > 0 ? hits[0].object.userData : null;
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (isDragging) {
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 5) dragMoved = true;
+        targetYaw = Math.max(-0.65, Math.min(0.65, yawOffset + dx * 0.005));
+        targetPitch = Math.max(-0.35, Math.min(0.45, pitchOffset + dy * 0.004));
+      } else if (document.getElementById('view-home').classList.contains('active')) {
+        const hit = pickHit(e.clientX, e.clientY);
+        stage.classList.toggle('is-hovering', Boolean(hit));
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      yawOffset = targetYaw;
+      pitchOffset = targetPitch;
+
+      if (!dragMoved && document.getElementById('view-home').classList.contains('active')) {
+        const hit = pickHit(e.clientX, e.clientY);
+        if (!hit) return;
+        if (hit.action === 'keys') {
+          openApiKeysModal();
+        } else if (hit.action === 'bot' && hit.botKey) {
+          brainManageBot(hit.botKey);
+        }
+      }
+    });
+
+    resizeSolar3D = function () {
+      const w = stage.clientWidth || 1;
+      const h = stage.clientHeight || 1;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', resizeSolar3D);
+
+    let prevTime = performance.now();
+    function animateSolar(now) {
+      const dt = Math.min((now - prevTime) / 1000, 0.05);
+      prevTime = now;
+
+      Object.values(planetRegistry).forEach((entry) => {
+        entry.spec.angle += entry.spec.speed * dt;
+        const x = Math.cos(entry.spec.angle) * entry.spec.radius;
+        const z = Math.sin(entry.spec.angle) * entry.spec.radius;
+        entry.group.position.set(x, 0, z);
+        // Maintient l'orientation fixe de l'image de la planète face à la caméra
+        entry.mesh.quaternion.copy(camera.quaternion);
+      });
+
+      sunMesh.quaternion.copy(camera.quaternion);
+      starPoints.rotation.y += 0.008 * dt;
+
+      const radiusCam = 17.5;
+      const camX = Math.sin(targetYaw) * radiusCam;
+      const camZ = Math.cos(targetYaw) * radiusCam;
+      const camY = 7.2 + targetPitch * 8.5;
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.1);
+      camera.lookAt(0, -0.2, 0);
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animateSolar);
+    }
+
+    requestAnimationFrame(animateSolar);
+  })();
 
   // --- MODAL CLÉS API ---
   let authNeedsSetup = false;
