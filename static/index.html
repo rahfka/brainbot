@@ -20,7 +20,6 @@
     --text-bright: #e0f7e9;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
 
-    /* Tokens visuels style Grok Bot Terminal */
     --grok-bg: #050c09;
     --grok-panel: #091611;
     --grok-panel-alt: #0c1d17;
@@ -1593,7 +1592,7 @@
   // --- ÉTAT : DÉFILEMENT VERROUILLÉ TANT QUE LA 1RE ANALYSE N'EST PAS ARRIVÉE ---
   let hasFirstAnalysis = false;
 
-  // --- FILTRES DE DÉCISION DU BOT : DYNAMIQUE PAR INDICE & DÉFILEMENT CONTINU APRÈS 1RE ANALYSE ---
+  // --- FILTRES DE DÉCISION DU BOT ---
   const dynFiltersViewport = document.getElementById('dyn-filters-viewport');
   const dynFiltersTrack = document.getElementById('dyn-filters-track');
   let dynFilterScrollY = 0;
@@ -1669,13 +1668,9 @@
         const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
         if (firstCycle) {
           dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
-          if (dynFilterScrollY >= dynFilterCycleHeight) {
-            dynFilterScrollY = dynFilterScrollY % dynFilterCycleHeight;
-          }
         }
       });
     } else {
-      // Avant la 1re analyse : contenu figé, sans duplication ni défilement
       dynFilterScrollY = 0;
       dynFiltersTrack.style.transform = 'translateY(0px)';
       dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div>`;
@@ -1700,8 +1695,9 @@
     const deltaTime = time - lastTimeFilters;
     lastTimeFilters = time;
 
-    if (hasFirstAnalysis && !dynFilterPaused && dynFilterCycleHeight > 0) {
-      const speed = 0.02; // 20 pixels par seconde (fluide sur tous les écrans)
+    // Défilement autorisé seulement si on a l'analyse et que le contenu dépasse la taille de la vue
+    if (hasFirstAnalysis && !dynFilterPaused && dynFilterCycleHeight > 0 && dynFilterCycleHeight > dynFiltersViewport.offsetHeight) {
+      const speed = 0.02; // pixels par ms (soit 20px par seconde)
       dynFilterScrollY += speed * deltaTime;
       if (dynFilterScrollY >= dynFilterCycleHeight) {
         dynFilterScrollY -= dynFilterCycleHeight;
@@ -1722,7 +1718,7 @@
     updateEquityChart(num);
   }
 
-  // --- COMPTE RENDU D'ANALYSE : DÉFILEMENT CONTINU APRÈS 1RE ANALYSE ---
+  // --- COMPTE RENDU D'ANALYSE ---
   const reportViewport = document.getElementById('report-viewport');
   const reportTrack = document.getElementById('report-track');
   const reportBox = document.getElementById('analysis-report-box');
@@ -1750,9 +1746,6 @@
 
     requestAnimationFrame(() => {
       reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
-      if (reportScrollY >= reportCycleHeight) {
-        reportScrollY = reportScrollY % reportCycleHeight;
-      }
     });
   }
 
@@ -1773,8 +1766,8 @@
     const deltaTime = time - lastTimeReport;
     lastTimeReport = time;
 
-    if (hasFirstAnalysis && !reportPaused && reportCycleHeight > 0) {
-      const speed = 0.02; // 20 pixels par seconde (fluide sur tous les écrans)
+    if (hasFirstAnalysis && !reportPaused && reportCycleHeight > 0 && reportCycleHeight > reportViewport.offsetHeight) {
+      const speed = 0.02;
       reportScrollY += speed * deltaTime;
       if (reportScrollY >= reportCycleHeight) {
         reportScrollY -= reportCycleHeight;
@@ -1806,10 +1799,13 @@
 
   function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
     if (isFirstReport) { reportBox.innerHTML = ''; isFirstReport = false; }
+    
     if (unlockScroll && !hasFirstAnalysis) {
       hasFirstAnalysis = true;
-      reportScrollY = 0; // Fix pour un démarrage propre sans saut
+      reportScrollY = 0; // Reset pour éviter les sauts
+      dynFilterScrollY = 0; // Reset pour éviter les sauts
     }
+    
     const block = document.createElement('div');
     block.className = 'report-scan-block';
     const linesHtml = detailLines.map(l => `<div class="report-pair-line">${l}</div>`).join('');
@@ -1822,7 +1818,14 @@
     `;
     reportBox.appendChild(block);
     if (reportBox.children.length > 25) reportBox.removeChild(reportBox.firstChild);
-    syncContinuousReportLoop();
+    
+    // On attend un tout petit peu que le DOM se stabilise avant de relancer la boucle
+    setTimeout(() => {
+      syncContinuousReportLoop();
+      if (unlockScroll) {
+        rebuildDynamicFiltersByPair();
+      }
+    }, 50);
   }
 
   function formatPairAnalysisLine(p) {
@@ -1866,15 +1869,19 @@
     if (data.trades !== undefined) { tradeCount = Number(data.trades) || 0; document.getElementById('trades-count').textContent = tradeCount; }
 
     if (data.pairs) {
-      hasFirstAnalysis = true;
+      if (!hasFirstAnalysis) {
+        hasFirstAnalysis = true;
+        reportScrollY = 0;
+        dynFilterScrollY = 0;
+      }
+      
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
       const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
 
       list.forEach(p => updatePairInWatchlist(p));
       renderWatchlist();
-      rebuildDynamicFiltersByPair();
-
+      
       const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
       const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
       const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
@@ -1888,11 +1895,17 @@
         `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
         ...list.map(formatPairAnalysisLine)
       ];
+      
       appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
     }
 
     if (data.action && data.coin) {
-      hasFirstAnalysis = true;
+      if (!hasFirstAnalysis) {
+        hasFirstAnalysis = true;
+        reportScrollY = 0;
+        dynFilterScrollY = 0;
+      }
+      
       tradeCount += 1;
       document.getElementById('trades-count').textContent = tradeCount;
       document.getElementById('kpi-last-action').textContent = data.action;
@@ -1913,7 +1926,6 @@
 
       updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
       renderWatchlist();
-      rebuildDynamicFiltersByPair();
 
       const timeStr = data.time || new Date().toTimeString().slice(0, 8);
       appendAnalysisBlock(
