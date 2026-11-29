@@ -17,7 +17,7 @@ PROVIDER_URLS = {
 
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
-    "groq": "llama-3.3-70b-versatile",
+    "groq": "openai/gpt-oss-120b",
     "openrouter": "meta-llama/llama-3-8b-instruct",
     "deepseek": "deepseek-chat",
     "mistral": "mistral-small-latest",
