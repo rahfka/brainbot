@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+asyncpg
+cryptography
+bcrypt
+itsdangerous
