@@ -89,7 +89,7 @@
     flex-direction: column;
     position: relative;
     z-index: 10;
-    perspective: 1200px; 
+    perspective: 1200px;
     transform-style: preserve-3d;
   }
 
@@ -107,43 +107,49 @@
     z-index: 50;
   }
 
-  .orbit-system { 
+  .orbit-system {
     flex: 1;
-    display: flex; align-items: center; justify-content: center; 
+    display: flex; align-items: center; justify-content: center;
     position: relative;
     transform-style: preserve-3d;
   }
-  
+
   .central-core {
-    width: 180px; height: 180px; 
+    width: 180px; height: 180px;
     background: radial-gradient(circle, rgba(0,255,102,0.2) 0%, rgba(0,255,102,0.02) 70%);
     border: 2px solid var(--neon-green); border-radius: 50%;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     box-shadow: 0 0 50px rgba(0, 255, 102, 0.5), inset 0 0 40px rgba(0, 255, 102, 0.4);
-    z-index: 20; 
+    z-index: 20;
     animation: pulse 2s infinite alternate;
-    transform: translateZ(40px); 
+    transform: translateZ(40px);
+    cursor: pointer;
+    transition: transform 0.2s ease;
   }
-  @keyframes pulse { 
-    0% { box-shadow: 0 0 30px rgba(0, 255, 102, 0.3), inset 0 0 30px rgba(0, 255, 102, 0.2); } 
-    100% { box-shadow: 0 0 80px rgba(0, 255, 102, 0.9), inset 0 0 50px rgba(0, 255, 102, 0.6), 0 0 150px rgba(0, 255, 102, 0.4); } 
+  .central-core:hover {
+    transform: translateZ(48px) scale(1.03);
   }
-  
+  @keyframes pulse {
+    0% { box-shadow: 0 0 30px rgba(0, 255, 102, 0.3), inset 0 0 30px rgba(0, 255, 102, 0.2); }
+    100% { box-shadow: 0 0 80px rgba(0, 255, 102, 0.9), inset 0 0 50px rgba(0, 255, 102, 0.6), 0 0 150px rgba(0, 255, 102, 0.4); }
+  }
+
   .central-core svg {
-    width: 70px; height: 70px; fill: var(--neon-green); 
+    width: 70px; height: 70px; fill: var(--neon-green);
     filter: drop-shadow(0 0 10px var(--neon-green));
     margin-bottom: 5px;
   }
   .core-text { font-size: 14px; font-weight: bold; color: var(--neon-green); text-align: center; letter-spacing: 3px; }
+  .core-sub { font-size: 8px; color: var(--text-bright); opacity: 0.85; margin-top: 3px; letter-spacing: 1px; }
 
-  .orbit { 
-    position: absolute; 
-    border-radius: 50%; 
+  .orbit {
+    position: absolute;
+    border-radius: 50%;
     border: 1px solid rgba(0, 255, 102, 0.3);
     box-shadow: 0 0 15px rgba(0, 255, 102, 0.1), inset 0 0 15px rgba(0, 255, 102, 0.1);
     transform-style: preserve-3d;
   }
-  
+
   .orbit-1 { width: 260px; height: 260px; animation: spin1 20s linear infinite; }
   .orbit-2 { width: 360px; height: 360px; animation: spin2 35s linear infinite reverse; }
   .orbit-3 { width: 460px; height: 460px; animation: spin3 50s linear infinite; }
@@ -161,7 +167,7 @@
     cursor: pointer;
     transform-style: preserve-3d;
   }
-  
+
   .bot-node svg { width: 22px; height: 22px; fill: var(--neon-blue); filter: drop-shadow(0 0 8px var(--neon-blue)); }
 
   .orbit-1 .bot-node { animation: counter-spin1 20s linear infinite; }
@@ -193,14 +199,113 @@
     margin-bottom: 10px; cursor: pointer; transition: all 0.3s;
     background: rgba(0,0,0,0.5); text-align: center;
   }
-  .bot-list-item:hover, .bot-list-item:active { 
-    background: rgba(0, 255, 102, 0.1); 
-    border-color: var(--neon-green); 
+  .bot-list-item:hover, .bot-list-item:active {
+    background: rgba(0, 255, 102, 0.1);
+    border-color: var(--neon-green);
     box-shadow: 0 0 15px rgba(0,255,102,0.2);
   }
   .bot-list-item svg { width: 20px; height: 20px; fill: var(--neon-green); filter: drop-shadow(0 0 5px rgba(0,255,102,0.5)); }
   .bot-list-item .name { color: var(--text-bright); font-size: 10px; font-weight: bold; margin-top: 6px;}
   .bot-list-item .status { color: var(--neon-green); font-size: 8px; margin-top: 2px; }
+
+  /* =========================================
+     MODAL CLÉS API (OUVERTURE VIA LE NOYAU CORE)
+     ========================================= */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal-panel {
+    width: 100%;
+    max-width: 600px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: #07130e;
+    border: 1px solid var(--grok-border-bright);
+    border-radius: 18px;
+    padding: 16px;
+    color: var(--grok-text);
+    box-shadow: 0 0 40px rgba(0, 255, 102, 0.22);
+  }
+
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--grok-border);
+  }
+  .modal-title { font-size: 14px; font-weight: 700; color: #fff; }
+  .modal-close {
+    background: rgba(15, 36, 27, 0.9);
+    border: 1px solid var(--grok-border);
+    color: var(--grok-green-bright);
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+
+  .api-section { margin-bottom: 14px; }
+  .api-section h3 { font-size: 10px; color: var(--grok-green-bright); text-transform: uppercase; margin-bottom: 8px; }
+  .api-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .api-input, .api-select {
+    background: #040b08;
+    border: 1px solid var(--grok-border);
+    border-radius: 8px;
+    color: #fff;
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    flex: 1;
+    min-width: 110px;
+  }
+  .api-btn {
+    background: rgba(34, 197, 94, 0.18);
+    border: 1px solid var(--grok-green-bright);
+    color: var(--grok-green-bright);
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .api-btn.danger {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fca5a5;
+  }
+  .api-btn.subtle {
+    background: rgba(15, 36, 27, 0.85);
+    border-color: var(--grok-border);
+    color: var(--grok-text);
+  }
+  .api-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #0b1a14;
+    border: 1px solid rgba(34, 197, 94, 0.18);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 9.5px;
+  }
+  .api-msg { font-size: 9.5px; color: var(--grok-green-bright); margin-top: 6px; white-space: pre-wrap; }
+  .api-err { font-size: 9.5px; color: #fca5a5; margin-top: 6px; white-space: pre-wrap; }
 
   /* =========================================
      VUE 2 : BRAINBOTCRYPTO (STYLE GROK BOT)
@@ -697,16 +802,16 @@
        VUE 1 : ACCUEIL (SYSTÈME SOLAIRE - INTACT)
        ========================================= -->
   <div id="view-home" class="view active">
-    
+
     <div class="nebula nebula-1"></div>
     <div class="nebula nebula-2"></div>
     <div id="starfield"></div>
 
     <div class="galaxy-container">
       <div class="home-header">BrainBot</div>
-      
+
       <div class="orbit-system">
-        
+
         <!-- Orbite 1 (Crypto) -->
         <div class="orbit orbit-1">
           <div class="bot-node" onclick="switchView('crypto')" title="Bot Crypto">
@@ -727,11 +832,12 @@
             <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           </div>
         </div>
-        
-        <!-- Noyau central -->
-        <div class="central-core">
+
+        <!-- Noyau central -> Accès Clés API -->
+        <div class="central-core" onclick="openApiKeysModal()" title="Gérer les clés API">
           <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
           <div class="core-text">CORE</div>
+          <div class="core-sub">CLÉS API</div>
         </div>
       </div>
     </div>
@@ -739,7 +845,7 @@
     <!-- Liste des bots -->
     <div class="sidebar">
       <div class="sidebar-title">Bots</div>
-      
+
       <div class="bot-list-item" onclick="switchView('crypto')">
         <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1v2h-1v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4H3v-2h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7 13a2 2 0 0 0-2 2v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4a2 2 0 0 0-2-2H7m.5 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3m9 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>
         <div class="name">Crypto</div>
@@ -758,6 +864,63 @@
         <div class="status" style="color:var(--text-dim)">● En attente</div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- =========================================
+       MODAL CLÉS API (CORE)
+       ========================================= -->
+  <div id="api-keys-modal" class="modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div class="modal-title">CORE — Gestion des Clés API</div>
+        <button class="modal-close" onclick="closeApiKeysModal()">✕ Fermer</button>
+      </div>
+
+      <!-- Auth / Mot de passe -->
+      <div id="auth-box" class="api-section">
+        <h3 id="auth-title">Authentification</h3>
+        <div class="api-form-row">
+          <input id="auth-password" class="api-input" type="password" placeholder="Mot de passe maître..." />
+          <button class="api-btn" id="auth-submit-btn" onclick="submitAuth()">Valider</button>
+        </div>
+        <div id="auth-feedback" class="api-err"></div>
+      </div>
+
+      <!-- Contenu connecté -->
+      <div id="keys-manager-box" style="display:none;">
+        <div class="api-section">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">Ajouter une clé API</h3>
+            <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
+          </div>
+          <div class="api-form-row">
+            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, anthropic, hyperliquid)" />
+            <input id="key-label" class="api-input" type="text" placeholder="Libellé (optionnel)" />
+          </div>
+          <div class="api-form-row">
+            <input id="key-value" class="api-input" type="password" placeholder="Clé API secrète..." />
+            <button class="api-btn" onclick="addApiKey()">Enregistrer</button>
+          </div>
+          <div id="keys-feedback" class="api-msg"></div>
+          <div id="keys-error" class="api-err"></div>
+        </div>
+
+        <div class="api-section">
+          <h3>Clés enregistrées</h3>
+          <div id="keys-list">Chargement...</div>
+        </div>
+
+        <div class="api-section">
+          <h3>Test LLM</h3>
+          <div class="api-form-row">
+            <input id="llm-provider" class="api-input" type="text" value="openai" placeholder="Provider (openai...)" style="max-width:130px;" />
+            <input id="llm-prompt" class="api-input" type="text" placeholder="Message de test..." />
+            <button class="api-btn subtle" onclick="runLlmTest()">Tester</button>
+          </div>
+          <div id="llm-result" class="api-msg"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1016,6 +1179,194 @@
     starfield.appendChild(star);
   }
 
+  // --- MODAL CLÉS API (OUVERTURE SUR LE NOYAU CORE) ---
+  let authNeedsSetup = false;
+
+  function openApiKeysModal() {
+    document.getElementById('api-keys-modal').classList.add('open');
+    checkAuthAndLoadKeys();
+  }
+
+  function closeApiKeysModal() {
+    document.getElementById('api-keys-modal').classList.remove('open');
+  }
+
+  function escapeText(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function checkAuthAndLoadKeys() {
+    const authBox = document.getElementById('auth-box');
+    const keysBox = document.getElementById('keys-manager-box');
+    const authFeedback = document.getElementById('auth-feedback');
+    authFeedback.textContent = '';
+
+    try {
+      const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+      const data = await res.json();
+      if (data.authenticated) {
+        authBox.style.display = 'none';
+        keysBox.style.display = 'block';
+        await loadApiKeys();
+      } else {
+        keysBox.style.display = 'none';
+        authBox.style.display = 'block';
+        authNeedsSetup = !data.password_set;
+        document.getElementById('auth-title').textContent = authNeedsSetup
+          ? 'Définir le mot de passe maître'
+          : 'Connexion au Cerveau';
+        document.getElementById('auth-submit-btn').textContent = authNeedsSetup ? 'Créer' : 'Connexion';
+      }
+    } catch (e) {
+      authFeedback.textContent = 'Erreur réseau lors de la vérification auth.';
+    }
+  }
+
+  async function submitAuth() {
+    const password = document.getElementById('auth-password').value;
+    const authFeedback = document.getElementById('auth-feedback');
+    authFeedback.textContent = '';
+    if (!password) {
+      authFeedback.textContent = 'Veuillez entrer un mot de passe.';
+      return;
+    }
+    const endpoint = authNeedsSetup ? '/api/auth/setup' : '/api/auth/login';
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        authFeedback.textContent = data.detail || 'Authentification refusée.';
+        return;
+      }
+      document.getElementById('auth-password').value = '';
+      await checkAuthAndLoadKeys();
+    } catch (e) {
+      authFeedback.textContent = 'Erreur réseau.';
+    }
+  }
+
+  async function logoutAuth() {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    await checkAuthAndLoadKeys();
+  }
+
+  async function loadApiKeys() {
+    const listEl = document.getElementById('keys-list');
+    const errEl = document.getElementById('keys-error');
+    errEl.textContent = '';
+    try {
+      const res = await fetch('/api/keys', { credentials: 'same-origin' });
+      if (res.status === 401) {
+        await checkAuthAndLoadKeys();
+        return;
+      }
+      const keys = await res.json();
+      if (!Array.isArray(keys) || keys.length === 0) {
+        listEl.innerHTML = '<div style="color:var(--grok-muted);">Aucune clé API enregistrée.</div>';
+        return;
+      }
+      listEl.innerHTML = keys.map(k => `
+        <div class="api-list-item">
+          <div>
+            <b>${escapeText(k.provider)}</b>
+            ${k.label ? `<span> — ${escapeText(k.label)}</span>` : ''}
+            <div id="revealed-key-${k.id}" style="color:var(--grok-muted); margin-top:2px;">••••••••••••••••</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="api-btn subtle" onclick="revealApiKey(${k.id})">Voir</button>
+            <button class="api-btn danger" onclick="deleteApiKey(${k.id})">Suppr</button>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      errEl.textContent = 'Impossible de charger les clés API.';
+    }
+  }
+
+  async function addApiKey() {
+    const provider = document.getElementById('key-provider').value.trim();
+    const label = document.getElementById('key-label').value.trim();
+    const key = document.getElementById('key-value').value.trim();
+    const okEl = document.getElementById('keys-feedback');
+    const errEl = document.getElementById('keys-error');
+    okEl.textContent = '';
+    errEl.textContent = '';
+
+    if (!provider || !key) {
+      errEl.textContent = 'Le fournisseur et la clé API sont requis.';
+      return;
+    }
+    try {
+      const res = await fetch('/api/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ provider, label, key }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.';
+        return;
+      }
+      document.getElementById('key-label').value = '';
+      document.getElementById('key-value').value = '';
+      okEl.textContent = `Clé enregistrée pour ${provider}.`;
+      await loadApiKeys();
+    } catch (e) {
+      errEl.textContent = 'Erreur réseau.';
+    }
+  }
+
+  async function revealApiKey(id) {
+    const target = document.getElementById(`revealed-key-${id}`);
+    if (!target) return;
+    try {
+      const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (res.ok && data.key) {
+        target.textContent = data.key;
+        target.style.color = 'var(--grok-green-bright)';
+      }
+    } catch (_) {}
+  }
+
+  async function deleteApiKey(id) {
+    try {
+      const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' });
+      if (res.ok) {
+        await loadApiKeys();
+      }
+    } catch (_) {}
+  }
+
+  async function runLlmTest() {
+    const provider = document.getElementById('llm-provider').value.trim() || 'openai';
+    const prompt = document.getElementById('llm-prompt').value.trim() || 'Bonjour';
+    const out = document.getElementById('llm-result');
+    out.textContent = 'Test en cours...';
+    try {
+      const res = await fetch('/api/test-llm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ provider, prompt }),
+      });
+      const data = await res.json();
+      out.textContent = res.ok ? (data.response || JSON.stringify(data)) : (data.detail || 'Erreur test LLM');
+    } catch (e) {
+      out.textContent = 'Erreur réseau test LLM.';
+    }
+  }
+
   // --- INDICES DES CRYPTOS SUIVIES ---
   const watchlistContainer = document.getElementById('watchlist-container');
   const watchlistData = [
@@ -1182,7 +1533,6 @@
       ? rawData.data
       : rawData;
 
-    // 1. Mise à jour du solde et stats de scan si présents
     const balRaw = data.balance ?? data.free_usdc ?? data.solde ?? data.usdc;
     if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) {
       setBalanceDisplay(balRaw);
@@ -1210,7 +1560,6 @@
       document.getElementById('trades-count').textContent = tradeCount;
     }
 
-    // 2. Si c'est un message de scan complet avec tableau/dictionnaire de paires
     if (data.pairs) {
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
@@ -1239,7 +1588,6 @@
       });
     }
 
-    // 3. Si c'est un événement de trade (BUY / SELL / STOP)
     if (data.action && data.coin) {
       tradeCount += 1;
       document.getElementById('trades-count').textContent = tradeCount;
