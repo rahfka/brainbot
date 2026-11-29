@@ -12,15 +12,27 @@ PROVIDER_URLS = {
     "mistral": "https://api.mistral.ai/v1/chat/completions"
 }
 
+# Modèles par défaut pour chaque fournisseur
+DEFAULT_MODELS = {
+    "openai": "gpt-4o-mini",
+    "groq": "llama3-8b-8192",
+    "openrouter": "meta-llama/llama-3-8b-instruct",
+    "deepseek": "deepseek-chat",
+    "mistral": "mistral-small-latest"
+}
+
 async def get_keys_for_provider(provider: str) -> list[str]:
     pool = db.get_pool()
     async with pool.acquire() as conn:
-        # On s'assure que le nom est en minuscules et sans espaces
         rows = await conn.fetch("SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1", provider)
     return [security.decrypt(r['encrypted_key']) for r in rows]
 
-async def generate_response(prompt: str, provider: str = "openai", model: str = "gpt-4o-mini") -> str:
+async def generate_response(prompt: str, provider: str = "openai", model: str = None) -> str:
     provider = provider.strip().lower()
+    # Si aucun modèle n'est spécifié, on prend celui par défaut du fournisseur
+    if model is None:
+        model = DEFAULT_MODELS.get(provider, "gpt-4o-mini")
+
     keys = await get_keys_for_provider(provider)
     
     if not keys:
@@ -37,11 +49,9 @@ async def generate_response(prompt: str, provider: str = "openai", model: str = 
             continue
             
     # Si on est là, c'est que toutes les clés ont échoué.
-    # On essaie Ollama (qui va probablement échouer si on est sur Render sans tunnel)
     try:
         return await _call_ollama(prompt, model)
-    except Exception as e:
-        # On affiche les VRAIES erreurs des clés API maintenant !
+    except Exception:
         err_details = " | ".join(erreurs)
         raise Exception(f"Les clés {provider} ont échoué. Détail exact : {err_details}")
 
@@ -59,7 +69,6 @@ async def _call_openai_format(provider: str, key: str, prompt: str, model: str) 
             timeout=30.0
         )
         
-        # C'EST ICI QU'ON CAPTURE LA VRAIE ERREUR
         if response.status_code != 200:
             raise Exception(f"Erreur API ({response.status_code}): {response.text}")
             
