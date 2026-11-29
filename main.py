@@ -264,6 +264,7 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
 
 
 # --- NOUVELLE ROUTE POUR LE CHAT ---
+# --- ROUTE POUR LE CHAT ---
 @app.post("/api/chat")
 async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
     provider = (body.provider or "auto").strip().lower()
@@ -273,18 +274,11 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
         "last_crypto_balance": manager.last_balance,
     }
     
-    # On ajoute un contexte système pour que l'IA sache qui elle est
-    prompt_avec_contexte = (
-        "Tu es BrainBot, l'IA centrale qui surveille et gère les bots de l'utilisateur. "
-        "Tes bots actuels sont : Crypto (Hyperliquid), ActuTV (articles) et BMED (pronostics). "
-        "Réponds de manière amicale, professionnelle et directe. Voici l'état actuel des bots : "
-        f"{context}\n\n"
-        f"Question de l'utilisateur : {body.prompt}"
-    )
-    
     try:
+        # On passe juste le message de l'utilisateur et le contexte.
+        # llm_manager.py se charge de créer le prompt système parfait.
         response = await llm_manager.generate_response(
-            prompt_avec_contexte,
+            body.prompt,
             provider=provider,
             context=context,
         )
