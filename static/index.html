@@ -756,7 +756,7 @@
   }
 
   /* =========================================
-     FILTRES DYNAMIQUES (DÉFILEMENT CONTINU DE HAUT EN BAS SANS RETOUR EN ARRIÈRE)
+     FILTRES DYNAMIQUES (ROTATION VERTICALE AUTO)
      ========================================= */
   .filters-rotator-viewport {
     position: relative;
@@ -773,13 +773,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    will-change: transform;
-  }
-
-  .filters-cycle {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .filter-slide-page {
@@ -1200,7 +1194,7 @@
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <!-- Défilement continu de haut en bas (boucle sans retour en arrière) -->
+            <!-- Carrousel vertical automatique des filtres par indice -->
             <div class="filters-rotator-viewport" id="filters-viewport">
               <div class="filters-rotator-track" id="filters-track"></div>
             </div>
@@ -1570,12 +1564,11 @@
 
   renderWatchlist();
 
-  // --- FILTRES DYNAMIQUES : DÉFILEMENT CONTINU DE HAUT EN BAS (BOUCLE SANS RETOUR EN ARRIÈRE) ---
+  // --- FILTRES DYNAMIQUES : ROTATION VERTICALE AUTOMATIQUE SUR TOUS LES INDICES ---
   const filtersTrack = document.getElementById('filters-track');
   const filtersViewport = document.getElementById('filters-viewport');
-  let filterScrollY = 0;
-  let filterCycleHeight = 1;
-  let filterPaused = false;
+  let filterSlideIndex = 0;
+  let filterPauseUntil = 0;
 
   function computePairFilters(pair) {
     const p = pair || {};
@@ -1604,7 +1597,7 @@
   function rebuildFilterSlides() {
     const items = watchlistData;
     if (!items.length) return;
-    const pageHtml = items.map((item, idx) => {
+    filtersTrack.innerHTML = items.map((item, idx) => {
       const fList = computePairFilters(item.raw);
       const px = (item.raw && item.raw.price !== undefined && item.raw.price !== null) ? `${item.raw.price}$` : item.indexVal;
       const st = (item.raw && item.raw.status) ? item.raw.status : 'en attente';
@@ -1625,46 +1618,30 @@
         </div>
       `;
     }).join('');
-
-    // Duplication pour un défilement continu vers le bas qui recommence sans revenir en arrière
-    filtersTrack.innerHTML = `<div class="filters-cycle">${pageHtml}</div><div class="filters-cycle">${pageHtml}</div>`;
-
-    requestAnimationFrame(() => {
-      const firstCycle = filtersTrack.querySelector('.filters-cycle');
-      if (firstCycle) {
-        filterCycleHeight = Math.max(firstCycle.offsetHeight + 6, 1);
-        if (filterScrollY >= filterCycleHeight) {
-          filterScrollY = filterScrollY % filterCycleHeight;
-        }
-      }
-    });
+    applyFilterSlideOffset(false);
   }
 
-  filtersViewport.addEventListener('mouseenter', () => { filterPaused = true; });
-  filtersViewport.addEventListener('mouseleave', () => { filterPaused = false; });
-  filtersViewport.addEventListener('touchstart', () => { filterPaused = true; }, { passive: true });
-  filtersViewport.addEventListener('touchend', () => { filterPaused = false; }, { passive: true });
-  window.addEventListener('resize', () => {
-    const firstCycle = filtersTrack.querySelector('.filters-cycle');
-    if (firstCycle) {
-      filterCycleHeight = Math.max(firstCycle.offsetHeight + 6, 1);
-    }
-  });
+  function applyFilterSlideOffset(animate = true) {
+    const count = watchlistData.length || 1;
+    filterSlideIndex = filterSlideIndex % count;
+    const pageHeight = filtersViewport.clientWidth <= 640 ? 110 : 90;
+    filtersTrack.style.transition = animate ? 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+    filtersTrack.style.transform = `translateY(-${filterSlideIndex * pageHeight}px)`;
+  }
+
+  filtersViewport.addEventListener('mouseenter', () => { filterPauseUntil = Date.now() + 8000; });
+  filtersViewport.addEventListener('touchstart', () => { filterPauseUntil = Date.now() + 8000; }, { passive: true });
+  window.addEventListener('resize', () => applyFilterSlideOffset(false));
 
   rebuildFilterSlides();
 
-  function stepFilterContinuousScroll() {
-    if (!filterPaused && filterCycleHeight > 0) {
-      filterScrollY += 0.45;
-      if (filterScrollY >= filterCycleHeight) {
-        filterScrollY -= filterCycleHeight;
-      }
-      filtersTrack.style.transform = `translateY(-${filterScrollY.toFixed(2)}px)`;
+  setInterval(() => {
+    if (Date.now() < filterPauseUntil) return;
+    if (watchlistData.length > 1) {
+      filterSlideIndex = (filterSlideIndex + 1) % watchlistData.length;
+      applyFilterSlideOffset(true);
     }
-    requestAnimationFrame(stepFilterContinuousScroll);
-  }
-
-  requestAnimationFrame(stepFilterContinuousScroll);
+  }, 2400);
 
   function setBalanceDisplay(val) {
     const num = parseFloat(val);
