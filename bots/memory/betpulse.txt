@@ -1,1 +1,0 @@
-​Déclenche l'ordre search_predictions auprès de BetPulse sur demande ou à l'ouverture de sa planète. Résume les meilleurs matchs foot/tennis détectés et compare-les avec BMED si les deux ont analysé la même rencontre.
