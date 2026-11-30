@@ -1,0 +1,1 @@
+​Tu contrôles le bon fonctionnement de Nailsbypam (prise de rendez-vous). Vérifie que chaque demande de réservation, confirmation ou rappel est bien traitée. Si une tâche échoue ou si le bot ne donne plus signe de vie depuis plus de 30 minutes pendant les heures ouvrées, signale une anomalie.
