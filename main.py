@@ -20,6 +20,8 @@ async def lifespan(app):
     await db.init_db()
     security.init_fernet()
     security.init_serializer()
+    recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
+    manager.hydrate_from_history(recent_events)
     yield
 
 
@@ -192,6 +194,20 @@ async def list_bots():
     }
 
 
+@app.get("/api/bots/{bot_name}/detail")
+async def get_bot_detail(bot_name: str):
+    key = manager._resolve_key(bot_name)
+    spec = next((b for b in manager.bots_catalog if b["key"] == key), None)
+    state = manager.bots_state.get(key)
+    if not spec and not state:
+        raise HTTPException(404, "Bot introuvable")
+    return {
+        "key": key,
+        "catalog": spec or {},
+        "state": state or {},
+    }
+
+
 class BotControlBody(BaseModel):
     bot: str
     active: bool
@@ -205,6 +221,7 @@ async def control_bot(body: BotControlBody):
         "bot": updated["key"],
         "active": updated["active"],
         "state": updated,
+        "bots_state": manager.bots_state,
     })
     return {"status": "ok", "bot": updated}
 
@@ -271,14 +288,17 @@ async def request_key(provider: str):
 
 @app.post("/api/bots/{bot_name}/event")
 async def bot_generic_event(bot_name: str, data: dict):
+    resolved_key = manager._resolve_key(bot_name)
     manager.record_bot_event(bot_name, data)
+    await db.record_bot_event_db(resolved_key, data)
     await manager.broadcast({
         "type": "bot_event",
-        "bot": bot_name,
+        "bot": resolved_key,
         "data": data,
+        "bot_state": manager.bots_state.get(resolved_key, {}),
         "bots_state": manager.bots_state,
     })
-    return {"status": "ok", "bot": bot_name}
+    return {"status": "ok", "bot": resolved_key}
 
 
 # ---------- Gestion de la Mémoire des Bots ----------
@@ -343,6 +363,7 @@ async def websocket_endpoint(websocket: WebSocket):
                         "bot": updated["key"],
                         "active": updated["active"],
                         "state": updated,
+                        "bots_state": manager.bots_state,
                     })
     except WebSocketDisconnect:
         manager.disconnect(websocket)
