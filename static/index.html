@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>BrainBot</title>
+<title>BRAINBOT</title>
 <link rel="manifest" href="/manifest.json">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800;900&display=swap');
 
   :root {
     --bg: #000000;
@@ -55,7 +55,7 @@
   }
 
   .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow-y: auto; }
-  .view.active { display: flex; animation: fadeIn 0.4s ease; }
+  .view.active { display: flex; animation: fadeIn 0.35s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* =========================================
@@ -66,7 +66,7 @@
     position: relative;
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle at 50% 48%, #0b1224 0%, #03060d 55%, #000000 100%);
+    background: radial-gradient(circle at 50% 48%, #071329 0%, #020814 55%, #000000 100%);
     overflow: hidden;
   }
 
@@ -82,10 +82,12 @@
   }
 
   .home-header {
-    padding: 18px 12px 10px;
-    font-size: clamp(32px, 8.5vw, 56px);
-    font-weight: 800;
-    letter-spacing: 5px;
+    padding: 18px 14px 10px;
+    font-family: var(--font-mono);
+    font-size: clamp(32px, 8.5vw, 58px);
+    font-weight: 900;
+    letter-spacing: 8px;
+    text-transform: uppercase;
     text-align: center;
     position: absolute;
     width: 100%;
@@ -93,16 +95,28 @@
     left: 0;
     z-index: 50;
     pointer-events: none;
-    background: linear-gradient(90deg, #00ff88 0%, #00d4ff 33%, #c084fc 66%, #ffb703 100%);
+    background: linear-gradient(
+      180deg,
+      #ffffff 0%,
+      #7dd3fc 28%,
+      #00d4ff 62%,
+      #0284c7 100%
+    );
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    -webkit-text-stroke: 1px rgba(186, 230, 253, 0.55);
     filter:
-      drop-shadow(0 2px 0 #071b14)
-      drop-shadow(0 4px 0 #04100c)
-      drop-shadow(0 7px 14px rgba(0, 212, 255, 0.35))
-      drop-shadow(0 0 24px rgba(0, 255, 136, 0.28));
-    transform: perspective(500px) rotateX(8deg);
+      drop-shadow(0 1px 0 #082f49)
+      drop-shadow(0 2px 0 #075985)
+      drop-shadow(0 3px 0 #0369a1)
+      drop-shadow(0 4px 0 #0c4a6e)
+      drop-shadow(0 6px 0 #041b2c)
+      drop-shadow(0 10px 16px rgba(0, 0, 0, 0.9))
+      drop-shadow(0 0 14px rgba(0, 212, 255, 0.75))
+      drop-shadow(0 0 32px rgba(14, 165, 233, 0.45));
+    transform: perspective(600px) rotateX(10deg);
+    transform-style: preserve-3d;
   }
 
   #solar-3d-stage {
@@ -195,6 +209,7 @@
     font-size: 10px;
     font-weight: 700;
   }
+  .api-btn:hover { background: rgba(34, 197, 94, 0.28); }
   .api-btn.danger {
     background: rgba(239, 68, 68, 0.15);
     border-color: rgba(239, 68, 68, 0.5);
@@ -348,9 +363,10 @@
   .chat-input:focus { border-color: var(--grok-green-bright); }
 
   /* =========================================
-     VUE 2 : BRAINBOTCRYPTO
+     VUE 2 : BRAINBOTCRYPTO & VUE 3 : PAGE PLANÈTE
      ========================================= */
-  #view-crypto {
+  #view-crypto,
+  #view-planet {
     background:
       radial-gradient(circle at 20% 0%, rgba(34, 197, 94, 0.08), transparent 45%),
       radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.06), transparent 40%),
@@ -379,6 +395,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
     background: var(--grok-panel-alt);
     border: 1px solid var(--grok-border);
     border-radius: var(--radius-pill);
@@ -473,7 +491,7 @@
   .grok-header-right {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 14px;
     flex-wrap: wrap;
   }
 
@@ -509,13 +527,22 @@
     align-items: start;
   }
 
+  .planet-main-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr 340px;
+    gap: 10px;
+    align-items: start;
+  }
+
   @media (max-width: 1100px) {
-    .grok-grid { grid-template-columns: 250px 1fr; }
+    .grok-grid,
+    .planet-main-grid { grid-template-columns: 250px 1fr; }
     .grok-col-right { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   }
 
   @media (max-width: 760px) {
-    .grok-grid { grid-template-columns: 1fr; }
+    .grok-grid,
+    .planet-main-grid { grid-template-columns: 1fr; }
     .grok-col-right { grid-template-columns: 1fr; }
   }
 
@@ -551,6 +578,63 @@
     font-size: 8px;
     white-space: nowrap;
   }
+
+  .raw-json-box {
+    background: #040b08;
+    border: 1px solid rgba(34, 197, 94, 0.22);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 9px;
+    line-height: 1.45;
+    color: #bbf7d0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+
+  .resource-meter {
+    background: #06100c;
+    border: 1px solid rgba(34, 197, 94, 0.18);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .resource-meter:last-child { margin-bottom: 0; }
+  .resource-meter-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    margin-bottom: 5px;
+  }
+  .resource-bar-bg {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+  .resource-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #22c55e, #4ade80);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+  .resource-bar-fill.warn {
+    background: linear-gradient(90deg, #f59e0b, #ef4444);
+  }
+
+  .feed-item-card {
+    background: #06100c;
+    border: 1px solid rgba(34, 197, 94, 0.2);
+    border-radius: 10px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+  }
+  .feed-item-card:last-child { margin-bottom: 0; }
+  .feed-item-title { font-size: 10px; font-weight: 700; color: #ffffff; }
+  .feed-item-meta { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
+  .feed-item-body { font-size: 9px; color: #dcefe5; margin-top: 5px; white-space: pre-wrap; }
 
   @property --neon-angle {
     syntax: '<angle>';
@@ -851,6 +935,7 @@
   .grok-kpi-lbl { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; }
   .grok-kpi-val { font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 3px; }
   .grok-kpi-val.green { color: var(--grok-green-bright); }
+  .grok-kpi-val.warn { color: #fcd34d; }
   .grok-kpi-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
 
   .grok-sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -921,8 +1006,8 @@
        ========================================= -->
   <div id="view-home" class="view active">
     <div class="galaxy-container">
-      <div class="home-header">BrainBot</div>
-      <div id="solar-3d-stage" aria-label="Système solaire 3D BrainBot"></div>
+      <div class="home-header" aria-label="BRAINBOT">BRAINBOT</div>
+      <div id="solar-3d-stage" aria-label="Système solaire 3D BRAINBOT"></div>
     </div>
   </div>
 
@@ -1015,7 +1100,7 @@
 
       <div class="grok-header">
         <div class="grok-brand-left">
-          <button class="back-btn" onclick="switchView('home')" title="Retour à BrainBot">←</button>
+          <button class="back-btn" onclick="switchView('home')" title="Retour à BRAINBOT">←</button>
           <div class="grok-avatar" title="BrainBotCrypto — Cerveau & Bot">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2a3 3 0 0 0-3 3v2a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3v2a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3v-2a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3V5a3 3 0 0 0-3-3h-2z"/>
@@ -1214,12 +1299,114 @@
     </div>
   </div>
 
+  <!-- =========================================
+       VUE 3 : PAGE DÉDIÉE PAR PLANÈTE
+       ========================================= -->
+  <div id="view-planet" class="view">
+    <div class="grok-shell">
+      <div class="grok-topbar-strip">
+        <div class="grok-dots">
+          <span class="grok-dot r"></span>
+          <span class="grok-dot y"></span>
+          <span class="grok-dot g"></span>
+        </div>
+        <div id="planet-topbar-line">BRAINBOT · Télémétrie Planète</div>
+        <div class="grok-mode-pill" id="planet-ws-pill">● live sync</div>
+      </div>
+
+      <div class="grok-header">
+        <div class="grok-brand-left">
+          <button class="back-btn" onclick="switchView('home')" title="Retour au système solaire">←</button>
+          <div class="grok-avatar" id="planet-avatar">🪐</div>
+          <div>
+            <div class="grok-title-row">
+              <div class="grok-title" id="planet-title">Planète</div>
+              <span class="grok-pill-count" id="planet-repo-badge">repo</span>
+            </div>
+            <div class="grok-subline">
+              <span id="planet-role">Rôle du bot</span>
+              <span>·</span>
+              <span class="grok-live-dot" id="planet-control-status">En attente</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grok-header-right">
+          <button class="api-btn" id="planet-toggle-btn" onclick="toggleSelectedPlanetControl()">Activer / Veille</button>
+        </div>
+      </div>
+
+      <div class="grok-kpi-grid" style="margin-top:0;">
+        <div class="grok-kpi-box">
+          <div class="grok-kpi-lbl">ÉTAT DU BOT</div>
+          <div class="grok-kpi-val green" id="planet-kpi-status">-</div>
+          <div class="grok-kpi-sub" id="planet-kpi-seen">dernier signal : -</div>
+        </div>
+        <div class="grok-kpi-box">
+          <div class="grok-kpi-lbl">SANTÉ GLOBALE</div>
+          <div class="grok-kpi-val green" id="planet-kpi-health">-</div>
+          <div class="grok-kpi-sub">tout va bien ?</div>
+        </div>
+        <div class="grok-kpi-box">
+          <div class="grok-kpi-lbl">RESSOURCES</div>
+          <div class="grok-kpi-val" id="planet-kpi-resources">-</div>
+          <div class="grok-kpi-sub">capacité d'exécution</div>
+        </div>
+        <div class="grok-kpi-box">
+          <div class="grok-kpi-lbl" id="planet-kpi-custom-lbl">ACTIVITÉ</div>
+          <div class="grok-kpi-val" id="planet-kpi-custom-val">0</div>
+          <div class="grok-kpi-sub" id="planet-kpi-custom-sub">entrées reçues</div>
+        </div>
+      </div>
+
+      <div class="planet-main-grid">
+        <!-- Colonne gauche : Santé & Ressources -->
+        <div class="grok-col">
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span>SANTÉ &amp; RESSOURCES</span>
+              <span class="grok-pill-count" id="planet-res-badge">CHECK</span>
+            </div>
+            <div id="planet-resources-list"></div>
+          </div>
+        </div>
+
+        <!-- Colonne centre : Données métier (Pronostics / Articles / Activité) -->
+        <div class="grok-col">
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span id="planet-feed-title">ACTIVITÉ &amp; RÉSULTATS GÉNÉRÉS</span>
+              <span class="grok-pill-count" id="planet-feed-count">0</span>
+            </div>
+            <div id="planet-feed-list"></div>
+          </div>
+        </div>
+
+        <!-- Colonne droite : État en brut -->
+        <div class="grok-col grok-col-right">
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span>ÉTAT EN BRUT (RAW JSON)</span>
+              <span class="grok-pill-count">LIVE</span>
+            </div>
+            <pre class="raw-json-box" id="planet-raw-json">{}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 <script>
+  let currentSelectedPlanetKey = null;
+
   function switchView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById('view-' + viewName).classList.add('active');
     if (viewName === 'home' && typeof resizeSolar3D === 'function') {
       requestAnimationFrame(resizeSolar3D);
+    }
+    if (viewName === 'planet' && currentSelectedPlanetKey) {
+      renderPlanetPage(currentSelectedPlanetKey);
     }
   }
 
@@ -1228,12 +1415,14 @@
       key: 'crypto',
       name: 'Crypto',
       role: 'Bot trader Hyperliquid',
+      repo: 'rahfka/brainbot',
       accent: '#38bdf8',
       halo_color: 0x38bdf8,
       orbit_speed: 0.36,
       spin_speed: 1.15,
       size: 0.64,
       active: true,
+      status: 'en ligne',
       view: 'crypto',
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
     },
@@ -1241,73 +1430,132 @@
       key: 'actu',
       name: 'ActuTV',
       role: 'Rédaction et publication d\'articles WordPress',
+      repo: 'rahfka/bot-actutv09',
       accent: '#f59e0b',
       halo_color: 0xf59e0b,
       orbit_speed: 0.24,
       spin_speed: 0.85,
       size: 0.78,
       active: false,
-      view: null,
+      status: 'en attente',
+      view: 'planet',
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
     },
     {
       key: 'bmed',
       name: 'BMED',
       role: 'Bot de pronostic foot et tennis',
+      repo: 'rahfka/BMED',
       accent: '#4ade80',
       halo_color: 0x4ade80,
       orbit_speed: 0.18,
       spin_speed: 0.95,
       size: 0.74,
       active: false,
-      view: null,
+      status: 'en attente',
+      view: 'planet',
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
     },
     {
       key: 'nailsbypam',
       name: 'Nailsbypam',
       role: 'App web prise de rendez-vous',
+      repo: 'rahfka/nailsbypam',
       accent: '#f472b6',
       halo_color: 0xf472b6,
       orbit_speed: 0.14,
       spin_speed: 1.05,
       size: 0.68,
       active: false,
-      view: null,
+      status: 'en attente',
+      view: 'planet',
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
     },
     {
       key: 'betpulse',
       name: 'BetPulse',
       role: 'App web de pronostic foot et tennis',
+      repo: 'rahfka/betpulse-pro',
       accent: '#a855f7',
       halo_color: 0xa855f7,
       orbit_speed: 0.11,
       spin_speed: 0.90,
       size: 0.72,
       active: false,
-      view: null,
+      status: 'en attente',
+      view: 'planet',
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
     },
     {
       key: 'assistant_perso',
       name: 'AssistantPerso',
       role: 'Aide aux devoirs collège (4ème)',
+      repo: 'rahfka/Assistant-Perso',
       accent: '#2dd4bf',
       halo_color: 0x2dd4bf,
       orbit_speed: 0.09,
       spin_speed: 1.10,
       size: 0.70,
       active: false,
-      view: null,
+      status: 'en attente',
+      view: 'planet',
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
     }
   ];
 
   const brainBotState = {};
   INITIAL_BOTS_CATALOG.forEach(b => {
-    brainBotState[b.key] = { active: Boolean(b.active), name: b.name, role: b.role };
+    brainBotState[b.key] = {
+      key: b.key,
+      name: b.name,
+      role: b.role,
+      repo: b.repo || '',
+      status: b.status || 'en attente',
+      active: Boolean(b.active),
+      health: b.key === 'crypto' ? 'ok (flux /ws/crypto)' : 'en attente de signal',
+      resources_ok: null,
+      resources: {},
+      raw_payload: {},
+      history: [],
+      predictions: [],
+      articles: []
+    };
   });
+
+  function mergeBotsStateFromServer(botsStateObj) {
+    if (!botsStateObj || typeof botsStateObj !== 'object') return;
+    Object.entries(botsStateObj).forEach(([k, st]) => {
+      if (!st || typeof st !== 'object') return;
+      const prev = brainBotState[k] || {
+        key: k,
+        name: st.name || k,
+        role: st.role || '',
+        repo: st.repo || '',
+        status: 'en attente',
+        active: false,
+        health: 'en attente de signal',
+        resources_ok: null,
+        resources: {},
+        raw_payload: {},
+        history: [],
+        predictions: [],
+        articles: []
+      };
+      brainBotState[k] = {
+        ...prev,
+        ...st,
+        resources: { ...(prev.resources || {}), ...(st.resources || {}) },
+        raw_payload: st.raw_payload && Object.keys(st.raw_payload).length ? st.raw_payload : (prev.raw_payload || {}),
+        history: Array.isArray(st.history) && st.history.length ? st.history : (prev.history || []),
+        predictions: Array.isArray(st.predictions) && st.predictions.length ? st.predictions : (prev.predictions || []),
+        articles: Array.isArray(st.articles) && st.articles.length ? st.articles : (prev.articles || [])
+      };
+      applyPlanetActiveVisual(k, Boolean(brainBotState[k].active));
+    });
+    if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey) {
+      renderPlanetPage(currentSelectedPlanetKey);
+    }
+  }
 
   function applyPlanetActiveVisual(botKey, active) {
     if (typeof planetRegistry !== 'undefined' && planetRegistry[botKey]) {
@@ -1317,11 +1565,169 @@
     }
   }
 
+  function _parsePercentMetric(val) {
+    if (typeof val === 'number' && !isNaN(val)) return Math.max(0, Math.min(100, val));
+    if (typeof val === 'string') {
+      const cleaned = parseFloat(val.replace('%', '').trim());
+      if (!isNaN(cleaned)) return Math.max(0, Math.min(100, cleaned));
+    }
+    return null;
+  }
+
+  function renderPlanetPage(botKey) {
+    const info = brainBotState[botKey] || {
+      key: botKey,
+      name: botKey,
+      role: '',
+      repo: '',
+      status: 'en attente',
+      active: false,
+      health: 'en attente de signal',
+      resources_ok: null,
+      resources: {},
+      raw_payload: {},
+      history: [],
+      predictions: [],
+      articles: []
+    };
+
+    document.getElementById('planet-topbar-line').textContent = `BRAINBOT · Planète ${info.name}`;
+    document.getElementById('planet-title').textContent = info.name;
+    document.getElementById('planet-repo-badge').textContent = info.repo || botKey;
+    document.getElementById('planet-role').textContent = info.role || 'Bot contrôlé par le Cerveau';
+
+    const statusText = info.status || (info.active ? 'actif' : 'en veille');
+    document.getElementById('planet-control-status').textContent = info.active ? `● actif (${statusText})` : `○ ${statusText}`;
+    document.getElementById('planet-toggle-btn').textContent = info.active ? 'Mettre en veille' : 'Activer via Cerveau';
+
+    const kpiStatus = document.getElementById('planet-kpi-status');
+    kpiStatus.textContent = statusText.toUpperCase();
+    kpiStatus.className = `grok-kpi-val ${info.active ? 'green' : 'warn'}`; document.getElementById('planet-kpi-seen').textContent = `signal : ${info.last_seen || info.updated_at || 'aucun'}`;
+
+    const isAlert = String(info.health || '').toLowerCase().includes('alerte') || String(info.health || '').toLowerCase().includes('insuffisant');
+    const kpiHealth = document.getElementById('planet-kpi-health');
+    kpiHealth.textContent = isAlert ? 'ATTENTION' : 'TOUT VA BIEN';
+    kpiHealth.className = `grok-kpi-val ${isAlert ? 'warn' : 'green'}`;  const resObj = info.resources \vert{}\vert{} {}; const hasMetrics = Object.keys(resObj).length > 0; const kpiRes = document.getElementById('planet-kpi-resources'); if (info.resources_ok === false) { kpiRes.textContent = 'LIMITE BASSE'; kpiRes.className = 'grok-kpi-val warn'; } else if (info.resources_ok === true \vert{}\vert{} hasMetrics) { kpiRes.textContent = 'DISPONIBLES'; kpiRes.className = 'grok-kpi-val green'; } else { kpiRes.textContent = 'EN ATTENTE'; kpiRes.className = 'grok-kpi-val'; }  // Carte Santé & Ressources const resContainer = document.getElementById('planet-resources-list'); const cpuPct = _parsePercentMetric(resObj.cpu_percent ?? resObj.cpu); const ramPct = _parsePercentMetric(resObj.ram_percent ?? resObj.ram ?? resObj.memory_percent ?? resObj.memory); const diskPct = _parsePercentMetric(resObj.disk_percent ?? resObj.disk);  const meters = []; if (cpuPct !== null) meters.push({ label: 'CPU', pct: cpuPct, raw: `${cpuPct.toFixed(1)}%` });
+    if (ramPct !== null) meters.push({ label: 'RAM / Mémoire', pct: ramPct, raw: `${ramPct.toFixed(1)}\%` }); if (diskPct !== null) meters.push({ label: 'Disque', pct: diskPct, raw: `${diskPct.toFixed(1)}%` });
+
+    const extraResEntries = Object.entries(resObj).filter(([k]) =>
+      !['cpu_percent', 'cpu', 'ram_percent', 'ram', 'memory_percent', 'memory', 'disk_percent', 'disk', 'enough_resources'].includes(k)
+    );
+
+    let resHtml = `
+      <div class="grok-kv-row"><span class="grok-kv-k">Santé</span><span class="grok-kv-v">${escapeText(info.health || 'En attente')}</span></div>
+      <div class="grok-kv-row"><span class="grok-kv-k">Ressources suffisantes</span><span class="grok-kv-v">${info.resources_ok === null ? 'En attente de télémétrie' : (info.resources_ok ? 'Oui · OK' : 'Non · Vigilance')}</span></div>
+    `;
+    if (meters.length) {
+      resHtml += `<div style="margin-top:8px;">` + meters.map(m => `
+        <div class="resource-meter">
+          <div class="resource-meter-top">
+            <span>${escapeText(m.label)}</span>
+            <b>${escapeText(m.raw)}</b>
+          </div>
+          <div class="resource-bar-bg">
+            <div class="resource-bar-fill ${m.pct >= 85 ? 'warn' : ''}" style="width:${m.pct}%"></div>
+          </div>
+        </div>
+      `).join('') + `</div>`;
+    }
+    if (extraResEntries.length) {
+      resHtml += `<div style="margin-top:8px;">` + extraResEntries.map(([k, v]) => `
+        <div class="grok-kv-row"><span class="grok-kv-k">${escapeText(k)}</span><span class="grok-kv-v">${escapeText(typeof v === 'object' ? JSON.stringify(v) : v)}</span></div>
+      `).join('') + `</div>`;
+    }
+    if (!meters.length && !extraResEntries.length) {
+      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant (envoi possible via POST /api/bots/${escapeText(botKey)}/event).</div>`; } resContainer.innerHTML = resHtml;  // Colonne centrale : Pronostics (BMED, BetPulse), Articles (ActuTV) ou Activité (AssistantPerso, Nailsbypam) const feedTitleEl = document.getElementById('planet-feed-title'); const feedCountEl = document.getElementById('planet-feed-count'); const feedListEl = document.getElementById('planet-feed-list'); const customLblEl = document.getElementById('planet-kpi-custom-lbl'); const customValEl = document.getElementById('planet-kpi-custom-val'); const customSubEl = document.getElementById('planet-kpi-custom-sub');  const preds = Array.isArray(info.predictions) ? info.predictions : []; const arts = Array.isArray(info.articles) ? info.articles : []; const hist = Array.isArray(info.history) ? info.history : [];  if (botKey === 'bmed' \vert{}\vert{} botKey === 'betpulse') { feedTitleEl.textContent = 'PRONOSTICS GÉNÉRÉS (FOOT & TENNIS)'; customLblEl.textContent = 'PRONOSTICS'; customValEl.textContent = String(preds.length); customSubEl.textContent = 'générés par le bot'; feedCountEl.textContent = `${preds.length}`;
+
+      if (!preds.length) {
+        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">Aucun pronostic reçu pour le moment</div><div class="feed-item-body">Dès que ${escapeText(info.name)} publie un pronostic (champ "predictions" ou "pronostics"), il s'affichera ici en temps réel.</div></div>`;
+      } else {
+        feedListEl.innerHTML = preds.map((p, idx) => {
+          const matchTitle = p.match || p.event || p.title || p.name || `Pronostic #${idx + 1}`;
+          const pickTxt = p.pronostic || p.prediction || p.pick || p.selection || '';
+          const sportTxt = p.sport ? `${p.sport} · ` : ''; const coteTxt = p.cote \vert{}\vert{} p.odds ? ` · Cote ${p.cote || p.odds}` : '';
+          return `
+            <div class="feed-item-card">
+              <div class="feed-item-title">${escapeText(sportTxt + matchTitle)}</div>
+              <div class="feed-item-meta">${escapeText((p.timestamp || '') + coteTxt)}</div>
+              <div class="feed-item-body">${escapeText(pickTxt || JSON.stringify(p))}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    } else if (botKey === 'actu') {
+      feedTitleEl.textContent = 'ARTICLES GÉNÉRÉS & PUBLIÉS (WORDPRESS)';
+      customLblEl.textContent = 'ARTICLES';
+      customValEl.textContent = String(arts.length);
+      customSubEl.textContent = 'rédigés / publiés';
+      feedCountEl.textContent = `${arts.length}`;
+
+      if (!arts.length) {
+        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">Aucun article reçu pour le moment</div><div class="feed-item-body">Dès que ActuTV envoie un article (champ "articles" ou "title"), il apparaîtra ici avec son statut WordPress.</div></div>`;
+      } else {
+        feedListEl.innerHTML = arts.map((a, idx) => {
+          const artTitle = a.title || a.titre || a.headline || `Article #${idx + 1}`;
+          const urlOrStatus = a.wordpress_url || a.url || a.status || 'WordPress';
+          const summary = a.summary || a.excerpt || a.content || '';
+          return `
+            <div class="feed-item-card">
+              <div class="feed-item-title">${escapeText(artTitle)}</div>
+              <div class="feed-item-meta">${escapeText(String(urlOrStatus))} · ${escapeText(a.timestamp \vert{}\vert{} '')}</div>${summary ? `<div class="feed-item-body">${escapeText(String(summary).slice(0, 280))}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    } else {
+      feedTitleEl.textContent = botKey === 'assistant_perso'
+        ? 'SUIVI AIDE AUX DEVOIRS (4ÈME)'
+        : 'SUIVI PRISE DE RENDEZ-VOUS & ACTIVITÉ';
+      customLblEl.textContent = 'ÉVÉNEMENTS';
+      customValEl.textContent = String(hist.length);
+      customSubEl.textContent = 'journal récent';
+      feedCountEl.textContent = `${hist.length}`;
+
+      if (!hist.length) {
+        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">En attente d'activité de ${escapeText(info.name)}</div><div class="feed-item-body">${escapeText(info.role \vert{}\vert{} '')}</div></div>`; } else { feedListEl.innerHTML = hist.slice(0, 10).map((h, idx) => { const hTitle = h.title \vert{}\vert{} h.subject \vert{}\vert{} h.matiere \vert{}\vert{} h.event \vert{}\vert{} h.action \vert{}\vert{} `Événement #${idx + 1}`;
+          return `
+            <div class="feed-item-card">
+              <div class="feed-item-title">${escapeText(String(hTitle))}</div>
+              <div class="feed-item-meta">${escapeText(h._received_at || '')}</div>
+              <div class="feed-item-body">${escapeText(JSON.stringify(h, null, 2).slice(0, 320))}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // État en brut
+    const rawObj = {
+      key: botKey,
+      name: info.name,
+      repo: info.repo,
+      status: statusText,
+      active: Boolean(info.active),
+      health: info.health,
+      resources_ok: info.resources_ok,
+      resources: info.resources || {},
+      last_seen: info.last_seen || info.updated_at || null,
+      last_payload: info.raw_payload && Object.keys(info.raw_payload).length ? info.raw_payload : (info.last_payload || {})
+    };
+    document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
+  }
+
+  function toggleSelectedPlanetControl() {
+    if (!currentSelectedPlanetKey) return;
+    const current = brainBotState[currentSelectedPlanetKey] || { active: false };
+    brainManageBot(currentSelectedPlanetKey, false, !Boolean(current.active));
+    renderPlanetPage(currentSelectedPlanetKey);
+  }
+
   function brainManageBot(botKey, fromRemote = false, remoteActive = null) {
     const info = brainBotState[botKey] || { active: false, name: botKey, role: '' };
 
     if (botKey === 'crypto' && !fromRemote) {
       brainBotState.crypto.active = true;
+      brainBotState.crypto.status = 'en ligne';
       applyPlanetActiveVisual('crypto', true);
       switchView('crypto');
       return;
@@ -1329,15 +1735,18 @@
 
     const nextActive = fromRemote && remoteActive !== null ? Boolean(remoteActive) : !Boolean(info.active);
     info.active = nextActive;
+    info.status = nextActive ? 'géré' : 'en veille';
     brainBotState[botKey] = info;
     applyPlanetActiveVisual(botKey, nextActive);
 
     if (!fromRemote) {
+      currentSelectedPlanetKey = botKey;
       if (typeof sendBrainCommand === 'function') {
         sendBrainCommand(botKey, nextActive);
       }
-      const roleTxt = info.role ? ` (${info.role})` : '';
-      alert(`${info.name}${roleTxt} : ${nextActive ? 'Activé et géré par le cerveau' : 'Mis en veille par le cerveau'}`);
+      switchView('planet');
+    } else if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === botKey) {
+      renderPlanetPage(botKey);
     }
   }
 
@@ -1425,10 +1834,8 @@
       const s3 = Math.max(s2 + 0.05, Math.min(1.0, outerStop));
 
       g.addColorStop(0, `rgba(255, 252, 240, ${coreAlpha})`);
-      g.addColorStop(s1, `rgba(255, 245, 220, ${(coreAlpha * 0.78).toFixed(3)})`);
-      g.addColorStop(s2, `rgba(255, 235, 200, ${coronaAlpha})`);
-      g.addColorStop(s2 + (s3 - s2) * 0.45, `rgba(255, 228, 195, ${(coronaAlpha * 0.45 + outerAlpha * 0.55).toFixed(3)})`);
-      g.addColorStop(s3, `rgba(255, 225, 190, ${outerAlpha})`);
+      g.addColorStop(s1, `rgba(255, 245, 220, ${(coreAlpha * 0.78).toFixed(3)})`); g.addColorStop(s2, `rgba(255, 235, 200, ${coronaAlpha})`);
+      g.addColorStop(s2 + (s3 - s2) * 0.45, `rgba(255, 228, 195, ${(coronaAlpha * 0.45 + outerAlpha * 0.55).toFixed(3)})`); g.addColorStop(s3, `rgba(255, 225, 190, ${outerAlpha})`);
       g.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
       ctx.fillStyle = g;
@@ -1489,7 +1896,6 @@
 
     const clickableMeshes = [];
 
-    // Soleil 3D cliquable (accès clés API)
     const sunGroup = new THREE.Group();
     const sunTex = loader.load('https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048');
     const sunGeo = new THREE.SphereGeometry(2.05, 48, 48);
@@ -1560,7 +1966,21 @@
         const imgUrl = bot.imgUrl || bot.texture || 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg';
 
         if (!brainBotState[key]) {
-          brainBotState[key] = { active: Boolean(bot.active), name: label, role: bot.role || '' };
+          brainBotState[key] = {
+            key,
+            active: Boolean(bot.active),
+            name: label,
+            role: bot.role || '',
+            repo: bot.repo || '',
+            status: bot.status || 'en attente',
+            health: 'en attente de signal',
+            resources_ok: null,
+            resources: {},
+            raw_payload: {},
+            history: [],
+            predictions: [],
+            articles: []
+          };
         }
         const isActive = Boolean(brainBotState[key].active);
 
@@ -1639,21 +2059,14 @@
 
     rebuildSolarPlanets(INITIAL_BOTS_CATALOG);
 
-    // Chargement automatique des bots depuis /api/bots si disponible
     fetch('/api/bots', { credentials: 'same-origin' })
       .then(r => r.ok ? r.json() : null)
       .then(data => {
-        if (data && Array.isArray(data.catalog) && data.catalog.length) {
-          if (data.bots_state) {
-            Object.entries(data.bots_state).forEach(([k, st]) => {
-              brainBotState[k] = {
-                ...(brainBotState[k] || {}),
-                active: Boolean(st.active),
-                name: st.name || k,
-                role: st.role || ''
-              };
-            });
-          }
+        if (!data) return;
+        if (data.bots_state) {
+          mergeBotsStateFromServer(data.bots_state);
+        }
+        if (Array.isArray(data.catalog) && data.catalog.length) {
           rebuildSolarPlanets(data.catalog);
         }
       })
@@ -1715,7 +2128,12 @@
         if (hit.action === 'keys') {
           openApiKeysModal();
         } else if (hit.action === 'bot' && hit.botKey) {
-          brainManageBot(hit.botKey);
+          currentSelectedPlanetKey = hit.botKey;
+          if (hit.botKey === 'crypto') {
+            switchView('crypto');
+          } else {
+            switchView('planet');
+          }
         }
       }
     });
@@ -1821,8 +2239,7 @@
       listEl.innerHTML = keys.map(k => `
         <div class="api-list-item">
           <div>
-            <b>${escapeText(k.provider)}</b>
-            ${k.label ? `<span> — ${escapeText(k.label)}</span>` : ''}
+            <b>${escapeText(k.provider)}</b>${k.label ? `<span> — ${escapeText(k.label)}</span>` : ''}
             <div id="revealed-key-${k.id}" style="color:var(--grok-muted); margin-top:2px;">••••••••••••••••</div>
           </div>
           <div style="display:flex; gap:6px;">
@@ -1849,23 +2266,10 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.'; return; }
       document.getElementById('key-label').value = ''; document.getElementById('key-value').value = '';
-      okEl.textContent = `Clé enregistrée pour ${provider}.`;
-      await loadApiKeys();
-    } catch (e) { errEl.textContent = 'Erreur réseau.'; }
-  }
-
-  async function revealApiKey(id) {
-    const target = document.getElementById(`revealed-key-${id}`);
+      okEl.textContent = `Clé enregistrée pour ${provider}.`; await loadApiKeys(); } catch (e) { errEl.textContent = 'Erreur réseau.'; } }  async function revealApiKey(id) { const target = document.getElementById(`revealed-key-${id}`);
     if (!target) return;
     try {
-      const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' });
-      const data = await res.json();
-      if (res.ok && data.key) { target.textContent = data.key; target.style.color = 'var(--grok-green-bright)'; }
-    } catch (_) {}
-  }
-
-  async function deleteApiKey(id) {
-    try { const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' }); if (res.ok) { await loadApiKeys(); } } catch (_) {}
+      const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' }); const data = await res.json(); if (res.ok && data.key) { target.textContent = data.key; target.style.color = 'var(--grok-green-bright)'; } } catch (_) {} }  async function deleteApiKey(id) { try { const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' }); if (res.ok) { await loadApiKeys(); } } catch (_) {}
   }
 
   // --- BULLE CHAT ---
@@ -1878,22 +2282,7 @@
   function appendChatBubbleMsg(text, kind = 'bot') {
     const box = document.getElementById('chat-messages');
     const div = document.createElement('div');
-    div.className = `chat-msg ${kind}`;
-    div.textContent = text;
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
-  }
-
-  async function sendChatMessage() {
-    const input = document.getElementById('chat-input');
-    const provider = document.getElementById('chat-provider').value;
-    const statusSub = document.getElementById('chat-status-sub');
-    const prompt = input.value.trim();
-    if (!prompt) return;
-
-    appendChatBubbleMsg(prompt, 'user');
-    input.value = '';
-    statusSub.textContent = `Réponse (${provider})...`;
+    div.className = `chat-msg ${kind}`; div.textContent = text; box.appendChild(div); box.scrollTop = box.scrollHeight; }  async function sendChatMessage() { const input = document.getElementById('chat-input'); const provider = document.getElementById('chat-provider').value; const statusSub = document.getElementById('chat-status-sub'); const prompt = input.value.trim(); if (!prompt) return;  appendChatBubbleMsg(prompt, 'user'); input.value = ''; statusSub.textContent = `Réponse (${provider})...`;
 
     try {
       const res = await fetch('/api/test-llm', {
@@ -1903,25 +2292,7 @@
       if (res.status === 401) { appendChatBubbleMsg("Session non connectée. Clique sur le noyau central.", 'error'); statusSub.textContent = 'Connexion requise'; return; }
       if (!res.ok) { appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error'); statusSub.textContent = 'Erreur'; return; }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
-      statusSub.textContent = `En ligne · ${data.provider || provider}`;
-    } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error'); statusSub.textContent = 'Hors ligne'; }
-  }
-
-  // --- WATCHLIST & NEON COMÈTE ---
-  const watchlistContainer = document.getElementById('watchlist-container');
-  const watchlistData = [
-    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc', raw: {} },
-    { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol', raw: {} },
-    { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp', raw: {} },
-    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda', raw: {} },
-    { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg', raw: {} }
-  ];
-
-  function renderWatchlist() {
-    watchlistContainer.innerHTML = '';
-    watchlistData.forEach(item => {
-      const el = document.createElement('div');
-      el.className = `watchlist-item ${item.neonClass}`;
+      statusSub.textContent = `En ligne · ${data.provider \vert{}\vert{} provider}`; } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error'); statusSub.textContent = 'Hors ligne'; } }  // --- WATCHLIST & NEON COMÈTE --- const watchlistContainer = document.getElementById('watchlist-container'); const watchlistData = [ { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc', raw: {} }, { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol', raw: {} }, { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp', raw: {} }, { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda', raw: {} }, { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg', raw: {} } ];  function renderWatchlist() { watchlistContainer.innerHTML = ''; watchlistData.forEach(item => { const el = document.createElement('div'); el.className = `watchlist-item ${item.neonClass}`;
       el.innerHTML = `
         <div class="watchlist-left">
           <div class="watchlist-sym">${escapeText(item.symbol)}</div>
@@ -1934,16 +2305,8 @@
       `;
       watchlistContainer.appendChild(el);
     });
-    document.getElementById('watchlist-count').textContent = `${watchlistData.length} paires`;
-  }
-
-  function updatePairInWatchlist(pairObj) {
-    if (!pairObj || !pairObj.symbol) return;
-    const sym = String(pairObj.symbol);
-    const priceStr = (pairObj.price !== null && pairObj.price !== undefined) ? `${pairObj.price}$` : '—';
-    const volStr = (pairObj.vol_ratio !== null && pairObj.vol_ratio !== undefined) ? `Vol ${pairObj.vol_ratio}x` : (pairObj.status || 'SCAN');
-    const adxStr = (pairObj.adx !== null && pairObj.adx !== undefined) ? `ADX ${pairObj.adx}` : '';
-    const rsiStr = (pairObj.rsi !== null && pairObj.rsi !== undefined) ? `RSI7 ${pairObj.rsi}` : '';
+    document.getElementById('watchlist-count').textContent = `${watchlistData.length} paires`; }  function updatePairInWatchlist(pairObj) { if (!pairObj \vert{}\vert{} !pairObj.symbol) return; const sym = String(pairObj.symbol); const priceStr = (pairObj.price !== null && pairObj.price !== undefined) ? `${pairObj.price}$` : '—'; const volStr = (pairObj.vol_ratio !== null && pairObj.vol_ratio !== undefined) ? `Vol ${pairObj.vol_ratio}x` : (pairObj.status || 'SCAN');
+    const adxStr = (pairObj.adx !== null && pairObj.adx !== undefined) ? `ADX ${pairObj.adx}` : ''; const rsiStr = (pairObj.rsi !== null && pairObj.rsi !== undefined) ? `RSI7 ${pairObj.rsi}` : '';
     const metaTag = [rsiStr, adxStr, pairObj.status || ''].filter(Boolean).join(' · ') || 'Scan actif';
     const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume') || String(pairObj.status || '').toLowerCase().includes('stop');
 
@@ -1994,19 +2357,8 @@
     return [
       { name: 'HTF Trend', ok: htfOk, val: p.htf || (htfOk ? 'OK' : 'KO') },
       { name: 'EMA Cross', ok: emaOk, val: p.ema || (emaOk ? 'OK' : 'KO') },
-      { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') },
-      { name: 'ADX Force', ok: adxOk, val: adx > 0 ? `${adx}` : (adxOk ? 'OK' : 'KO') },
-      { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') },
-      { name: 'Pullback', ok: pbOk, val: p.pullback || (pbOk ? 'OK' : 'KO') },
-    ];
-  }
-
-  function rebuildDynamicFiltersByPair() {
-    const items = watchlistData;
-    if (!items.length) return;
-
-    document.getElementById('filters-active-badge').textContent = hasFirstAnalysis
-      ? `LIVE · ${items.length} INDICES`
+      { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') }, { name: 'ADX Force', ok: adxOk, val: adx > 0 ? `${adx}` : (adxOk ? 'OK' : 'KO') },
+      { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') }, { name: 'Pullback', ok: pbOk, val: p.pullback \vert{}\vert{} (pbOk ? 'OK' : 'KO') }, ]; }  function rebuildDynamicFiltersByPair() { const items = watchlistData; if (!items.length) return;  document.getElementById('filters-active-badge').textContent = hasFirstAnalysis ? `LIVE · ${items.length} INDICES`
       : 'ATTENTE 1RE ANALYSE';
 
     const cardsHtml = items.map((item, idx) => {
@@ -2015,17 +2367,15 @@
       const px = (p.price !== undefined && p.price !== null) ? `${p.price}$` : item.indexVal;
       const st = p.status ? String(p.status) : 'en attente';
       const extraInfo = [
-        p.rsi !== undefined && p.rsi !== null ? `RSI ${p.rsi}` : null,
-        p.adx !== undefined && p.adx !== null ? `ADX ${p.adx}` : null,
-        p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol ${p.vol_ratio}x` : null,
-        p.reason ? `${p.reason}` : null
+        p.rsi !== undefined && p.rsi !== null ? `RSI ${p.rsi}` : null, p.adx !== undefined && p.adx !== null ? `ADX ${p.adx}` : null,
+        p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol ${p.vol_ratio}x` : null, p.reason ? `${p.reason}` : null
       ].filter(Boolean).join(' · ');
 
       return `
         <div class="pair-filter-card">
           <div class="filters-pair-header">
             <span>◆ ${escapeText(item.symbol)} (${idx + 1}/${items.length})</span>
-            <span class="pair-meta">${escapeText(px)} · ${escapeText(st)}</span>
+            <span class="pair-meta">${escapeText(px)} ·${escapeText(st)}</span>
           </div>
           <div class="grok-filters-grid">
             ${fList.map(f => `
@@ -2079,19 +2429,7 @@
       if (dynFilterScrollY >= dynFilterCycleHeight) {
         dynFilterScrollY -= dynFilterCycleHeight;
       }
-      dynFiltersTrack.style.transform = `translateY(-${dynFilterScrollY.toFixed(2)}px)`;
-    }
-    requestAnimationFrame(stepContinuousDynamicFiltersScroll);
-  }
-
-  requestAnimationFrame(stepContinuousDynamicFiltersScroll);
-
-  function setBalanceDisplay(val) {
-    const num = parseFloat(val);
-    if (isNaN(num)) return;
-    const parts = num.toFixed(2).split('.');
-    document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
-    document.getElementById('tr-bal').textContent = `$${num.toFixed(2)}`;
+      dynFiltersTrack.style.transform = `translateY(-${dynFilterScrollY.toFixed(2)}px)`; } requestAnimationFrame(stepContinuousDynamicFiltersScroll); }  requestAnimationFrame(stepContinuousDynamicFiltersScroll);  function setBalanceDisplay(val) { const num = parseFloat(val); if (isNaN(num)) return; const parts = num.toFixed(2).split('.'); document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`; document.getElementById('tr-bal').textContent = `$${num.toFixed(2)}`;
     updateEquityChart(num);
   }
 
@@ -2148,29 +2486,7 @@
       if (reportScrollY >= reportCycleHeight) {
         reportScrollY -= reportCycleHeight;
       }
-      reportTrack.style.transform = `translateY(-${reportScrollY.toFixed(2)}px)`;
-    }
-    requestAnimationFrame(stepContinuousReportScroll);
-  }
-
-  requestAnimationFrame(stepContinuousReportScroll);
-
-  function updateEquityChart(newBalance) {
-    const num = parseFloat(newBalance);
-    if (isNaN(num)) return;
-    equityPoints.push(num);
-    if (equityPoints.length > 12) equityPoints.shift();
-    document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`;
-    if (equityPoints.length < 2) return;
-    const minVal = Math.min(...equityPoints); const maxVal = Math.max(...equityPoints); const span = maxVal - minVal || 1;
-    const coords = equityPoints.map((val, i) => {
-      const x = 4 + (i / (equityPoints.length - 1)) * 232;
-      const y = 62 - ((val - minVal) / span) * 52;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    const lineStr = coords.join(' ');
-    document.getElementById('eq-line').setAttribute('points', lineStr);
-    document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
+      reportTrack.style.transform = `translateY(-${reportScrollY.toFixed(2)}px)`; } requestAnimationFrame(stepContinuousReportScroll); }  requestAnimationFrame(stepContinuousReportScroll);  function updateEquityChart(newBalance) { const num = parseFloat(newBalance); if (isNaN(num)) return; equityPoints.push(num); if (equityPoints.length > 12) equityPoints.shift(); document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`; if (equityPoints.length < 2) return; const minVal = Math.min(...equityPoints); const maxVal = Math.max(...equityPoints); const span = maxVal - minVal \vert{}\vert{} 1; const coords = equityPoints.map((val, i) => { const x = 4 + (i / (equityPoints.length - 1)) * 232; const y = 62 - ((val - minVal) / span) * 52; return `${x.toFixed(1)},${y.toFixed(1)}`; }); const lineStr = coords.join(' '); document.getElementById('eq-line').setAttribute('points', lineStr); document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
   }
 
   function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
@@ -2208,30 +2524,20 @@
     const px = (p.price !== undefined && p.price !== null) ? `${escapeText(p.price)}$` : '—';
     const st = escapeText(p.status || 'analysé');
     const metrics = [
-      p.rsi !== undefined && p.rsi !== null ? `RSI7=${escapeText(p.rsi)}` : null,
-      p.adx !== undefined && p.adx !== null ? `ADX=${escapeText(p.adx)}` : null,
-      p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol=${escapeText(p.vol_ratio)}x` : null,
-      p.htf ? `HTF=${escapeText(p.htf)}` : null,
-      p.ema ? `EMA=${escapeText(p.ema)}` : null,
-      p.reason ? `Raison=${escapeText(p.reason)}` : null,
+      p.rsi !== undefined && p.rsi !== null ? `RSI7=${escapeText(p.rsi)}` : null, p.adx !== undefined && p.adx !== null ? `ADX=${escapeText(p.adx)}` : null,
+      p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol=${escapeText(p.vol_ratio)}x` : null, p.htf ? `HTF=${escapeText(p.htf)}` : null,
+      p.ema ? `EMA=${escapeText(p.ema)}` : null, p.reason ? `Raison=${escapeText(p.reason)}` : null,
     ].filter(Boolean).join(' · ');
 
-    const extraLine = p.line ? `\n<span class="muted">${escapeText(p.line)}</span>` : '';
-    return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
+    const extraLine = p.line ? `\n<span class="muted">${escapeText(p.line)}</span>` : ''; return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
   }
 
   function applyCryptoEvent(rawData) {
+    if (rawData && rawData.bots_state) {
+      mergeBotsStateFromServer(rawData.bots_state);
+    }
+
     if (rawData && rawData.type === 'bots_sync' && Array.isArray(rawData.catalog)) {
-      if (rawData.bots_state) {
-        Object.entries(rawData.bots_state).forEach(([k, st]) => {
-          brainBotState[k] = {
-            ...(brainBotState[k] || {}),
-            active: Boolean(st.active),
-            name: st.name || k,
-            role: st.role || ''
-          };
-        });
-      }
       if (typeof rebuildSolarPlanets === 'function') {
         rebuildSolarPlanets(rawData.catalog);
       }
@@ -2241,6 +2547,23 @@
     if (rawData && rawData.type === 'brain_bot_control' && rawData.bot) {
       brainManageBot(String(rawData.bot), true, Boolean(rawData.active));
       return;
+    }
+
+    if (rawData && rawData.type === 'bot_event' && rawData.bot) {
+      const bKey = String(rawData.bot);
+      if (!rawData.bots_state && rawData.data) {
+        const prev = brainBotState[bKey] || { key: bKey, name: bKey, history: [], predictions: [], articles: [], resources: {} };
+        prev.raw_payload = rawData.data;
+        prev.last_seen = new Date().toISOString();
+        prev.history = [rawData.data, ...(prev.history || [])].slice(0, 25);
+        brainBotState[bKey] = prev;
+      }
+      if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === bKey) {
+        renderPlanetPage(bKey);
+      }
+      if (bKey !== 'crypto') {
+        return;
+      }
     }
 
     const data = (rawData && typeof rawData.data === 'object' && !rawData.type && !rawData.action) ? rawData.data : rawData;
@@ -2258,8 +2581,7 @@
     if (data.pnl_day !== undefined) {
       const pnlNum = Number(data.pnl_day);
       const el = document.getElementById('risk-pnl');
-      el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
-      el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
+      el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`; el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
     }
 
     if (data.losses !== undefined) { lossCount = Number(data.losses) || 0; document.getElementById('losses').textContent = lossCount; }
@@ -2273,27 +2595,16 @@
       }
 
       checkedCount += 1;
-      document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
-      const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
-
-      list.forEach(p => updatePairInWatchlist(p));
-      renderWatchlist();
-
-      const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
-      const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
+      document.getElementById('checked-count').textContent = `checked ${checkedCount}`; const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);  list.forEach(p => updatePairInWatchlist(p)); renderWatchlist();  const timeStr = (data.time \vert{}\vert{} '').split(' ')[1] \vert{}\vert{} new Date().toTimeString().slice(0, 8); const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
       const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
       const pnlTxt = data.pnl_day !== undefined ? `PnL ${Number(data.pnl_day) >= 0 ? '+' : ''}${Number(data.pnl_day).toFixed(2)}` : '';
 
-      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
+      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} \vert{} Solde:${balTxt} | ${posTxt} \vert{}${pnlTxt}`;
       document.getElementById('kpi-last-action').textContent = 'SCAN OK';
       document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
 
       const lines = [
-        `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
-        ...list.map(formatPairAnalysisLine)
-      ];
-
-      appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
+        `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`, ...list.map(formatPairAnalysisLine) ];  appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
     }
 
     if (data.action && data.coin) {
@@ -2319,55 +2630,8 @@
 
       document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
       const totalWL = winCount + lossCount;
-      if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
-
-      updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
-      renderWatchlist();
-
-      const timeStr = data.time || new Date().toTimeString().slice(0, 8);
-      appendAnalysisBlock(
-        `SIGNAL ${data.action} · ${timeStr}`,
-        String(data.coin),
-        [
-          `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
-          `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
-        ],
-        true
-      );
-    }
-  }
-
-  // --- WEBSOCKET ---
-  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`;
-  let ws;
-
-  function connectCryptoWs() {
-    ws = new WebSocket(wsUrl);
-    ws.onopen = () => {
-      document.getElementById('ws-badge').textContent = '● ws connected';
-      document.getElementById('kpi-link').textContent = 'CONNECTED';
-      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false);
-    };
-    ws.onmessage = (event) => {
-      try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); }
-    };
-    ws.onclose = () => {
-      document.getElementById('ws-badge').textContent = '● reconnect...';
-      document.getElementById('kpi-link').textContent = 'RETRY';
-      setTimeout(connectCryptoWs, 3000);
-    };
-  }
-
-  connectCryptoWs();
-
-  let seconds = 0;
-  setInterval(() => {
-    seconds++;
-    const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
-    const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-    const s = (seconds % 60).toString().padStart(2, '0');
-    document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+      if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}\%`;  updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason }); renderWatchlist();  const timeStr = data.time \vert{}\vert{} new Date().toTimeString().slice(0, 8); appendAnalysisBlock( `SIGNAL ${data.action} · ${timeStr}`, String(data.coin), [ `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
+          `<span class="muted">Raison: ${escapeText(data.reason \vert{}\vert{} '—')}</span>` ], true ); } }  // --- WEBSOCKET --- const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'; const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`; let ws;  function connectCryptoWs() { ws = new WebSocket(wsUrl); ws.onopen = () => { document.getElementById('ws-badge').textContent = '● ws connected'; document.getElementById('kpi-link').textContent = 'CONNECTED'; appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false); }; ws.onmessage = (event) => { try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); } }; ws.onclose = () => { document.getElementById('ws-badge').textContent = '● reconnect...'; document.getElementById('kpi-link').textContent = 'RETRY'; setTimeout(connectCryptoWs, 3000); }; }  connectCryptoWs();  let seconds = 0; setInterval(() => { seconds++; const h = Math.floor(seconds / 3600).toString().padStart(2, '0'); const m = Math.floor((seconds \% 3600) / 60).toString().padStart(2, '0'); const s = (seconds \% 60).toString().padStart(2, '0'); document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
   }, 1000);
 </script>
 </body>
