@@ -9,12 +9,12 @@ import db
 import security
 
 PROVIDER_URLS = {
-    "openai": "https://openai.com",
-    "groq": "https://groq.com",
-    "openrouter": "https://openrouter.ai",
-    "deepseek": "https://deepseek.com",
-    "mistral": "https://mistral.ai",
-    "gemini": "https://googleapis.com",
+    "openai": "https://api.openai.com/v1/chat/completions",
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
+    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+    "deepseek": "https://api.deepseek.com/chat/completions",
+    "mistral": "https://api.mistral.ai/v1/chat/completions",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
 }
 
 DEFAULT_MODELS = {
@@ -102,11 +102,11 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
     """Détecte la balise [SAVE_BOT: ...], sauvegarde en DB et nettoie la réponse."""
     pattern = r"\[SAVE_BOT:\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\]"
-    match = re.search(pattern, reponse_ia)
+    match = re.search(pattern, reponse_ia, flags=re.DOTALL)
     if match:
-        nom, role, details = match.groups()
+        nom, role, details = (g.strip() for g in match.groups())
         await db.upsert_bot_memory(nom, role, details)
-        reponse_ia = re.sub(pattern, "", reponse_ia).strip()
+        reponse_ia = re.sub(pattern, "", reponse_ia, flags=re.DOTALL).strip()
     return reponse_ia
 
 
