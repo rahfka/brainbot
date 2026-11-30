@@ -1988,17 +1988,18 @@
         ctx.fillRect(0, 0, sizePx, sizePx);
 
         const tex = new THREE.CanvasTexture(c);
-        return new THREE.SpriteMaterial({
+        return new THREE.MeshBasicMaterial({
           map: tex,
           color: new THREE.Color(colorHex),
           transparent: true,
           opacity,
+          side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
       }
 
-      // Orbite réaliste : ruban orbital + traînée lumineuse allant dans le même sens que la planète mais beaucoup moins vite
+      // Orbite réaliste : ruban orbital + traînée lumineuse synchronisée avec le déplacement de la planète
       function createRealisticOrbitSystem(radius, haloColor) {
         const orbitSysGroup = new THREE.Group();
         const col = new THREE.Color(haloColor);
@@ -2023,7 +2024,7 @@
           map: bandTex,
           color: col,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.14,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false
@@ -2031,17 +2032,18 @@
         const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
         orbitSysGroup.add(baseRing);
 
-        // Traînée lumineuse : avance dans le même sens (+angle) mais beaucoup plus lentement
+        // Traînée lumineuse : sort de la planète dans son sens de déplacement et s'estompe avant un tour complet
         const trailCanvas = document.createElement('canvas');
         trailCanvas.width = 512;
         trailCanvas.height = 32;
         const tCtx = trailCanvas.getContext('2d');
         const tGrad = tCtx.createLinearGradient(0, 0, 512, 0);
         tGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
-        tGrad.addColorStop(0.45, 'rgba(255,255,255,0.03)');
-        tGrad.addColorStop(0.78, 'rgba(255,255,255,0.24)');
-        tGrad.addColorStop(0.95, 'rgba(255,255,255,0.68)');
-        tGrad.addColorStop(1.0, 'rgba(255,255,255,0.92)');
+        tGrad.addColorStop(0.18, 'rgba(255,255,255,0)');
+        tGrad.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+        tGrad.addColorStop(0.75, 'rgba(255,255,255,0.32)');
+        tGrad.addColorStop(0.94, 'rgba(255,255,255,0.78)');
+        tGrad.addColorStop(1.0, 'rgba(255,255,255,0.96)');
         tCtx.fillStyle = tGrad;
         tCtx.fillRect(0, 0, 512, 32);
 
@@ -2064,6 +2066,7 @@
           const px = posAttr.getX(i);
           const pz = posAttr.getZ(i);
           const rDist = Math.hypot(px, pz);
+          // Angle dans le sens de révolution de la planète (atan2(pz, px) : +angle)
           const ang = (Math.atan2(pz, px) + Math.PI * 2) % (Math.PI * 2);
           const u = ang / (Math.PI * 2);
           const v = Math.max(0, Math.min(1, (rDist - (radius - 0.11)) / 0.22));
@@ -2075,7 +2078,7 @@
           map: trailTex,
           color: col,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.85,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false
@@ -2165,34 +2168,37 @@
       sunGroup.add(sunMesh);
       clickableMeshes.push(sunMesh);
 
+      // Halo solaire plat en 3D dans le plan écliptique
+      const sunCoronaGeo = new THREE.RingGeometry(2.02, 4.7, 96);
+      sunCoronaGeo.rotateX(-Math.PI / 2);
       const sunCoronaMat = createRealisticHaloMaterial({
         colorHex: 0xffa436,
         sizePx: 512,
-        coreStop: 0.28,
-        coronaStop: 0.56,
+        coreStop: 0.44,
+        coronaStop: 0.68,
         outerStop: 0.96,
-        coreAlpha: 0.92,
-        coronaAlpha: 0.44,
-        outerAlpha: 0.08,
-        opacity: 0.88
+        coreAlpha: 0.88,
+        coronaAlpha: 0.38,
+        outerAlpha: 0.05,
+        opacity: 0.82
       });
-      const sunCorona = new THREE.Sprite(sunCoronaMat);
-      sunCorona.scale.set(9.4, 9.4, 1);
+      const sunCorona = new THREE.Mesh(sunCoronaGeo, sunCoronaMat);
       sunGroup.add(sunCorona);
 
+      const sunOuterGlowGeo = new THREE.RingGeometry(2.1, 7.2, 96);
+      sunOuterGlowGeo.rotateX(-Math.PI / 2);
       const sunOuterGlowMat = createRealisticHaloMaterial({
         colorHex: 0xff7714,
         sizePx: 512,
-        coreStop: 0.22,
-        coronaStop: 0.52,
+        coreStop: 0.32,
+        coronaStop: 0.58,
         outerStop: 0.98,
-        coreAlpha: 0.42,
-        coronaAlpha: 0.2,
-        outerAlpha: 0.04,
-        opacity: 0.65
+        coreAlpha: 0.36,
+        coronaAlpha: 0.16,
+        outerAlpha: 0.02,
+        opacity: 0.55
       });
-      const sunOuterGlow = new THREE.Sprite(sunOuterGlowMat);
-      sunOuterGlow.scale.set(14.5, 14.5, 1);
+      const sunOuterGlow = new THREE.Mesh(sunOuterGlowGeo, sunOuterGlowMat);
       sunGroup.add(sunOuterGlow);
 
       scene.add(sunGroup);
@@ -2258,8 +2264,8 @@
           orbitPlane.rotation.z = tiltZ;
 
           const orbitSys = createRealisticOrbitSystem(radius, haloColor);
-          const trailAngle = angle * 0.18;
-          orbitSys.trailMesh.rotation.y = -trailAngle;
+          // Synchronise la tête de la traînée lumineuse exactement sur la position de la planète
+          orbitSys.trailMesh.rotation.y = -angle;
           orbitPlane.add(orbitSys.group);
 
           const planetGroup = new THREE.Group();
@@ -2281,20 +2287,24 @@
           planetGroup.add(pMesh);
           clickableMeshes.push(pMesh);
 
+          // Halo plat en 3D (anneau horizontal autour de l'équateur de la planète)
+          const haloGeo = new THREE.RingGeometry(1.02, 2.25, 64);
+          haloGeo.rotateX(-Math.PI / 2);
           const haloMat = createRealisticHaloMaterial({
             colorHex: haloColor,
             sizePx: 384,
-            coreStop: 0.24,
-            coronaStop: 0.54,
+            coreStop: 0.46,
+            coronaStop: 0.70,
             outerStop: 0.96,
-            coreAlpha: 0.72,
-            coronaAlpha: 0.32,
-            outerAlpha: 0.06,
-            opacity: isActive ? 0.86 : 0.52
+            coreAlpha: 0.78,
+            coronaAlpha: 0.34,
+            outerAlpha: 0.04,
+            opacity: isActive ? 0.86 : 0.50
           });
-          const haloMesh = new THREE.Sprite(haloMat);
-          const baseScale = size * 4.5 * (isActive ? 1.14 : 0.98);
-          haloMesh.scale.set(baseScale, baseScale, 1);
+          const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+          haloMesh.rotation.z = 0.18;
+          const baseScale = size * (isActive ? 1.14 : 0.98);
+          haloMesh.scale.setScalar(baseScale);
           planetGroup.add(haloMesh);
 
           const labelSprite = createPlanetLabelSprite(label, accent);
@@ -2314,13 +2324,13 @@
           planetsContainer.add(orbitPlane);
 
           planetRegistry[key] = {
-            spec: { key, radius, orbitSpeed, spinSpeed, angle, trailAngle },
+            spec: { key, radius, orbitSpeed, spinSpeed, angle },
             group: planetGroup,
             mesh: pMesh,
             labelSprite,
             haloMesh,
             haloMat,
-            baseScale: size * 4.5,
+            baseScale: size,
             trailMesh: orbitSys.trailMesh,
             dustPoints: orbitSys.dustPoints
           };
@@ -2436,11 +2446,10 @@
           entry.group.position.set(x, 0, z);
           entry.mesh.rotation.y += entry.spec.spinSpeed * dt;
           if (entry.trailMesh) {
-            entry.spec.trailAngle += dAngle * 0.18;
-            entry.trailMesh.rotation.y = -entry.spec.trailAngle;
+            entry.trailMesh.rotation.y = -entry.spec.angle;
           }
           if (entry.dustPoints) {
-            entry.dustPoints.rotation.y += dAngle * 0.18;
+            entry.dustPoints.rotation.y -= dAngle * 0.25;
           }
         });
 
