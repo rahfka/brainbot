@@ -1,5 +1,7 @@
+import asyncio
 import json
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +17,56 @@ from bots.crypto import router as crypto_router
 SESSION_COOKIE = "cerveau_session"
 
 
+async def _autonomous_watchdog_loop():
+    """Tâche de fond autonome du Cerveau : contrôle périodique de Nailsbypam et AssistantPerso."""
+    while True:
+        try:
+            await asyncio.sleep(300)  # Toutes les 5 minutes
+            nails = manager.bots_state.get("nailsbypam", {})
+            if nails.get("active"):
+                last_seen = nails.get("last_seen")
+                if not last_seen:
+                    cmd = manager.enqueue_command(
+                        "nailsbypam",
+                        "check_tasks",
+                        {"reason": "contrôle périodique Cerveau"},
+                        source="cerveau_watchdog",
+                    )
+                    await manager.broadcast({
+                        "type": "bot_command",
+                        "bot": "nailsbypam",
+                        "command": cmd,
+                    })
+                else:
+                    try:
+                        dt = datetime.strptime(last_seen, "%Y-%m-%d %H:%M:%S UTC").replace(
+                            tzinfo=timezone.utc
+                        )
+                        age_min = (datetime.now(timezone.utc) - dt).total_seconds() / 60.0
+                        if age_min > 30:
+                            manager.record_brain_audit(
+                                "nailsbypam",
+                                f"ALERTE : aucune activité de Nailsbypam depuis {int(age_min)} min.",
+                            )
+                            cmd = manager.enqueue_command(
+                                "nailsbypam",
+                                "check_tasks",
+                                {"reason": f"inactivité {int(age_min)} min"},
+                                source="cerveau_watchdog",
+                            )
+                            await manager.broadcast({
+                                "type": "bot_command",
+                                "bot": "nailsbypam",
+                                "command": cmd,
+                            })
+                    except Exception:
+                        pass
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            continue
+
+
 @asynccontextmanager
 async def lifespan(app):
     await db.init_db()
@@ -22,7 +74,11 @@ async def lifespan(app):
     security.init_serializer()
     recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
     manager.hydrate_from_history(recent_events)
-    yield
+    watchdog_task = asyncio.create_task(_autonomous_watchdog_loop())
+    try:
+        yield
+    finally:
+        watchdog_task.cancel()
 
 
 app = FastAPI(title="Cerveau", lifespan=lifespan)
@@ -226,6 +282,30 @@ async def control_bot(body: BotControlBody):
     return {"status": "ok", "bot": updated}
 
 
+class BotCommandBody(BaseModel):
+    command: str
+    params: dict = {}
+
+
+@app.post("/api/bots/{bot_name}/command")
+async def send_bot_command(bot_name: str, body: BotCommandBody):
+    resolved_key = manager._resolve_key(bot_name)
+    cmd = manager.enqueue_command(resolved_key, body.command, body.params, source="dashboard")
+    await manager.broadcast({
+        "type": "bot_command",
+        "bot": resolved_key,
+        "command": cmd,
+    })
+    return {"status": "ok", "bot": resolved_key, "command": cmd}
+
+
+@app.get("/api/bots/{bot_name}/commands")
+async def poll_bot_commands(bot_name: str):
+    resolved_key = manager._resolve_key(bot_name)
+    commands = manager.pop_commands(resolved_key)
+    return {"status": "ok", "bot": resolved_key, "commands": commands}
+
+
 # ---------- Chat / Test du LLM ----------
 
 class PromptBody(BaseModel):
@@ -291,6 +371,10 @@ async def bot_generic_event(bot_name: str, data: dict):
     resolved_key = manager._resolve_key(bot_name)
     manager.record_bot_event(bot_name, data)
     await db.record_bot_event_db(resolved_key, data)
+
+    if resolved_key in {"assistant_perso", "nailsbypam"}:
+        asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, data))
+
     await manager.broadcast({
         "type": "bot_event",
         "bot": resolved_key,
