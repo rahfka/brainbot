@@ -1573,6 +1573,22 @@
     return null;
   }
 
+  function escapeAttr(str) {
+    return escapeText(str).replace(/'/g, '&#39;').replace(/`/g, '&#96;');
+  }
+
+  async function triggerPlanetCommand(botKey, command, params = {}) {
+    if (!botKey) return;
+    try {
+      await fetch(`/api/bots/${encodeURIComponent(botKey)}/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ command, params }),
+      });
+    } catch (_) {}
+  }
+
   function renderPlanetPage(botKey) {
     const info = brainBotState[botKey] || {
       key: botKey,
@@ -1682,10 +1698,16 @@
       customSubEl.textContent = 'générés par le bot';
       feedCountEl.textContent = `${preds.length}`;
 
+      const predBar = `
+        <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="api-btn" onclick="triggerPlanetCommand('${escapeAttr(botKey)}', 'search_predictions', { trigger: 'manual_refresh' })">↻ Relancer une recherche de pronostics</button>
+        </div>
+      `;
+
       if (!preds.length) {
-        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">Aucun pronostic reçu pour le moment</div><div class="feed-item-body">Dès que ${escapeText(info.name)} publie un pronostic (champ "predictions" ou "pronostics"), il s'affichera ici en temps réel.</div></div>`;
+        feedListEl.innerHTML = predBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun pronostic reçu pour le moment</div><div class="feed-item-body">Recherche déclenchée à l'ouverture de ${escapeText(info.name)}. Dès qu'il publie un pronostic (champ "predictions" ou "pronostics"), il s'affichera ici en temps réel.</div></div>`;
       } else {
-        feedListEl.innerHTML = preds.map((p, idx) => {
+        feedListEl.innerHTML = predBar + preds.map((p, idx) => {
           const matchTitle = p.match || p.event || p.title || p.name || `Pronostic #${idx + 1}`;
           const pickTxt = p.pronostic || p.prediction || p.pick || p.selection || '';
           const sportTxt = p.sport ? `${p.sport} · ` : '';
@@ -1700,22 +1722,36 @@
         }).join('');
       }
     } else if (botKey === 'actu') {
-      feedTitleEl.textContent = 'ARTICLES GÉNÉRÉS & PUBLIÉS (WORDPRESS)';
+      feedTitleEl.textContent = 'ARTICLES GÉNÉRÉS & BROUILLONS (WORDPRESS)';
       customLblEl.textContent = 'ARTICLES';
       customValEl.textContent = String(arts.length);
-      customSubEl.textContent = 'rédigés / publiés';
+      customSubEl.textContent = 'brouillons / publiés';
       feedCountEl.textContent = `${arts.length}`;
 
+      const draftBar = `
+        <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="api-btn" onclick="triggerPlanetCommand('actu', 'generate_drafts', { count: 3 })">+ Ordonner 3 brouillons à ActuTV</button>
+        </div>
+      `;
+
       if (!arts.length) {
-        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">Aucun article reçu pour le moment</div><div class="feed-item-body">Dès que ActuTV envoie un article (champ "articles" ou "title"), il apparaîtra ici avec son statut WordPress.</div></div>`;
+        feedListEl.innerHTML = draftBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun brouillon reçu pour le moment</div><div class="feed-item-body">Clique sur "+ Ordonner 3 brouillons à ActuTV" pour demander une recherche et rédaction d'articles à valider avant publication.</div></div>`;
       } else {
-        feedListEl.innerHTML = arts.map((a, idx) => {
-          const artTitle = a.title || a.titre || a.headline || `Article #${idx + 1}`;
-          const urlOrStatus = a.wordpress_url || a.url || a.status || 'WordPress';
+        feedListEl.innerHTML = draftBar + arts.map((a, idx) => {
+          const artId = String(a.id || `art_${idx}`);
+          const artTitle = String(a.title || a.titre || a.headline || `Article #${idx + 1}`);
+          const isPublished = Boolean(a.wordpress_url || a.published || String(a.status || '').toLowerCase().includes('publi'));
+          const urlOrStatus = a.wordpress_url || a.url || a.status || 'Brouillon en attente';
           const summary = a.summary || a.excerpt || a.content || '';
           return `
             <div class="feed-item-card">
-              <div class="feed-item-title">${escapeText(artTitle)}</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div class="feed-item-title">${escapeText(artTitle)}</div>
+                ${isPublished
+                  ? `<span class="grok-pill-count">PUBLIÉ</span>`
+                  : `<button class="api-btn" onclick="triggerPlanetCommand('actu', 'publish_article', { id: '${escapeAttr(artId)}', title: '${escapeAttr(artTitle)}' })">Publier sur WordPress</button>`
+                }
+              </div>
               <div class="feed-item-meta">${escapeText(String(urlOrStatus))} · ${escapeText(a.timestamp || '')}</div>
               ${summary ? `<div class="feed-item-body">${escapeText(String(summary).slice(0, 280))}</div>` : ''}
             </div>
@@ -2265,6 +2301,9 @@
             openApiKeysModal();
           } else if (hit.action === 'bot' && hit.botKey) {
             currentSelectedPlanetKey = hit.botKey;
+            if (hit.botKey === 'bmed' || hit.botKey === 'betpulse') {
+              triggerPlanetCommand(hit.botKey, 'search_predictions', { trigger: 'open_planet' });
+            }
             if (hit.botKey === 'crypto') {
               switchView('crypto');
             } else {
