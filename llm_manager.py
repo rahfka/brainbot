@@ -27,6 +27,7 @@ DEFAULT_MODELS = {
     "ollama": "llama3.2",
 }
 
+
 def _get_ollama_config() -> tuple[str, str]:
     raw = os.environ.get("OLLAMA_URL", "http://localhost:11434").strip().rstrip("/")
     if raw.endswith("/api/chat"):
@@ -74,10 +75,10 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 
     base = (
         "Tu es le Cerveau central de BrainBot. Tu réponds en français de manière précise, "
-        "structurée et directement centrée sur le bot ou le sujet demandé par l'utilisateur. "
-        "Si l'utilisateur pose une question sur un bot précis (ex. Crypto, ActuTV, BMED), "
-        "appuie-toi en priorité sur les données réelles fournies dans le contexte et ta mémoire "
-        "ci-dessous, et indique clairement ce qui est actif ou en attente sans inventer de chiffres.\n\n"
+        "structurée et directement centrée sur le bot ou le sujet demandé par l'utilisateur "
+        "(Crypto, ActuTV, BMED, Nailsbypam, BetPulse, AssistantPerso). "
+        "Appuie-toi en priorité sur les données réelles fournies dans le contexte (état, santé, "
+        "ressources, pronostics, articles) et ta mémoire ci-dessous sans inventer de chiffres.\n\n"
         "GESTION DE TA MÉMOIRE :\n"
         "Si l'utilisateur te donne une nouvelle information à retenir sur un bot (création, rôle, "
         "modification, API utilisée, statut), ajoute OBLIGATOIREMENT à la toute fin de ta réponse "
@@ -91,8 +92,8 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 
     if context:
         compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
-        if len(compact_ctx) > 6000:
-            compact_ctx = compact_ctx[:6000] + "..."
+        if len(compact_ctx) > 7500:
+            compact_ctx = compact_ctx[:7500] + "..."
         parties.append(f"[CONTEXTE TEMPS RÉEL DES BOTS]\n{compact_ctx}")
 
     return "\n\n".join(parties)
