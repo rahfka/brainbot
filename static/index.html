@@ -1033,7 +1033,7 @@
             <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
           </div>
           <div class="api-form-row">
-            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, groq, openrouter)" />
+            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, groq, openrouter, gemini)" />
             <input id="key-label" class="api-input" type="text" placeholder="Libellé (optionnel)" />
           </div>
           <div class="api-form-row">
@@ -1070,6 +1070,8 @@
           <option value="openrouter">openrouter</option>
           <option value="deepseek">deepseek</option>
           <option value="mistral">mistral</option>
+          <option value="gemini">gemini</option>
+          <option value="ollama">ollama</option>
         </select>
         <button class="modal-close" onclick="toggleBrainChat()">✕</button>
       </div>
@@ -1760,11 +1762,33 @@
     document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
   }
 
-  function toggleSelectedPlanetControl() {
+  async function toggleSelectedPlanetControl() {
     if (!currentSelectedPlanetKey) return;
     const current = brainBotState[currentSelectedPlanetKey] || { active: false };
-    brainManageBot(currentSelectedPlanetKey, false, !Boolean(current.active));
-    renderPlanetPage(currentSelectedPlanetKey);
+    const nextActive = !Boolean(current.active);
+    const btn = document.getElementById('planet-toggle-btn');
+    if (btn) btn.disabled = true;
+
+    try {
+      if (typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'brain_bot_control', bot: currentSelectedPlanetKey, active: nextActive }));
+      } else {
+        const res = await fetch('/api/bots/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ bot: currentSelectedPlanetKey, active: nextActive }),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data && data.bot) {
+            brainManageBot(data.bot.key || currentSelectedPlanetKey, true, Boolean(data.bot.active));
+          }
+        }
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function brainManageBot(botKey, fromRemote = false, remoteActive = null) {
@@ -1786,9 +1810,7 @@
 
     if (!fromRemote) {
       currentSelectedPlanetKey = botKey;
-      if (typeof sendBrainCommand === 'function') {
-        sendBrainCommand(botKey, nextActive);
-      }
+      sendBrainCommand(botKey, nextActive);
       switchView('planet');
     } else if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === botKey) {
       renderPlanetPage(botKey);
@@ -1888,9 +1910,7 @@
             url,
             undefined,
             undefined,
-            () => {
-              // Texture fallback silencieuse si l'image externe échoue
-            }
+            () => {}
           );
         } catch (_) {
           return fallbackTex;
@@ -2043,6 +2063,13 @@
       scene.add(planetsContainer);
 
       rebuildSolarPlanets = function(catalogList) {
+        const previousAngles = {};
+        Object.entries(planetRegistry).forEach(([k, entry]) => {
+          if (entry && entry.spec && typeof entry.spec.angle === 'number') {
+            previousAngles[k] = entry.spec.angle;
+          }
+        });
+
         while (planetsContainer.children.length > 0) {
           planetsContainer.remove(planetsContainer.children[0]);
         }
@@ -2060,7 +2087,9 @@
           const size = Number(bot.size || 0.72);
           const orbitSpeed = Number(bot.orbit_speed || (0.34 / (1 + idx * 0.25)));
           const spinSpeed = Number(bot.spin_speed || 0.95);
-          const angle = (idx / Math.max(count, 1)) * Math.PI * 2 + 0.4;
+          const angle = typeof previousAngles[key] === 'number'
+            ? previousAngles[key]
+            : ((idx / Math.max(count, 1)) * Math.PI * 2 + 0.4);
           const tiltX = (idx % 2 === 0 ? 1 : -1) * (0.10 + (idx % 3) * 0.05);
           const tiltZ = (idx % 2 === 0 ? -1 : 1) * 0.05;
           const haloColor = typeof bot.halo_color === 'number' ? bot.halo_color : 0x4ade80;
@@ -2102,6 +2131,8 @@
           orbitPlane.add(orbitLine);
 
           const planetGroup = new THREE.Group();
+          planetGroup.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+
           const tex = loadSafeTexture(imgUrl, accent, false);
           const pGeo = new THREE.SphereGeometry(size, 36, 36);
           const pMat = new THREE.MeshStandardMaterial({
@@ -2426,7 +2457,7 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ prompt, provider }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) { appendChatBubbleMsg("Session non connectée. Clique sur le noyau central.", 'error'); statusSub.textContent = 'Connexion requise'; return; }
+      if (res.status === 401) { appendChatBubbleMsg("Session non connectée. Clique sur le Soleil central pour te connecter.", 'error'); statusSub.textContent = 'Connexion requise'; return; }
       if (!res.ok) { appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error'); statusSub.textContent = 'Erreur'; return; }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
       statusSub.textContent = `En ligne · ${data.provider || provider}`;
