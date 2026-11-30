@@ -1360,7 +1360,6 @@
       </div>
 
       <div class="planet-main-grid">
-        <!-- Colonne gauche : Santé & Ressources -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1371,7 +1370,6 @@
           </div>
         </div>
 
-        <!-- Colonne centre : Données métier (Pronostics / Articles / Activité) -->
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1382,7 +1380,6 @@
           </div>
         </div>
 
-        <!-- Colonne droite : État en brut -->
         <div class="grok-col grok-col-right">
           <div class="grok-card">
             <div class="grok-card-head">
@@ -1602,13 +1599,37 @@
 
     const kpiStatus = document.getElementById('planet-kpi-status');
     kpiStatus.textContent = statusText.toUpperCase();
-    kpiStatus.className = `grok-kpi-val ${info.active ? 'green' : 'warn'}`; document.getElementById('planet-kpi-seen').textContent = `signal : ${info.last_seen || info.updated_at || 'aucun'}`;
+    kpiStatus.className = `grok-kpi-val ${info.active ? 'green' : 'warn'}`;
+    document.getElementById('planet-kpi-seen').textContent = `signal : ${info.last_seen || info.updated_at || 'aucun'}`;
 
     const isAlert = String(info.health || '').toLowerCase().includes('alerte') || String(info.health || '').toLowerCase().includes('insuffisant');
     const kpiHealth = document.getElementById('planet-kpi-health');
     kpiHealth.textContent = isAlert ? 'ATTENTION' : 'TOUT VA BIEN';
-    kpiHealth.className = `grok-kpi-val ${isAlert ? 'warn' : 'green'}`;  const resObj = info.resources \vert{}\vert{} {}; const hasMetrics = Object.keys(resObj).length > 0; const kpiRes = document.getElementById('planet-kpi-resources'); if (info.resources_ok === false) { kpiRes.textContent = 'LIMITE BASSE'; kpiRes.className = 'grok-kpi-val warn'; } else if (info.resources_ok === true \vert{}\vert{} hasMetrics) { kpiRes.textContent = 'DISPONIBLES'; kpiRes.className = 'grok-kpi-val green'; } else { kpiRes.textContent = 'EN ATTENTE'; kpiRes.className = 'grok-kpi-val'; }  // Carte Santé & Ressources const resContainer = document.getElementById('planet-resources-list'); const cpuPct = _parsePercentMetric(resObj.cpu_percent ?? resObj.cpu); const ramPct = _parsePercentMetric(resObj.ram_percent ?? resObj.ram ?? resObj.memory_percent ?? resObj.memory); const diskPct = _parsePercentMetric(resObj.disk_percent ?? resObj.disk);  const meters = []; if (cpuPct !== null) meters.push({ label: 'CPU', pct: cpuPct, raw: `${cpuPct.toFixed(1)}%` });
-    if (ramPct !== null) meters.push({ label: 'RAM / Mémoire', pct: ramPct, raw: `${ramPct.toFixed(1)}\%` }); if (diskPct !== null) meters.push({ label: 'Disque', pct: diskPct, raw: `${diskPct.toFixed(1)}%` });
+    kpiHealth.className = `grok-kpi-val ${isAlert ? 'warn' : 'green'}`;
+
+    const resObj = info.resources || {};
+    const hasMetrics = Object.keys(resObj).length > 0;
+    const kpiRes = document.getElementById('planet-kpi-resources');
+    if (info.resources_ok === false) {
+      kpiRes.textContent = 'LIMITE BASSE';
+      kpiRes.className = 'grok-kpi-val warn';
+    } else if (info.resources_ok === true || hasMetrics) {
+      kpiRes.textContent = 'DISPONIBLES';
+      kpiRes.className = 'grok-kpi-val green';
+    } else {
+      kpiRes.textContent = 'EN ATTENTE';
+      kpiRes.className = 'grok-kpi-val';
+    }
+
+    const resContainer = document.getElementById('planet-resources-list');
+    const cpuPct = _parsePercentMetric(resObj.cpu_percent ?? resObj.cpu);
+    const ramPct = _parsePercentMetric(resObj.ram_percent ?? resObj.ram ?? resObj.memory_percent ?? resObj.memory);
+    const diskPct = _parsePercentMetric(resObj.disk_percent ?? resObj.disk);
+
+    const meters = [];
+    if (cpuPct !== null) meters.push({ label: 'CPU', pct: cpuPct, raw: `${cpuPct.toFixed(1)}%` });
+    if (ramPct !== null) meters.push({ label: 'RAM / Mémoire', pct: ramPct, raw: `${ramPct.toFixed(1)}%` });
+    if (diskPct !== null) meters.push({ label: 'Disque', pct: diskPct, raw: `${diskPct.toFixed(1)}%` });
 
     const extraResEntries = Object.entries(resObj).filter(([k]) =>
       !['cpu_percent', 'cpu', 'ram_percent', 'ram', 'memory_percent', 'memory', 'disk_percent', 'disk', 'enough_resources'].includes(k)
@@ -1637,7 +1658,27 @@
       `).join('') + `</div>`;
     }
     if (!meters.length && !extraResEntries.length) {
-      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant (envoi possible via POST /api/bots/${escapeText(botKey)}/event).</div>`; } resContainer.innerHTML = resHtml;  // Colonne centrale : Pronostics (BMED, BetPulse), Articles (ActuTV) ou Activité (AssistantPerso, Nailsbypam) const feedTitleEl = document.getElementById('planet-feed-title'); const feedCountEl = document.getElementById('planet-feed-count'); const feedListEl = document.getElementById('planet-feed-list'); const customLblEl = document.getElementById('planet-kpi-custom-lbl'); const customValEl = document.getElementById('planet-kpi-custom-val'); const customSubEl = document.getElementById('planet-kpi-custom-sub');  const preds = Array.isArray(info.predictions) ? info.predictions : []; const arts = Array.isArray(info.articles) ? info.articles : []; const hist = Array.isArray(info.history) ? info.history : [];  if (botKey === 'bmed' \vert{}\vert{} botKey === 'betpulse') { feedTitleEl.textContent = 'PRONOSTICS GÉNÉRÉS (FOOT & TENNIS)'; customLblEl.textContent = 'PRONOSTICS'; customValEl.textContent = String(preds.length); customSubEl.textContent = 'générés par le bot'; feedCountEl.textContent = `${preds.length}`;
+      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant (envoi possible via POST /api/bots/${escapeText(botKey)}/event).</div>`;
+    }
+    resContainer.innerHTML = resHtml;
+
+    const feedTitleEl = document.getElementById('planet-feed-title');
+    const feedCountEl = document.getElementById('planet-feed-count');
+    const feedListEl = document.getElementById('planet-feed-list');
+    const customLblEl = document.getElementById('planet-kpi-custom-lbl');
+    const customValEl = document.getElementById('planet-kpi-custom-val');
+    const customSubEl = document.getElementById('planet-kpi-custom-sub');
+
+    const preds = Array.isArray(info.predictions) ? info.predictions : [];
+    const arts = Array.isArray(info.articles) ? info.articles : [];
+    const hist = Array.isArray(info.history) ? info.history : [];
+
+    if (botKey === 'bmed' || botKey === 'betpulse') {
+      feedTitleEl.textContent = 'PRONOSTICS GÉNÉRÉS (FOOT & TENNIS)';
+      customLblEl.textContent = 'PRONOSTICS';
+      customValEl.textContent = String(preds.length);
+      customSubEl.textContent = 'générés par le bot';
+      feedCountEl.textContent = `${preds.length}`;
 
       if (!preds.length) {
         feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">Aucun pronostic reçu pour le moment</div><div class="feed-item-body">Dès que ${escapeText(info.name)} publie un pronostic (champ "predictions" ou "pronostics"), il s'affichera ici en temps réel.</div></div>`;
@@ -1645,7 +1686,8 @@
         feedListEl.innerHTML = preds.map((p, idx) => {
           const matchTitle = p.match || p.event || p.title || p.name || `Pronostic #${idx + 1}`;
           const pickTxt = p.pronostic || p.prediction || p.pick || p.selection || '';
-          const sportTxt = p.sport ? `${p.sport} · ` : ''; const coteTxt = p.cote \vert{}\vert{} p.odds ? ` · Cote ${p.cote || p.odds}` : '';
+          const sportTxt = p.sport ? `${p.sport} · ` : '';
+          const coteTxt = p.cote || p.odds ? ` · Cote ${p.cote || p.odds}` : '';
           return `
             <div class="feed-item-card">
               <div class="feed-item-title">${escapeText(sportTxt + matchTitle)}</div>
@@ -1672,7 +1714,8 @@
           return `
             <div class="feed-item-card">
               <div class="feed-item-title">${escapeText(artTitle)}</div>
-              <div class="feed-item-meta">${escapeText(String(urlOrStatus))} · ${escapeText(a.timestamp \vert{}\vert{} '')}</div>${summary ? `<div class="feed-item-body">${escapeText(String(summary).slice(0, 280))}</div>` : ''}
+              <div class="feed-item-meta">${escapeText(String(urlOrStatus))} · ${escapeText(a.timestamp || '')}</div>
+              ${summary ? `<div class="feed-item-body">${escapeText(String(summary).slice(0, 280))}</div>` : ''}
             </div>
           `;
         }).join('');
@@ -1687,7 +1730,10 @@
       feedCountEl.textContent = `${hist.length}`;
 
       if (!hist.length) {
-        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">En attente d'activité de ${escapeText(info.name)}</div><div class="feed-item-body">${escapeText(info.role \vert{}\vert{} '')}</div></div>`; } else { feedListEl.innerHTML = hist.slice(0, 10).map((h, idx) => { const hTitle = h.title \vert{}\vert{} h.subject \vert{}\vert{} h.matiere \vert{}\vert{} h.event \vert{}\vert{} h.action \vert{}\vert{} `Événement #${idx + 1}`;
+        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">En attente d'activité de ${escapeText(info.name)}</div><div class="feed-item-body">${escapeText(info.role || '')}</div></div>`;
+      } else {
+        feedListEl.innerHTML = hist.slice(0, 10).map((h, idx) => {
+          const hTitle = h.title || h.subject || h.matiere || h.event || h.action || `Événement #${idx + 1}`;
           return `
             <div class="feed-item-card">
               <div class="feed-item-title">${escapeText(String(hTitle))}</div>
@@ -1699,7 +1745,6 @@
       }
     }
 
-    // État en brut
     const rawObj = {
       key: botKey,
       name: info.name,
@@ -1765,419 +1810,482 @@
     const stage = document.getElementById('solar-3d-stage');
     if (!stage || typeof THREE === 'undefined') return;
 
-    const scene = new THREE.Scene();
+    try {
+      const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(
-      46,
-      Math.max(stage.clientWidth, 1) / Math.max(stage.clientHeight, 1),
-      0.1,
-      220
-    );
-    camera.position.set(0, 9.5, 19.5);
-    camera.lookAt(0, -0.3, 0);
+      const width = Math.max(stage.clientWidth || window.innerWidth || 360, 1);
+      const height = Math.max(stage.clientHeight || window.innerHeight || 640, 1);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(stage.clientWidth || 1, stage.clientHeight || 1);
-    stage.appendChild(renderer.domElement);
-
-    const sunLight = new THREE.PointLight(0xffbe73, 3.1, 90, 1.2);
-    sunLight.position.set(0, 0, 0);
-    scene.add(sunLight);
-
-    const ambientLight = new THREE.AmbientLight(0x526b96, 0.78);
-    scene.add(ambientLight);
-
-    const rimLight = new THREE.DirectionalLight(0xa3c9ff, 0.6);
-    rimLight.position.set(-10, 9, 12);
-    scene.add(rimLight);
-
-    const starCount = 950;
-    const starPositions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const r = 26 + Math.random() * 60;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = r * Math.cos(phi);
-      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    }
-    const starsGeo = new THREE.BufferGeometry();
-    starsGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const starsMat = new THREE.PointsMaterial({ color: 0xeaf4ff, size: 0.16, transparent: true, opacity: 0.85 });
-    const starPoints = new THREE.Points(starsGeo, starsMat);
-    scene.add(starPoints);
-
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-
-    function createRealisticHaloMaterial({
-      colorHex,
-      sizePx = 512,
-      coreStop = 0.2,
-      coronaStop = 0.45,
-      outerStop = 0.96,
-      coreAlpha = 0.85,
-      coronaAlpha = 0.36,
-      outerAlpha = 0.08,
-      opacity = 0.78
-    }) {
-      const c = document.createElement('canvas');
-      c.width = sizePx;
-      c.height = sizePx;
-      const ctx = c.getContext('2d');
-      const half = sizePx / 2;
-      const g = ctx.createRadialGradient(half, half, half * 0.04, half, half, half);
-
-      const s1 = Math.max(0.05, Math.min(0.95, coreStop));
-      const s2 = Math.max(s1 + 0.05, Math.min(0.98, coronaStop));
-      const s3 = Math.max(s2 + 0.05, Math.min(1.0, outerStop));
-
-      g.addColorStop(0, `rgba(255, 252, 240, ${coreAlpha})`);
-      g.addColorStop(s1, `rgba(255, 245, 220, ${(coreAlpha * 0.78).toFixed(3)})`); g.addColorStop(s2, `rgba(255, 235, 200, ${coronaAlpha})`);
-      g.addColorStop(s2 + (s3 - s2) * 0.45, `rgba(255, 228, 195, ${(coronaAlpha * 0.45 + outerAlpha * 0.55).toFixed(3)})`); g.addColorStop(s3, `rgba(255, 225, 190, ${outerAlpha})`);
-      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, sizePx, sizePx);
-
-      const tex = new THREE.CanvasTexture(c);
-      return new THREE.SpriteMaterial({
-        map: tex,
-        color: new THREE.Color(colorHex),
-        transparent: true,
-        opacity,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-    }
-
-    function createPlanetLabelSprite(text, accentColor = '#4ade80') {
-      const canvas = document.createElement('canvas');
-      canvas.width = 280;
-      canvas.height = 72;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      ctx.font = '800 20px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      const metrics = ctx.measureText(text);
-      const padX = 16;
-      const boxW = Math.min(canvas.width - 12, Math.max(82, metrics.width + padX * 2));
-      const boxH = 32;
-      const boxX = (canvas.width - boxW) / 2;
-      const boxY = (canvas.height - boxH) / 2;
-
-      ctx.fillStyle = 'rgba(5, 14, 10, 0.84)';
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, boxH, 9);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.minFilter = THREE.LinearFilter;
-      const mat = new THREE.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(2.0, 0.52, 1);
-      return sprite;
-    }
-
-    const clickableMeshes = [];
-
-    const sunGroup = new THREE.Group();
-    const sunTex = loader.load('https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048');
-    const sunGeo = new THREE.SphereGeometry(2.05, 48, 48);
-    const sunMat = new THREE.MeshBasicMaterial({ map: sunTex, color: 0xffd296 });
-    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
-    sunMesh.userData = { action: 'keys' };
-    sunGroup.add(sunMesh);
-    clickableMeshes.push(sunMesh);
-
-    const sunCoronaMat = createRealisticHaloMaterial({
-      colorHex: 0xffa436,
-      sizePx: 512,
-      coreStop: 0.28,
-      coronaStop: 0.56,
-      outerStop: 0.96,
-      coreAlpha: 0.92,
-      coronaAlpha: 0.44,
-      outerAlpha: 0.08,
-      opacity: 0.88
-    });
-    const sunCorona = new THREE.Sprite(sunCoronaMat);
-    sunCorona.scale.set(9.4, 9.4, 1);
-    sunGroup.add(sunCorona);
-
-    const sunOuterGlowMat = createRealisticHaloMaterial({
-      colorHex: 0xff7714,
-      sizePx: 512,
-      coreStop: 0.22,
-      coronaStop: 0.52,
-      outerStop: 0.98,
-      coreAlpha: 0.42,
-      coronaAlpha: 0.2,
-      outerAlpha: 0.04,
-      opacity: 0.65
-    });
-    const sunOuterGlow = new THREE.Sprite(sunOuterGlowMat);
-    sunOuterGlow.scale.set(14.5, 14.5, 1);
-    sunGroup.add(sunOuterGlow);
-
-    scene.add(sunGroup);
-
-    const planetsContainer = new THREE.Group();
-    scene.add(planetsContainer);
-
-    rebuildSolarPlanets = function(catalogList) {
-      while (planetsContainer.children.length > 0) {
-        planetsContainer.remove(planetsContainer.children[0]);
-      }
-      clickableMeshes.length = 0;
-      clickableMeshes.push(sunMesh);
-      planetRegistry = {};
-
-      const list = Array.isArray(catalogList) && catalogList.length ? catalogList : INITIAL_BOTS_CATALOG;
-      const count = list.length;
-
-      list.forEach((bot, idx) => {
-        const key = bot.key || bot.name.toLowerCase();
-        const label = bot.name || key;
-        const radius = bot.radius || (4.2 + idx * 1.65);
-        const size = Number(bot.size || 0.72);
-        const orbitSpeed = Number(bot.orbit_speed || (0.34 / (1 + idx * 0.25)));
-        const spinSpeed = Number(bot.spin_speed || 0.95);
-        const angle = (idx / Math.max(count, 1)) * Math.PI * 2 + 0.4;
-        const tiltX = (idx % 2 === 0 ? 1 : -1) * (0.10 + (idx % 3) * 0.05);
-        const tiltZ = (idx % 2 === 0 ? -1 : 1) * 0.05;
-        const haloColor = typeof bot.halo_color === 'number' ? bot.halo_color : 0x4ade80;
-        const accent = bot.accent || '#4ade80';
-        const imgUrl = bot.imgUrl || bot.texture || 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg';
-
-        if (!brainBotState[key]) {
-          brainBotState[key] = {
-            key,
-            active: Boolean(bot.active),
-            name: label,
-            role: bot.role || '',
-            repo: bot.repo || '',
-            status: bot.status || 'en attente',
-            health: 'en attente de signal',
-            resources_ok: null,
-            resources: {},
-            raw_payload: {},
-            history: [],
-            predictions: [],
-            articles: []
-          };
-        }
-        const isActive = Boolean(brainBotState[key].active);
-
-        const orbitPlane = new THREE.Group();
-        orbitPlane.rotation.x = tiltX;
-        orbitPlane.rotation.z = tiltZ;
-
-        const orbitPoints = [];
-        const segs = 128;
-        for (let i = 0; i <= segs; i++) {
-          const a = (i / segs) * Math.PI * 2;
-          orbitPoints.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
-        }
-        const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
-        const orbitMat = new THREE.LineBasicMaterial({ color: 0x9ec5ff, transparent: true, opacity: 0.20 });
-        const orbitLine = new THREE.Line(orbitGeo, orbitMat);
-        orbitPlane.add(orbitLine);
-
-        const planetGroup = new THREE.Group();
-        const tex = loader.load(imgUrl);
-        const pGeo = new THREE.SphereGeometry(size, 36, 36);
-        const pMat = new THREE.MeshStandardMaterial({
-          map: tex,
-          roughness: 0.75,
-          metalness: 0.08
-        });
-        const pMesh = new THREE.Mesh(pGeo, pMat);
-        pMesh.rotation.z = 0.18;
-        pMesh.userData = { action: 'bot', botKey: key };
-        planetGroup.add(pMesh);
-        clickableMeshes.push(pMesh);
-
-        const haloMat = createRealisticHaloMaterial({
-          colorHex: haloColor,
-          sizePx: 384,
-          coreStop: 0.24,
-          coronaStop: 0.54,
-          outerStop: 0.96,
-          coreAlpha: 0.72,
-          coronaAlpha: 0.32,
-          outerAlpha: 0.06,
-          opacity: isActive ? 0.86 : 0.52
-        });
-        const haloMesh = new THREE.Sprite(haloMat);
-        const baseScale = size * 4.5 * (isActive ? 1.14 : 0.98);
-        haloMesh.scale.set(baseScale, baseScale, 1);
-        planetGroup.add(haloMesh);
-
-        const labelSprite = createPlanetLabelSprite(label, accent);
-        labelSprite.position.set(0, size + 0.50, 0);
-        labelSprite.userData = { action: 'bot', botKey: key };
-        planetGroup.add(labelSprite);
-        clickableMeshes.push(labelSprite);
-
-        const hitGeo = new THREE.SphereGeometry(size * 2.15, 16, 16);
-        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-        hitMesh.userData = { action: 'bot', botKey: key };
-        planetGroup.add(hitMesh);
-        clickableMeshes.push(hitMesh);
-
-        orbitPlane.add(planetGroup);
-        planetsContainer.add(orbitPlane);
-
-        planetRegistry[key] = {
-          spec: { key, radius, orbitSpeed, spinSpeed, angle },
-          group: planetGroup,
-          mesh: pMesh,
-          labelSprite,
-          haloMesh,
-          haloMat,
-          baseScale: size * 4.5
-        };
-      });
-    };
-
-    rebuildSolarPlanets(INITIAL_BOTS_CATALOG);
-
-    fetch('/api/bots', { credentials: 'same-origin' })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!data) return;
-        if (data.bots_state) {
-          mergeBotsStateFromServer(data.bots_state);
-        }
-        if (Array.isArray(data.catalog) && data.catalog.length) {
-          rebuildSolarPlanets(data.catalog);
-        }
-      })
-      .catch(() => {});
-
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let isDragging = false;
-    let dragMoved = false;
-    let startX = 0;
-    let startY = 0;
-    let yawOffset = 0;
-    let pitchOffset = 0;
-    let targetYaw = 0;
-    let targetPitch = 0;
-
-    function updatePointer(clientX, clientY) {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1;
-    }
-
-    function pickHit(clientX, clientY) {
-      updatePointer(clientX, clientY);
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
-      return hits.length > 0 ? hits[0].object.userData : null;
-    }
-
-    stage.addEventListener('pointerdown', (e) => {
-      isDragging = true;
-      dragMoved = false;
-      startX = e.clientX;
-      startY = e.clientY;
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      if (isDragging) {
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        if (Math.hypot(dx, dy) > 5) dragMoved = true;
-        targetYaw = Math.max(-0.65, Math.min(0.65, yawOffset + dx * 0.005));
-        targetPitch = Math.max(-0.35, Math.min(0.45, pitchOffset + dy * 0.004));
-      } else if (document.getElementById('view-home').classList.contains('active')) {
-        const hit = pickHit(e.clientX, e.clientY);
-        stage.classList.toggle('is-hovering', Boolean(hit));
-      }
-    });
-
-    window.addEventListener('pointerup', (e) => {
-      if (!isDragging) return;
-      isDragging = false;
-      yawOffset = targetYaw;
-      pitchOffset = targetPitch;
-
-      if (!dragMoved && document.getElementById('view-home').classList.contains('active')) {
-        const hit = pickHit(e.clientX, e.clientY);
-        if (!hit) return;
-        if (hit.action === 'keys') {
-          openApiKeysModal();
-        } else if (hit.action === 'bot' && hit.botKey) {
-          currentSelectedPlanetKey = hit.botKey;
-          if (hit.botKey === 'crypto') {
-            switchView('crypto');
-          } else {
-            switchView('planet');
-          }
-        }
-      }
-    });
-
-    resizeSolar3D = function () {
-      const w = stage.clientWidth || 1;
-      const h = stage.clientHeight || 1;
-      camera.fov = w < 640 ? 52 : 46;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    window.addEventListener('resize', resizeSolar3D);
-
-    let prevTime = performance.now();
-    function animateSolar(now) {
-      const dt = Math.min((now - prevTime) / 1000, 0.05);
-      prevTime = now;
-
-      sunMesh.rotation.y += 0.22 * dt;
-
-      Object.values(planetRegistry).forEach((entry) => {
-        entry.spec.angle += entry.spec.orbitSpeed * dt;
-        const x = Math.cos(entry.spec.angle) * entry.spec.radius;
-        const z = Math.sin(entry.spec.angle) * entry.spec.radius;
-        entry.group.position.set(x, 0, z);
-        entry.mesh.rotation.y += entry.spec.spinSpeed * dt;
-      });
-
-      starPoints.rotation.y += 0.008 * dt;
-
-      const compact = (stage.clientWidth || 1) < 640;
-      const radiusCam = compact ? 24.5 : 19.5;
-      const camX = Math.sin(targetYaw) * radiusCam;
-      const camZ = Math.cos(targetYaw) * radiusCam;
-      const camY = (compact ? 10.5 : 8.8) + targetPitch * 8.5;
-      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.1);
+      const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 220);
+      camera.position.set(0, 9.5, 19.5);
       camera.lookAt(0, -0.3, 0);
 
-      renderer.render(scene, camera);
-      requestAnimationFrame(animateSolar);
-    }
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height);
+      stage.appendChild(renderer.domElement);
 
-    requestAnimationFrame(animateSolar);
+      const sunLight = new THREE.PointLight(0xffbe73, 3.1, 90, 1.2);
+      sunLight.position.set(0, 0, 0);
+      scene.add(sunLight);
+
+      const ambientLight = new THREE.AmbientLight(0x6b88bd, 0.92);
+      scene.add(ambientLight);
+
+      const rimLight = new THREE.DirectionalLight(0xa3c9ff, 0.7);
+      rimLight.position.set(-10, 9, 12);
+      scene.add(rimLight);
+
+      const starCount = 950;
+      const starPositions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const r = 26 + Math.random() * 60;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPositions[i * 3 + 1] = r * Math.cos(phi);
+        starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      }
+      const starsGeo = new THREE.BufferGeometry();
+      starsGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+      const starsMat = new THREE.PointsMaterial({ color: 0xeaf4ff, size: 0.16, transparent: true, opacity: 0.85 });
+      const starPoints = new THREE.Points(starsGeo, starsMat);
+      scene.add(starPoints);
+
+      function createFallbackBodyTexture(hexColor = '#4ade80', isSun = false) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 256, 128);
+        if (isSun) {
+          grad.addColorStop(0, '#fff7cc');
+          grad.addColorStop(0.5, '#ffb703');
+          grad.addColorStop(1, '#fb8500');
+        } else {
+          grad.addColorStop(0, '#0b192c');
+          grad.addColorStop(0.5, hexColor);
+          grad.addColorStop(1, '#050d18');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        for (let y = 12; y < 128; y += 22) {
+          ctx.fillRect(0, y, 256, 5);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        return tex;
+      }
+
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin('anonymous');
+
+      function loadSafeTexture(url, fallbackColor, isSun = false) {
+        const fallbackTex = createFallbackBodyTexture(fallbackColor, isSun);
+        if (!url) return fallbackTex;
+        try {
+          return loader.load(
+            url,
+            undefined,
+            undefined,
+            () => {
+              // Texture fallback silencieuse si l'image externe échoue
+            }
+          );
+        } catch (_) {
+          return fallbackTex;
+        }
+      }
+
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function createRealisticHaloMaterial({
+        colorHex,
+        sizePx = 512,
+        coreStop = 0.2,
+        coronaStop = 0.45,
+        outerStop = 0.96,
+        coreAlpha = 0.85,
+        coronaAlpha = 0.36,
+        outerAlpha = 0.08,
+        opacity = 0.78
+      }) {
+        const c = document.createElement('canvas');
+        c.width = sizePx;
+        c.height = sizePx;
+        const ctx = c.getContext('2d');
+        const half = sizePx / 2;
+        const g = ctx.createRadialGradient(half, half, half * 0.04, half, half, half);
+
+        const s1 = Math.max(0.05, Math.min(0.95, coreStop));
+        const s2 = Math.max(s1 + 0.05, Math.min(0.98, coronaStop));
+        const s3 = Math.max(s2 + 0.05, Math.min(1.0, outerStop));
+
+        g.addColorStop(0, `rgba(255, 252, 240, ${coreAlpha})`);
+        g.addColorStop(s1, `rgba(255, 245, 220, ${(coreAlpha * 0.78).toFixed(3)})`);
+        g.addColorStop(s2, `rgba(255, 235, 200, ${coronaAlpha})`);
+        g.addColorStop(s2 + (s3 - s2) * 0.45, `rgba(255, 228, 195, ${(coronaAlpha * 0.45 + outerAlpha * 0.55).toFixed(3)})`);
+        g.addColorStop(s3, `rgba(255, 225, 190, ${outerAlpha})`);
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, sizePx, sizePx);
+
+        const tex = new THREE.CanvasTexture(c);
+        return new THREE.SpriteMaterial({
+          map: tex,
+          color: new THREE.Color(colorHex),
+          transparent: true,
+          opacity,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+      }
+
+      function createPlanetLabelSprite(text, accentColor = '#4ade80') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 280;
+        canvas.height = 72;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.font = '800 20px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const metrics = ctx.measureText(text);
+        const padX = 16;
+        const boxW = Math.min(canvas.width - 12, Math.max(82, metrics.width + padX * 2));
+        const boxH = 32;
+        const boxX = (canvas.width - boxW) / 2;
+        const boxY = (canvas.height - boxH) / 2;
+
+        ctx.fillStyle = 'rgba(5, 14, 10, 0.86)';
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 2;
+        drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.minFilter = THREE.LinearFilter;
+        const mat = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(2.0, 0.52, 1);
+        return sprite;
+      }
+
+      const clickableMeshes = [];
+
+      const sunGroup = new THREE.Group();
+      const sunTex = loadSafeTexture(
+        'https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048',
+        '#ffb703',
+        true
+      );
+      const sunGeo = new THREE.SphereGeometry(2.05, 48, 48);
+      const sunMat = new THREE.MeshBasicMaterial({ map: sunTex, color: 0xffd296 });
+      const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+      sunMesh.userData = { action: 'keys' };
+      sunGroup.add(sunMesh);
+      clickableMeshes.push(sunMesh);
+
+      const sunCoronaMat = createRealisticHaloMaterial({
+        colorHex: 0xffa436,
+        sizePx: 512,
+        coreStop: 0.28,
+        coronaStop: 0.56,
+        outerStop: 0.96,
+        coreAlpha: 0.92,
+        coronaAlpha: 0.44,
+        outerAlpha: 0.08,
+        opacity: 0.88
+      });
+      const sunCorona = new THREE.Sprite(sunCoronaMat);
+      sunCorona.scale.set(9.4, 9.4, 1);
+      sunGroup.add(sunCorona);
+
+      const sunOuterGlowMat = createRealisticHaloMaterial({
+        colorHex: 0xff7714,
+        sizePx: 512,
+        coreStop: 0.22,
+        coronaStop: 0.52,
+        outerStop: 0.98,
+        coreAlpha: 0.42,
+        coronaAlpha: 0.2,
+        outerAlpha: 0.04,
+        opacity: 0.65
+      });
+      const sunOuterGlow = new THREE.Sprite(sunOuterGlowMat);
+      sunOuterGlow.scale.set(14.5, 14.5, 1);
+      sunGroup.add(sunOuterGlow);
+
+      scene.add(sunGroup);
+
+      const planetsContainer = new THREE.Group();
+      scene.add(planetsContainer);
+
+      rebuildSolarPlanets = function(catalogList) {
+        while (planetsContainer.children.length > 0) {
+          planetsContainer.remove(planetsContainer.children[0]);
+        }
+        clickableMeshes.length = 0;
+        clickableMeshes.push(sunMesh);
+        planetRegistry = {};
+
+        const list = Array.isArray(catalogList) && catalogList.length ? catalogList : INITIAL_BOTS_CATALOG;
+        const count = list.length;
+
+        list.forEach((bot, idx) => {
+          const key = bot.key || bot.name.toLowerCase();
+          const label = bot.name || key;
+          const radius = bot.radius || (4.2 + idx * 1.65);
+          const size = Number(bot.size || 0.72);
+          const orbitSpeed = Number(bot.orbit_speed || (0.34 / (1 + idx * 0.25)));
+          const spinSpeed = Number(bot.spin_speed || 0.95);
+          const angle = (idx / Math.max(count, 1)) * Math.PI * 2 + 0.4;
+          const tiltX = (idx % 2 === 0 ? 1 : -1) * (0.10 + (idx % 3) * 0.05);
+          const tiltZ = (idx % 2 === 0 ? -1 : 1) * 0.05;
+          const haloColor = typeof bot.halo_color === 'number' ? bot.halo_color : 0x4ade80;
+          const accent = bot.accent || '#4ade80';
+          const imgUrl = bot.imgUrl || bot.texture || 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg';
+
+          if (!brainBotState[key]) {
+            brainBotState[key] = {
+              key,
+              active: Boolean(bot.active),
+              name: label,
+              role: bot.role || '',
+              repo: bot.repo || '',
+              status: bot.status || 'en attente',
+              health: 'en attente de signal',
+              resources_ok: null,
+              resources: {},
+              raw_payload: {},
+              history: [],
+              predictions: [],
+              articles: []
+            };
+          }
+          const isActive = Boolean(brainBotState[key].active);
+
+          const orbitPlane = new THREE.Group();
+          orbitPlane.rotation.x = tiltX;
+          orbitPlane.rotation.z = tiltZ;
+
+          const orbitPoints = [];
+          const segs = 128;
+          for (let i = 0; i <= segs; i++) {
+            const a = (i / segs) * Math.PI * 2;
+            orbitPoints.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+          }
+          const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+          const orbitMat = new THREE.LineBasicMaterial({ color: 0x9ec5ff, transparent: true, opacity: 0.24 });
+          const orbitLine = new THREE.Line(orbitGeo, orbitMat);
+          orbitPlane.add(orbitLine);
+
+          const planetGroup = new THREE.Group();
+          const tex = loadSafeTexture(imgUrl, accent, false);
+          const pGeo = new THREE.SphereGeometry(size, 36, 36);
+          const pMat = new THREE.MeshStandardMaterial({
+            map: tex,
+            color: new THREE.Color(haloColor),
+            emissive: new THREE.Color(haloColor),
+            emissiveIntensity: 0.14,
+            roughness: 0.72,
+            metalness: 0.08
+          });
+          const pMesh = new THREE.Mesh(pGeo, pMat);
+          pMesh.rotation.z = 0.18;
+          pMesh.userData = { action: 'bot', botKey: key };
+          planetGroup.add(pMesh);
+          clickableMeshes.push(pMesh);
+
+          const haloMat = createRealisticHaloMaterial({
+            colorHex: haloColor,
+            sizePx: 384,
+            coreStop: 0.24,
+            coronaStop: 0.54,
+            outerStop: 0.96,
+            coreAlpha: 0.72,
+            coronaAlpha: 0.32,
+            outerAlpha: 0.06,
+            opacity: isActive ? 0.86 : 0.52
+          });
+          const haloMesh = new THREE.Sprite(haloMat);
+          const baseScale = size * 4.5 * (isActive ? 1.14 : 0.98);
+          haloMesh.scale.set(baseScale, baseScale, 1);
+          planetGroup.add(haloMesh);
+
+          const labelSprite = createPlanetLabelSprite(label, accent);
+          labelSprite.position.set(0, size + 0.50, 0);
+          labelSprite.userData = { action: 'bot', botKey: key };
+          planetGroup.add(labelSprite);
+          clickableMeshes.push(labelSprite);
+
+          const hitGeo = new THREE.SphereGeometry(size * 2.15, 16, 16);
+          const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+          const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+          hitMesh.userData = { action: 'bot', botKey: key };
+          planetGroup.add(hitMesh);
+          clickableMeshes.push(hitMesh);
+
+          orbitPlane.add(planetGroup);
+          planetsContainer.add(orbitPlane);
+
+          planetRegistry[key] = {
+            spec: { key, radius, orbitSpeed, spinSpeed, angle },
+            group: planetGroup,
+            mesh: pMesh,
+            labelSprite,
+            haloMesh,
+            haloMat,
+            baseScale: size * 4.5
+          };
+        });
+      };
+
+      rebuildSolarPlanets(INITIAL_BOTS_CATALOG);
+
+      fetch('/api/bots', { credentials: 'same-origin' })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data) return;
+          if (data.bots_state) {
+            mergeBotsStateFromServer(data.bots_state);
+          }
+          if (Array.isArray(data.catalog) && data.catalog.length) {
+            rebuildSolarPlanets(data.catalog);
+          }
+        })
+        .catch(() => {});
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let isDragging = false;
+      let dragMoved = false;
+      let startX = 0;
+      let startY = 0;
+      let yawOffset = 0;
+      let pitchOffset = 0;
+      let targetYaw = 0;
+      let targetPitch = 0;
+
+      function updatePointer(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1;
+      }
+
+      function pickHit(clientX, clientY) {
+        updatePointer(clientX, clientY);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        return hits.length > 0 ? hits[0].object.userData : null;
+      }
+
+      stage.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragMoved = false;
+        startX = e.clientX;
+        startY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (isDragging) {
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (Math.hypot(dx, dy) > 5) dragMoved = true;
+          targetYaw = Math.max(-0.65, Math.min(0.65, yawOffset + dx * 0.005));
+          targetPitch = Math.max(-0.35, Math.min(0.45, pitchOffset + dy * 0.004));
+        } else if (document.getElementById('view-home').classList.contains('active')) {
+          const hit = pickHit(e.clientX, e.clientY);
+          stage.classList.toggle('is-hovering', Boolean(hit));
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        yawOffset = targetYaw;
+        pitchOffset = targetPitch;
+
+        if (!dragMoved && document.getElementById('view-home').classList.contains('active')) {
+          const hit = pickHit(e.clientX, e.clientY);
+          if (!hit) return;
+          if (hit.action === 'keys') {
+            openApiKeysModal();
+          } else if (hit.action === 'bot' && hit.botKey) {
+            currentSelectedPlanetKey = hit.botKey;
+            if (hit.botKey === 'crypto') {
+              switchView('crypto');
+            } else {
+              switchView('planet');
+            }
+          }
+        }
+      });
+
+      resizeSolar3D = function () {
+        const w = stage.clientWidth || window.innerWidth || 360;
+        const h = stage.clientHeight || window.innerHeight || 640;
+        camera.fov = w < 640 ? 52 : 46;
+        camera.aspect = w / Math.max(h, 1);
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      };
+      window.addEventListener('resize', resizeSolar3D);
+
+      let prevTime = performance.now();
+      function animateSolar(now) {
+        const dt = Math.min((now - prevTime) / 1000, 0.05);
+        prevTime = now;
+
+        sunMesh.rotation.y += 0.22 * dt;
+
+        Object.values(planetRegistry).forEach((entry) => {
+          entry.spec.angle += entry.spec.orbitSpeed * dt;
+          const x = Math.cos(entry.spec.angle) * entry.spec.radius;
+          const z = Math.sin(entry.spec.angle) * entry.spec.radius;
+          entry.group.position.set(x, 0, z);
+          entry.mesh.rotation.y += entry.spec.spinSpeed * dt;
+        });
+
+        starPoints.rotation.y += 0.008 * dt;
+
+        const compact = (stage.clientWidth || window.innerWidth || 360) < 640;
+        const radiusCam = compact ? 24.5 : 19.5;
+        const camX = Math.sin(targetYaw) * radiusCam;
+        const camZ = Math.cos(targetYaw) * radiusCam;
+        const camY = (compact ? 10.5 : 8.8) + targetPitch * 8.5;
+        camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.1);
+        camera.lookAt(0, -0.3, 0);
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animateSolar);
+      }
+
+      requestAnimationFrame(animateSolar);
+    } catch (err) {
+      console.error('Erreur initialisation 3D:', err);
+    }
   })();
 
   // --- MODAL CLÉS API ---
@@ -2239,7 +2347,8 @@
       listEl.innerHTML = keys.map(k => `
         <div class="api-list-item">
           <div>
-            <b>${escapeText(k.provider)}</b>${k.label ? `<span> — ${escapeText(k.label)}</span>` : ''}
+            <b>${escapeText(k.provider)}</b>
+            ${k.label ? `<span> — ${escapeText(k.label)}</span>` : ''}
             <div id="revealed-key-${k.id}" style="color:var(--grok-muted); margin-top:2px;">••••••••••••••••</div>
           </div>
           <div style="display:flex; gap:6px;">
@@ -2266,10 +2375,23 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.'; return; }
       document.getElementById('key-label').value = ''; document.getElementById('key-value').value = '';
-      okEl.textContent = `Clé enregistrée pour ${provider}.`; await loadApiKeys(); } catch (e) { errEl.textContent = 'Erreur réseau.'; } }  async function revealApiKey(id) { const target = document.getElementById(`revealed-key-${id}`);
+      okEl.textContent = `Clé enregistrée pour ${provider}.`;
+      await loadApiKeys();
+    } catch (e) { errEl.textContent = 'Erreur réseau.'; }
+  }
+
+  async function revealApiKey(id) {
+    const target = document.getElementById(`revealed-key-${id}`);
     if (!target) return;
     try {
-      const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' }); const data = await res.json(); if (res.ok && data.key) { target.textContent = data.key; target.style.color = 'var(--grok-green-bright)'; } } catch (_) {} }  async function deleteApiKey(id) { try { const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' }); if (res.ok) { await loadApiKeys(); } } catch (_) {}
+      const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (res.ok && data.key) { target.textContent = data.key; target.style.color = 'var(--grok-green-bright)'; }
+    } catch (_) {}
+  }
+
+  async function deleteApiKey(id) {
+    try { const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' }); if (res.ok) { await loadApiKeys(); } } catch (_) {}
   }
 
   // --- BULLE CHAT ---
@@ -2282,7 +2404,22 @@
   function appendChatBubbleMsg(text, kind = 'bot') {
     const box = document.getElementById('chat-messages');
     const div = document.createElement('div');
-    div.className = `chat-msg ${kind}`; div.textContent = text; box.appendChild(div); box.scrollTop = box.scrollHeight; }  async function sendChatMessage() { const input = document.getElementById('chat-input'); const provider = document.getElementById('chat-provider').value; const statusSub = document.getElementById('chat-status-sub'); const prompt = input.value.trim(); if (!prompt) return;  appendChatBubbleMsg(prompt, 'user'); input.value = ''; statusSub.textContent = `Réponse (${provider})...`;
+    div.className = `chat-msg ${kind}`;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendChatMessage() {
+    const input = document.getElementById('chat-input');
+    const provider = document.getElementById('chat-provider').value;
+    const statusSub = document.getElementById('chat-status-sub');
+    const prompt = input.value.trim();
+    if (!prompt) return;
+
+    appendChatBubbleMsg(prompt, 'user');
+    input.value = '';
+    statusSub.textContent = `Réponse (${provider})...`;
 
     try {
       const res = await fetch('/api/test-llm', {
@@ -2292,7 +2429,25 @@
       if (res.status === 401) { appendChatBubbleMsg("Session non connectée. Clique sur le noyau central.", 'error'); statusSub.textContent = 'Connexion requise'; return; }
       if (!res.ok) { appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error'); statusSub.textContent = 'Erreur'; return; }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
-      statusSub.textContent = `En ligne · ${data.provider \vert{}\vert{} provider}`; } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error'); statusSub.textContent = 'Hors ligne'; } }  // --- WATCHLIST & NEON COMÈTE --- const watchlistContainer = document.getElementById('watchlist-container'); const watchlistData = [ { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc', raw: {} }, { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol', raw: {} }, { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp', raw: {} }, { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda', raw: {} }, { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg', raw: {} } ];  function renderWatchlist() { watchlistContainer.innerHTML = ''; watchlistData.forEach(item => { const el = document.createElement('div'); el.className = `watchlist-item ${item.neonClass}`;
+      statusSub.textContent = `En ligne · ${data.provider || provider}`;
+    } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error'); statusSub.textContent = 'Hors ligne'; }
+  }
+
+  // --- WATCHLIST & NEON COMÈTE ---
+  const watchlistContainer = document.getElementById('watchlist-container');
+  const watchlistData = [
+    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc', raw: {} },
+    { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol', raw: {} },
+    { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp', raw: {} },
+    { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda', raw: {} },
+    { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg', raw: {} }
+  ];
+
+  function renderWatchlist() {
+    watchlistContainer.innerHTML = '';
+    watchlistData.forEach(item => {
+      const el = document.createElement('div');
+      el.className = `watchlist-item ${item.neonClass}`;
       el.innerHTML = `
         <div class="watchlist-left">
           <div class="watchlist-sym">${escapeText(item.symbol)}</div>
@@ -2305,8 +2460,16 @@
       `;
       watchlistContainer.appendChild(el);
     });
-    document.getElementById('watchlist-count').textContent = `${watchlistData.length} paires`; }  function updatePairInWatchlist(pairObj) { if (!pairObj \vert{}\vert{} !pairObj.symbol) return; const sym = String(pairObj.symbol); const priceStr = (pairObj.price !== null && pairObj.price !== undefined) ? `${pairObj.price}$` : '—'; const volStr = (pairObj.vol_ratio !== null && pairObj.vol_ratio !== undefined) ? `Vol ${pairObj.vol_ratio}x` : (pairObj.status || 'SCAN');
-    const adxStr = (pairObj.adx !== null && pairObj.adx !== undefined) ? `ADX ${pairObj.adx}` : ''; const rsiStr = (pairObj.rsi !== null && pairObj.rsi !== undefined) ? `RSI7 ${pairObj.rsi}` : '';
+    document.getElementById('watchlist-count').textContent = `${watchlistData.length} paires`;
+  }
+
+  function updatePairInWatchlist(pairObj) {
+    if (!pairObj || !pairObj.symbol) return;
+    const sym = String(pairObj.symbol);
+    const priceStr = (pairObj.price !== null && pairObj.price !== undefined) ? `${pairObj.price}$` : '—';
+    const volStr = (pairObj.vol_ratio !== null && pairObj.vol_ratio !== undefined) ? `Vol ${pairObj.vol_ratio}x` : (pairObj.status || 'SCAN');
+    const adxStr = (pairObj.adx !== null && pairObj.adx !== undefined) ? `ADX ${pairObj.adx}` : '';
+    const rsiStr = (pairObj.rsi !== null && pairObj.rsi !== undefined) ? `RSI7 ${pairObj.rsi}` : '';
     const metaTag = [rsiStr, adxStr, pairObj.status || ''].filter(Boolean).join(' · ') || 'Scan actif';
     const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume') || String(pairObj.status || '').toLowerCase().includes('stop');
 
@@ -2357,8 +2520,19 @@
     return [
       { name: 'HTF Trend', ok: htfOk, val: p.htf || (htfOk ? 'OK' : 'KO') },
       { name: 'EMA Cross', ok: emaOk, val: p.ema || (emaOk ? 'OK' : 'KO') },
-      { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') }, { name: 'ADX Force', ok: adxOk, val: adx > 0 ? `${adx}` : (adxOk ? 'OK' : 'KO') },
-      { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') }, { name: 'Pullback', ok: pbOk, val: p.pullback \vert{}\vert{} (pbOk ? 'OK' : 'KO') }, ]; }  function rebuildDynamicFiltersByPair() { const items = watchlistData; if (!items.length) return;  document.getElementById('filters-active-badge').textContent = hasFirstAnalysis ? `LIVE · ${items.length} INDICES`
+      { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') },
+      { name: 'ADX Force', ok: adxOk, val: adx > 0 ? `${adx}` : (adxOk ? 'OK' : 'KO') },
+      { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') },
+      { name: 'Pullback', ok: pbOk, val: p.pullback || (pbOk ? 'OK' : 'KO') },
+    ];
+  }
+
+  function rebuildDynamicFiltersByPair() {
+    const items = watchlistData;
+    if (!items.length) return;
+
+    document.getElementById('filters-active-badge').textContent = hasFirstAnalysis
+      ? `LIVE · ${items.length} INDICES`
       : 'ATTENTE 1RE ANALYSE';
 
     const cardsHtml = items.map((item, idx) => {
@@ -2367,15 +2541,17 @@
       const px = (p.price !== undefined && p.price !== null) ? `${p.price}$` : item.indexVal;
       const st = p.status ? String(p.status) : 'en attente';
       const extraInfo = [
-        p.rsi !== undefined && p.rsi !== null ? `RSI ${p.rsi}` : null, p.adx !== undefined && p.adx !== null ? `ADX ${p.adx}` : null,
-        p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol ${p.vol_ratio}x` : null, p.reason ? `${p.reason}` : null
+        p.rsi !== undefined && p.rsi !== null ? `RSI ${p.rsi}` : null,
+        p.adx !== undefined && p.adx !== null ? `ADX ${p.adx}` : null,
+        p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol ${p.vol_ratio}x` : null,
+        p.reason ? `${p.reason}` : null
       ].filter(Boolean).join(' · ');
 
       return `
         <div class="pair-filter-card">
           <div class="filters-pair-header">
             <span>◆ ${escapeText(item.symbol)} (${idx + 1}/${items.length})</span>
-            <span class="pair-meta">${escapeText(px)} ·${escapeText(st)}</span>
+            <span class="pair-meta">${escapeText(px)} · ${escapeText(st)}</span>
           </div>
           <div class="grok-filters-grid">
             ${fList.map(f => `
@@ -2429,7 +2605,19 @@
       if (dynFilterScrollY >= dynFilterCycleHeight) {
         dynFilterScrollY -= dynFilterCycleHeight;
       }
-      dynFiltersTrack.style.transform = `translateY(-${dynFilterScrollY.toFixed(2)}px)`; } requestAnimationFrame(stepContinuousDynamicFiltersScroll); }  requestAnimationFrame(stepContinuousDynamicFiltersScroll);  function setBalanceDisplay(val) { const num = parseFloat(val); if (isNaN(num)) return; const parts = num.toFixed(2).split('.'); document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`; document.getElementById('tr-bal').textContent = `$${num.toFixed(2)}`;
+      dynFiltersTrack.style.transform = `translateY(-${dynFilterScrollY.toFixed(2)}px)`;
+    }
+    requestAnimationFrame(stepContinuousDynamicFiltersScroll);
+  }
+
+  requestAnimationFrame(stepContinuousDynamicFiltersScroll);
+
+  function setBalanceDisplay(val) {
+    const num = parseFloat(val);
+    if (isNaN(num)) return;
+    const parts = num.toFixed(2).split('.');
+    document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
+    document.getElementById('tr-bal').textContent = `$${num.toFixed(2)}`;
     updateEquityChart(num);
   }
 
@@ -2486,7 +2674,29 @@
       if (reportScrollY >= reportCycleHeight) {
         reportScrollY -= reportCycleHeight;
       }
-      reportTrack.style.transform = `translateY(-${reportScrollY.toFixed(2)}px)`; } requestAnimationFrame(stepContinuousReportScroll); }  requestAnimationFrame(stepContinuousReportScroll);  function updateEquityChart(newBalance) { const num = parseFloat(newBalance); if (isNaN(num)) return; equityPoints.push(num); if (equityPoints.length > 12) equityPoints.shift(); document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`; if (equityPoints.length < 2) return; const minVal = Math.min(...equityPoints); const maxVal = Math.max(...equityPoints); const span = maxVal - minVal \vert{}\vert{} 1; const coords = equityPoints.map((val, i) => { const x = 4 + (i / (equityPoints.length - 1)) * 232; const y = 62 - ((val - minVal) / span) * 52; return `${x.toFixed(1)},${y.toFixed(1)}`; }); const lineStr = coords.join(' '); document.getElementById('eq-line').setAttribute('points', lineStr); document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
+      reportTrack.style.transform = `translateY(-${reportScrollY.toFixed(2)}px)`;
+    }
+    requestAnimationFrame(stepContinuousReportScroll);
+  }
+
+  requestAnimationFrame(stepContinuousReportScroll);
+
+  function updateEquityChart(newBalance) {
+    const num = parseFloat(newBalance);
+    if (isNaN(num)) return;
+    equityPoints.push(num);
+    if (equityPoints.length > 12) equityPoints.shift();
+    document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`;
+    if (equityPoints.length < 2) return;
+    const minVal = Math.min(...equityPoints); const maxVal = Math.max(...equityPoints); const span = maxVal - minVal || 1;
+    const coords = equityPoints.map((val, i) => {
+      const x = 4 + (i / (equityPoints.length - 1)) * 232;
+      const y = 62 - ((val - minVal) / span) * 52;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const lineStr = coords.join(' ');
+    document.getElementById('eq-line').setAttribute('points', lineStr);
+    document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
   }
 
   function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
@@ -2524,12 +2734,16 @@
     const px = (p.price !== undefined && p.price !== null) ? `${escapeText(p.price)}$` : '—';
     const st = escapeText(p.status || 'analysé');
     const metrics = [
-      p.rsi !== undefined && p.rsi !== null ? `RSI7=${escapeText(p.rsi)}` : null, p.adx !== undefined && p.adx !== null ? `ADX=${escapeText(p.adx)}` : null,
-      p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol=${escapeText(p.vol_ratio)}x` : null, p.htf ? `HTF=${escapeText(p.htf)}` : null,
-      p.ema ? `EMA=${escapeText(p.ema)}` : null, p.reason ? `Raison=${escapeText(p.reason)}` : null,
+      p.rsi !== undefined && p.rsi !== null ? `RSI7=${escapeText(p.rsi)}` : null,
+      p.adx !== undefined && p.adx !== null ? `ADX=${escapeText(p.adx)}` : null,
+      p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol=${escapeText(p.vol_ratio)}x` : null,
+      p.htf ? `HTF=${escapeText(p.htf)}` : null,
+      p.ema ? `EMA=${escapeText(p.ema)}` : null,
+      p.reason ? `Raison=${escapeText(p.reason)}` : null,
     ].filter(Boolean).join(' · ');
 
-    const extraLine = p.line ? `\n<span class="muted">${escapeText(p.line)}</span>` : ''; return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
+    const extraLine = p.line ? `\n<span class="muted">${escapeText(p.line)}</span>` : '';
+    return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
   }
 
   function applyCryptoEvent(rawData) {
@@ -2581,7 +2795,8 @@
     if (data.pnl_day !== undefined) {
       const pnlNum = Number(data.pnl_day);
       const el = document.getElementById('risk-pnl');
-      el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`; el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
+      el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
+      el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
     }
 
     if (data.losses !== undefined) { lossCount = Number(data.losses) || 0; document.getElementById('losses').textContent = lossCount; }
@@ -2595,16 +2810,27 @@
       }
 
       checkedCount += 1;
-      document.getElementById('checked-count').textContent = `checked ${checkedCount}`; const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);  list.forEach(p => updatePairInWatchlist(p)); renderWatchlist();  const timeStr = (data.time \vert{}\vert{} '').split(' ')[1] \vert{}\vert{} new Date().toTimeString().slice(0, 8); const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
+      document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+      const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
+
+      list.forEach(p => updatePairInWatchlist(p));
+      renderWatchlist();
+
+      const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
+      const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
       const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
       const pnlTxt = data.pnl_day !== undefined ? `PnL ${Number(data.pnl_day) >= 0 ? '+' : ''}${Number(data.pnl_day).toFixed(2)}` : '';
 
-      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} \vert{} Solde:${balTxt} | ${posTxt} \vert{}${pnlTxt}`;
+      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
       document.getElementById('kpi-last-action').textContent = 'SCAN OK';
       document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
 
       const lines = [
-        `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`, ...list.map(formatPairAnalysisLine) ];  appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
+        `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
+        ...list.map(formatPairAnalysisLine)
+      ];
+
+      appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
     }
 
     if (data.action && data.coin) {
@@ -2630,8 +2856,55 @@
 
       document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
       const totalWL = winCount + lossCount;
-      if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}\%`;  updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason }); renderWatchlist();  const timeStr = data.time \vert{}\vert{} new Date().toTimeString().slice(0, 8); appendAnalysisBlock( `SIGNAL ${data.action} · ${timeStr}`, String(data.coin), [ `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
-          `<span class="muted">Raison: ${escapeText(data.reason \vert{}\vert{} '—')}</span>` ], true ); } }  // --- WEBSOCKET --- const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'; const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`; let ws;  function connectCryptoWs() { ws = new WebSocket(wsUrl); ws.onopen = () => { document.getElementById('ws-badge').textContent = '● ws connected'; document.getElementById('kpi-link').textContent = 'CONNECTED'; appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false); }; ws.onmessage = (event) => { try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); } }; ws.onclose = () => { document.getElementById('ws-badge').textContent = '● reconnect...'; document.getElementById('kpi-link').textContent = 'RETRY'; setTimeout(connectCryptoWs, 3000); }; }  connectCryptoWs();  let seconds = 0; setInterval(() => { seconds++; const h = Math.floor(seconds / 3600).toString().padStart(2, '0'); const m = Math.floor((seconds \% 3600) / 60).toString().padStart(2, '0'); const s = (seconds \% 60).toString().padStart(2, '0'); document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+      if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
+
+      updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
+      renderWatchlist();
+
+      const timeStr = data.time || new Date().toTimeString().slice(0, 8);
+      appendAnalysisBlock(
+        `SIGNAL ${data.action} · ${timeStr}`,
+        String(data.coin),
+        [
+          `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
+          `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
+        ],
+        true
+      );
+    }
+  }
+
+  // --- WEBSOCKET ---
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`;
+  let ws;
+
+  function connectCryptoWs() {
+    ws = new WebSocket(wsUrl);
+    ws.onopen = () => {
+      document.getElementById('ws-badge').textContent = '● ws connected';
+      document.getElementById('kpi-link').textContent = 'CONNECTED';
+      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false);
+    };
+    ws.onmessage = (event) => {
+      try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); }
+    };
+    ws.onclose = () => {
+      document.getElementById('ws-badge').textContent = '● reconnect...';
+      document.getElementById('kpi-link').textContent = 'RETRY';
+      setTimeout(connectCryptoWs, 3000);
+    };
+  }
+
+  connectCryptoWs();
+
+  let seconds = 0;
+  setInterval(() => {
+    seconds++;
+    const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+    const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
   }, 1000);
 </script>
 </body>
