@@ -2,6 +2,8 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Optional
+
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -10,9 +12,8 @@ from pydantic import BaseModel
 import db
 import llm_manager
 import security
-
-from bots.registry import manager
 from bots.crypto import router as crypto_router
+from bots.registry import manager
 
 SESSION_COOKIE = "cerveau_session"
 
@@ -48,6 +49,13 @@ async def _autonomous_watchdog_loop():
                                 "nailsbypam",
                                 f"ALERTE : aucune activité de Nailsbypam depuis {int(age_min)} min.",
                             )
+                            await db.upsert_heartbeat_db(
+                                "nailsbypam",
+                                status="WARNING_SILENCE",
+                                summary=f"Aucune activité depuis {int(age_min)} min",
+                                metrics={"age_minutes": int(age_min)},
+                                last_error=f"Silence > 30 min ({int(age_min)} min)",
+                            )
                             cmd = manager.enqueue_command(
                                 "nailsbypam",
                                 "check_tasks",
@@ -74,6 +82,15 @@ async def lifespan(app):
     security.init_serializer()
     recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
     manager.hydrate_from_history(recent_events)
+    for bot_key, events in recent_events.items():
+        if events:
+            latest = events[0]
+            await db.upsert_heartbeat_db(
+                bot_key,
+                status=str(latest.get("status", "OK")).upper(),
+                summary=str(latest.get("summary") or latest.get("type") or "Événement récent"),
+                metrics=latest if isinstance(latest, dict) else {},
+            )
     watchdog_task = asyncio.create_task(_autonomous_watchdog_loop())
     try:
         yield
@@ -250,6 +267,15 @@ async def list_bots():
     }
 
 
+@app.get("/api/bots/telemetry")
+async def get_bots_telemetry():
+    heartbeats = await db.get_all_heartbeats_db()
+    return {
+        "heartbeats": heartbeats,
+        "bots_state": manager.bots_state,
+    }
+
+
 @app.get("/api/bots/{bot_name}/detail")
 async def get_bot_detail(bot_name: str):
     key = manager._resolve_key(bot_name)
@@ -303,6 +329,12 @@ async def send_bot_command(bot_name: str, body: BotCommandBody):
 async def poll_bot_commands(bot_name: str):
     resolved_key = manager._resolve_key(bot_name)
     commands = manager.pop_commands(resolved_key)
+    await db.upsert_heartbeat_db(
+        resolved_key,
+        status="OK",
+        summary=f"Poll commandes ({len(commands)} reçue(s))",
+        metrics={"polled_commands": len(commands)},
+    )
     return {"status": "ok", "bot": resolved_key, "commands": commands}
 
 
@@ -313,14 +345,20 @@ class PromptBody(BaseModel):
     provider: str = "auto"
 
 
-@app.post("/api/test-llm")
-async def test_llm(body: PromptBody, _=Depends(require_auth)):
-    provider = (body.provider or "auto").strip().lower()
-    context = {
+async def _build_runtime_context() -> dict:
+    recent_events = await db.get_recent_bot_events_db(limit_per_bot=5)
+    return {
         "bots_state": manager.bots_state,
         "last_crypto_scan": manager.last_scan,
         "last_crypto_balance": manager.last_balance,
+        "recent_events": recent_events,
     }
+
+
+@app.post("/api/test-llm")
+async def test_llm(body: PromptBody, _=Depends(require_auth)):
+    provider = (body.provider or "auto").strip().lower()
+    context = await _build_runtime_context()
     try:
         response = await llm_manager.generate_response(
             body.prompt,
@@ -335,11 +373,7 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
 @app.post("/api/chat")
 async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
     provider = (body.provider or "auto").strip().lower()
-    context = {
-        "bots_state": manager.bots_state,
-        "last_crypto_scan": manager.last_scan,
-        "last_crypto_balance": manager.last_balance,
-    }
+    context = await _build_runtime_context()
     try:
         response = await llm_manager.generate_response(
             body.prompt,
@@ -366,19 +400,44 @@ async def request_key(provider: str):
         return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider}'."}
 
 
+class BotEventBody(BaseModel):
+    status: Optional[str] = "OK"
+    summary: Optional[str] = ""
+    error: Optional[str] = None
+    data: dict = {}
+
+
 @app.post("/api/bots/{bot_name}/event")
-async def bot_generic_event(bot_name: str, data: dict):
+async def bot_generic_event(bot_name: str, request: Request):
+    raw_body = await request.json()
+    payload = raw_body if isinstance(raw_body, dict) else {"value": raw_body}
     resolved_key = manager._resolve_key(bot_name)
-    manager.record_bot_event(bot_name, data)
-    await db.record_bot_event_db(resolved_key, data)
+    manager.record_bot_event(bot_name, payload)
+    await db.record_bot_event_db(resolved_key, payload)
+
+    hb_status = str(payload.get("status") or ("ERROR" if payload.get("error") else "OK")).upper()
+    hb_summary = str(
+        payload.get("summary")
+        or payload.get("message")
+        or payload.get("type")
+        or f"Événement reçu ({resolved_key})"
+    )
+    hb_error = payload.get("error") or payload.get("last_error")
+    await db.upsert_heartbeat_db(
+        resolved_key,
+        status=hb_status,
+        summary=hb_summary[:300],
+        metrics=payload,
+        last_error=str(hb_error) if hb_error else None,
+    )
 
     if resolved_key in {"assistant_perso", "nailsbypam"}:
-        asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, data))
+        asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, payload))
 
     await manager.broadcast({
         "type": "bot_event",
         "bot": resolved_key,
-        "data": data,
+        "data": payload,
         "bot_state": manager.bots_state.get(resolved_key, {}),
         "bots_state": manager.bots_state,
     })
