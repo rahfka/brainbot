@@ -2007,12 +2007,11 @@
         });
       }
 
-      // Orbite réaliste : anneau diffus + traînée lumineuse dégradée + poussières orbitales
+      // Orbite réaliste synchronisée : ruban orbital + traînée calée sur l'angle exact de la planète
       function createRealisticOrbitSystem(radius, haloColor) {
         const orbitSysGroup = new THREE.Group();
         const col = new THREE.Color(haloColor);
 
-        // 1. Piste orbitale douce (ruban fin avec profil lumineux transversal)
         const bandCanvas = document.createElement('canvas');
         bandCanvas.width = 64;
         bandCanvas.height = 16;
@@ -2041,17 +2040,19 @@
         const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
         orbitSysGroup.add(baseRing);
 
-        // 2. Sillage / traînée lumineuse progressive sur l'orbite (effet comète / énergie orbitale)
+        // Traînée lumineuse : u = 1.0 correspond à angle = 0 -> (x = +R, z = 0)
+        // Pour que u = 1.0 soit exactement à l'angle theta de la planète (x = R*cos(theta), z = R*sin(theta)),
+        // la rotation Y du mesh doit être -theta.
         const trailCanvas = document.createElement('canvas');
         trailCanvas.width = 512;
         trailCanvas.height = 32;
         const tCtx = trailCanvas.getContext('2d');
         const tGrad = tCtx.createLinearGradient(0, 0, 512, 0);
         tGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
-        tGrad.addColorStop(0.42, 'rgba(255,255,255,0.04)');
-        tGrad.addColorStop(0.76, 'rgba(255,255,255,0.26)');
-        tGrad.addColorStop(0.94, 'rgba(255,255,255,0.72)');
-        tGrad.addColorStop(1.0, 'rgba(255,255,255,0.95)');
+        tGrad.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+        tGrad.addColorStop(0.78, 'rgba(255,255,255,0.24)');
+        tGrad.addColorStop(0.95, 'rgba(255,255,255,0.68)');
+        tGrad.addColorStop(1.0, 'rgba(255,255,255,0.92)');
         tCtx.fillStyle = tGrad;
         tCtx.fillRect(0, 0, 512, 32);
 
@@ -2068,7 +2069,6 @@
         const trailGeo = new THREE.RingGeometry(radius - 0.11, radius + 0.11, 192, 1);
         trailGeo.rotateX(-Math.PI / 2);
 
-        // Réordonner les UVs de RingGeometry pour qu'ils suivent l'angle autour du cercle
         const posAttr = trailGeo.attributes.position;
         const uvAttr = trailGeo.attributes.uv;
         for (let i = 0; i < posAttr.count; i++) {
@@ -2094,7 +2094,6 @@
         const trailMesh = new THREE.Mesh(trailGeo, trailMat);
         orbitSysGroup.add(trailMesh);
 
-        // 3. Anneau de poussières/micro-particules le long de l'orbite
         const dustCount = 72;
         const dustPos = new Float32Array(dustCount * 3);
         for (let i = 0; i < dustCount; i++) {
@@ -2270,6 +2269,7 @@
           orbitPlane.rotation.z = tiltZ;
 
           const orbitSys = createRealisticOrbitSystem(radius, haloColor);
+          orbitSys.trailMesh.rotation.y = -angle;
           orbitPlane.add(orbitSys.group);
 
           const planetGroup = new THREE.Group();
@@ -2445,10 +2445,10 @@
           entry.group.position.set(x, 0, z);
           entry.mesh.rotation.y += entry.spec.spinSpeed * dt;
           if (entry.trailMesh) {
-            entry.trailMesh.rotation.y = -entry.spec.angle + Math.PI * 0.5;
+            entry.trailMesh.rotation.y = -entry.spec.angle;
           }
           if (entry.dustPoints) {
-            entry.dustPoints.rotation.y += entry.spec.orbitSpeed * 0.25 * dt;
+            entry.dustPoints.rotation.y += entry.spec.orbitSpeed * dt;
           }
         });
 
