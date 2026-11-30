@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from fastapi import WebSocket
 
@@ -127,6 +127,9 @@ class ConnectionManager:
             for b in self.bots_catalog
         }
 
+    def _now_utc_str(self) -> str:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
     def _resolve_key(self, bot_identifier: str) -> str:
         ident = (bot_identifier or "").strip().lower()
         aliases = {
@@ -151,7 +154,16 @@ class ConnectionManager:
     def _extract_resources(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool | None]:
         res_src = payload.get("resources") if isinstance(payload.get("resources"), dict) else {}
         merged: dict[str, Any] = dict(res_src)
-        for field in ("cpu_percent", "cpu", "ram_percent", "ram", "memory_percent", "memory", "disk_percent", "disk"):
+        for field in (
+            "cpu_percent",
+            "cpu",
+            "ram_percent",
+            "ram",
+            "memory_percent",
+            "memory",
+            "disk_percent",
+            "disk",
+        ):
             if field in payload and payload[field] is not None and field not in merged:
                 merged[field] = payload[field]
 
@@ -164,9 +176,12 @@ class ConnectionManager:
 
         # Évaluation automatique si des pourcentages sont fournis
         cpu = merged.get("cpu_percent", merged.get("cpu"))
-        ram = merged.get("ram_percent", merged.get("ram", merged.get("memory_percent", merged.get("memory"))))
+        ram = merged.get(
+            "ram_percent",
+            merged.get("ram", merged.get("memory_percent", merged.get("memory"))),
+        )
         disk = merged.get("disk_percent", merged.get("disk"))
-        numeric_vals = []
+        numeric_vals: list[float] = []
         for v in (cpu, ram, disk):
             if isinstance(v, (int, float)):
                 numeric_vals.append(float(v))
@@ -185,13 +200,27 @@ class ConnectionManager:
             val = payload.get(key)
             if val:
                 return str(val)
+
         if payload.get("ok") is False or payload.get("error"):
             return f"alerte ({payload.get('error') or 'erreur signalée'})"
+
+        status_raw = str(payload.get("status") or "").strip().lower()
+        if status_raw in {"en veille", "veille", "standby", "paused"}:
+            return "en veille"
+        if status_raw in {"inactif", "inactive", "idle", "en attente"}:
+            return "inactif / en attente"
+        if status_raw in {"arrêté", "arrete", "stopped", "offline", "hors ligne", "down"}:
+            return "hors ligne / arrêté"
+        if status_raw in {"error", "erreur", "failed", "alert", "alerte", "degraded"}:
+            return f"alerte ({status_raw})"
+
         if resources_ok is False:
             return "ressources insuffisantes"
         return "ok (tout va bien)"
 
-    def _extract_items_list(self, payload: dict[str, Any], candidate_keys: list[str]) -> list[dict[str, Any]]:
+    def _extract_items_list(
+        self, payload: dict[str, Any], candidate_keys: list[str]
+    ) -> list[dict[str, Any]]:
         collected: list[dict[str, Any]] = []
         for k in candidate_keys:
             val = payload.get(k)
@@ -204,31 +233,59 @@ class ConnectionManager:
             elif isinstance(val, dict):
                 collected.append(dict(val))
 
-        # Cas où le payload lui-même représente un pronostic ou un article unique
         if not collected:
-            if any(k in payload for k in ("pronostic", "prediction", "pick", "cote", "match", "odds")):
+            if any(
+                k in payload
+                for k in ("pronostic", "prediction", "pick", "cote", "match", "odds")
+            ):
                 collected.append(dict(payload))
-            elif any(k in payload for k in ("article", "titre", "title", "wordpress_url", "post_url", "slug", "content")):
+            elif any(
+                k in payload
+                for k in (
+                    "article",
+                    "titre",
+                    "title",
+                    "wordpress_url",
+                    "post_url",
+                    "slug",
+                    "content",
+                )
+            ):
                 collected.append(dict(payload))
         return collected
 
+    def _sync_crypto_summary(self, key: str, payload: dict[str, Any]) -> None:
+        if key != "crypto" or not isinstance(payload, dict):
+            return
+        bal = payload.get("balance")
+        if bal is not None:
+            try:
+                self.last_balance = float(bal)
+            except (TypeError, ValueError):
+                pass
+        if payload.get("type") == "scan" or payload.get("pairs"):
+            self.last_scan = dict(payload)
+
     def record_bot_event(self, bot_name: str, payload: dict[str, Any]):
         key = self._resolve_key(bot_name)
-        current = self.bots_state.get(key, {
-            "key": key,
-            "name": bot_name,
-            "role": "",
-            "repo": "",
-            "status": "actif",
-            "active": True,
-            "resources": {},
-            "raw_payload": {},
-            "history": [],
-            "predictions": [],
-            "articles": [],
-        })
+        current = self.bots_state.get(
+            key,
+            {
+                "key": key,
+                "name": bot_name,
+                "role": "",
+                "repo": "",
+                "status": "actif",
+                "active": True,
+                "resources": {},
+                "raw_payload": {},
+                "history": [],
+                "predictions": [],
+                "articles": [],
+            },
+        )
 
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+        now_str = self._now_utc_str()
         clean_payload = dict(payload) if isinstance(payload, dict) else {"raw": payload}
         clean_payload.setdefault("_received_at", now_str)
 
@@ -240,7 +297,9 @@ class ConnectionManager:
         current["history"] = history[:25]
 
         predictions = list(current.get("predictions") or [])
-        new_preds = self._extract_items_list(clean_payload, ["predictions", "pronostics", "picks", "bets"])
+        new_preds = self._extract_items_list(
+            clean_payload, ["predictions", "pronostics", "picks", "bets"]
+        )
         if new_preds:
             for p in reversed(new_preds):
                 p.setdefault("timestamp", now_str)
@@ -248,7 +307,9 @@ class ConnectionManager:
             current["predictions"] = predictions[:30]
 
         articles = list(current.get("articles") or [])
-        new_arts = self._extract_items_list(clean_payload, ["articles", "posts", "drafts", "published_articles"])
+        new_arts = self._extract_items_list(
+            clean_payload, ["articles", "posts", "drafts", "published_articles"]
+        )
         if new_arts:
             for a in reversed(new_arts):
                 a.setdefault("timestamp", now_str)
@@ -258,17 +319,42 @@ class ConnectionManager:
         merged_res = dict(current.get("resources") or {})
         merged_res.update(resources)
 
-        current.update({
-            "active": True,
-            "status": str(clean_payload.get("status") or "actif"),
-            "health": health,
-            "resources_ok": resources_ok if resources_ok is not None else current.get("resources_ok"),
-            "resources": merged_res,
-            "raw_payload": clean_payload,
-            "last_seen": now_str,
-            "last_payload": clean_payload,
-        })
+        resolved_status = str(clean_payload.get("status") or "actif")
+        inactive_statuses = {
+            "en veille",
+            "veille",
+            "standby",
+            "paused",
+            "inactif",
+            "inactive",
+            "arrêté",
+            "arrete",
+            "stopped",
+            "offline",
+            "hors ligne",
+        }
+        is_active = (
+            False
+            if resolved_status.strip().lower() in inactive_statuses
+            else bool(clean_payload.get("active", True))
+        )
+
+        current.update(
+            {
+                "active": is_active,
+                "status": resolved_status,
+                "health": health,
+                "resources_ok": (
+                    resources_ok if resources_ok is not None else current.get("resources_ok")
+                ),
+                "resources": merged_res,
+                "raw_payload": clean_payload,
+                "last_seen": now_str,
+                "last_payload": clean_payload,
+            }
+        )
         self.bots_state[key] = current
+        self._sync_crypto_summary(key, clean_payload)
 
     def hydrate_from_history(self, grouped_events: dict[str, list[dict[str, Any]]]):
         if not grouped_events:
@@ -279,19 +365,24 @@ class ConnectionManager:
 
     def set_bot_control(self, bot_identifier: str, active: bool) -> dict[str, Any]:
         key = self._resolve_key(bot_identifier)
-        state = self.bots_state.get(key, {
-            "key": key,
-            "name": bot_identifier,
-            "status": "en attente",
-            "resources": {},
-            "raw_payload": {},
-            "history": [],
-            "predictions": [],
-            "articles": [],
-        })
+        state = self.bots_state.get(
+            key,
+            {
+                "key": key,
+                "name": bot_identifier,
+                "status": "en attente",
+                "resources": {},
+                "raw_payload": {},
+                "history": [],
+                "predictions": [],
+                "articles": [],
+            },
+        )
         state["active"] = bool(active)
         state["status"] = "géré" if active else "en veille"
-        state["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+        if not active:
+            state["health"] = "en veille"
+        state["updated_at"] = self._now_utc_str()
         self.bots_state[key] = state
         return {"key": key, **state}
 
@@ -300,11 +391,13 @@ class ConnectionManager:
         if websocket not in self.active_connections:
             self.active_connections.append(websocket)
         try:
-            await websocket.send_json({
-                "type": "bots_sync",
-                "catalog": self.bots_catalog,
-                "bots_state": self.bots_state,
-            })
+            await websocket.send_json(
+                {
+                    "type": "bots_sync",
+                    "catalog": self.bots_catalog,
+                    "bots_state": self.bots_state,
+                }
+            )
         except Exception:
             pass
         if self.last_scan is not None:
