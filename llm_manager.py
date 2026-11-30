@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+
 import db
 import security
 from bots.registry import manager
@@ -102,13 +103,18 @@ async def get_all_provider_keys() -> list[tuple[str, str]]:
 async def _build_system_prompt(context: dict[str, Any] | None) -> str:
     memoire_bots = await db.get_all_bots_memory()
     memoire_fichiers = _load_file_memories()
+    heartbeats = await db.get_all_heartbeats_db()
 
     base = (
         "Tu es le Cerveau central de BrainBot. Tu réponds en français de manière précise, "
         "structurée et directement centrée sur le bot ou le sujet demandé par l'utilisateur "
         "(Crypto, ActuTV, BMED, Nailsbypam, BetPulse, AssistantPerso). "
-        "Appuie-toi en priorité sur les données réelles fournies dans le contexte (état, santé, "
-        "ressources, pronostics, articles) et tes consignes métier ci-dessous sans inventer de chiffres.\n\n"
+        "Appuie-toi en priorité sur les données réelles fournies dans le contexte (télémétrie, "
+        "événements récents, état, santé, ressources, pronostics, articles) et tes consignes métier "
+        "ci-dessous sans inventer de chiffres.\n\n"
+        "AUTONOMIE ET INSPECTION DES DONNÉES :\n"
+        "Si tu as besoin de lire les derniers événements enregistrés d'un bot avant de conclure, "
+        "ajoute la balise : [READ_EVENTS: bot_key].\n\n"
         "GESTION DE TA MÉMOIRE :\n"
         "Si l'utilisateur te donne une nouvelle information à retenir sur un bot (création, rôle, "
         "modification, API utilisée, statut), ajoute à la fin de ta réponse "
@@ -122,6 +128,9 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
     )
 
     parties = [base]
+    if heartbeats:
+        hb_text = json.dumps(heartbeats, ensure_ascii=False, default=str)
+        parties.append(f"[TÉLÉMÉTRIE HEARTBEAT DES BOTS]\n{hb_text}")
     if memoire_fichiers:
         parties.append(memoire_fichiers)
     if memoire_bots:
@@ -129,8 +138,8 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 
     if context:
         compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
-        if len(compact_ctx) > 7500:
-            compact_ctx = compact_ctx[:7500] + "..."
+        if len(compact_ctx) > 8500:
+            compact_ctx = compact_ctx[:8500] + "..."
         parties.append(f"[CONTEXTE TEMPS RÉEL DES BOTS]\n{compact_ctx}")
 
     return "\n\n".join(parties)
@@ -187,19 +196,17 @@ async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) 
         return None
 
 
-async def generate_response(
+async def _call_single_model(
     prompt: str,
-    provider: str = "auto",
-    model: str | None = None,
-    context: dict[str, Any] | None = None,
+    provider: str,
+    model: str | None,
+    system_prompt: str,
 ) -> str:
     provider = (provider or "auto").strip().lower()
-    system_prompt = await _build_system_prompt(context)
     erreurs: list[str] = []
 
     if provider == "ollama":
-        rep = await _call_ollama(prompt, model, system_prompt)
-        return await _traiter_et_sauvegarder_memoire(rep)
+        return await _call_ollama(prompt, model, system_prompt)
 
     if provider == "auto":
         pool_candidates = await get_all_provider_keys()
@@ -208,10 +215,9 @@ async def generate_response(
             for p_name, api_key in pool_candidates:
                 resolved_model = model or DEFAULT_MODELS.get(p_name, "gpt-4o-mini")
                 try:
-                    rep = await _call_openai_format(
+                    return await _call_openai_format(
                         p_name, api_key, prompt, resolved_model, system_prompt
                     )
-                    return await _traiter_et_sauvegarder_memoire(rep)
                 except Exception as e:
                     erreurs.append(f"{p_name}: {e}")
                     continue
@@ -229,23 +235,64 @@ async def generate_response(
         random.shuffle(keys)
         for key in keys:
             try:
-                rep = await _call_openai_format(
+                return await _call_openai_format(
                     provider, key, prompt, resolved_model, system_prompt
                 )
-                return await _traiter_et_sauvegarder_memoire(rep)
             except Exception as e:
                 erreurs.append(str(e))
                 continue
 
     try:
-        rep = await _call_ollama(prompt, None, system_prompt)
-        return await _traiter_et_sauvegarder_memoire(rep)
+        return await _call_ollama(prompt, None, system_prompt)
     except Exception as e:
         err_details = " | ".join(erreurs) if erreurs else "Aucune source disponible"
         raise Exception(
             f"Les clés ({provider}) ont échoué et Ollama est indisponible "
             f"({e}). Détail : {err_details}"
         )
+
+
+async def generate_response(
+    prompt: str,
+    provider: str = "auto",
+    model: str | None = None,
+    context: dict[str, Any] | None = None,
+) -> str:
+    provider = (provider or "auto").strip().lower()
+    working_ctx: dict[str, Any] = dict(context or {})
+    current_prompt = prompt
+    read_pattern = r"\[READ_EVENTS:\s*(.*?)\s*\]"
+    max_rounds = 3
+
+    for _ in range(max_rounds):
+        system_prompt = await _build_system_prompt(working_ctx)
+        raw_rep = await _call_single_model(current_prompt, provider, model, system_prompt)
+
+        matches = list(re.finditer(read_pattern, raw_rep, flags=re.IGNORECASE))
+        if not matches:
+            return await _traiter_et_sauvegarder_memoire(raw_rep)
+
+        fetched_events: dict[str, list[dict]] = {}
+        for m in matches:
+            target_bot = manager._resolve_key(m.group(1).strip())
+            fetched_events[target_bot] = await db.get_recent_events_for_bot(target_bot, limit=10)
+
+        existing_fetched = working_ctx.get("fetched_events", {})
+        existing_fetched.update(fetched_events)
+        working_ctx["fetched_events"] = existing_fetched
+
+        cleaned_partial = re.sub(read_pattern, "", raw_rep, flags=re.IGNORECASE).strip()
+        current_prompt = (
+            f"Question initiale : {prompt}\n"
+            f"Ébauche précédente : {cleaned_partial}\n"
+            "Les événements demandés via [READ_EVENTS] ont été ajoutés au contexte "
+            "sous 'fetched_events'. Rédige maintenant la réponse finale complète sans balise [READ_EVENTS]."
+        )
+
+    final_prompt = await _build_system_prompt(working_ctx)
+    final_raw = await _call_single_model(current_prompt, provider, model, final_prompt)
+    cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE).strip()
+    return await _traiter_et_sauvegarder_memoire(cleaned_final)
 
 
 async def _call_openai_format(
