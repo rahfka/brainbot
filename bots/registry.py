@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 from fastapi import WebSocket
@@ -107,6 +108,7 @@ class ConnectionManager:
         self.active_connections: list[WebSocket] = []
         self.last_scan: dict[str, Any] | None = None
         self.last_balance: float | None = None
+        self.pending_commands: dict[str, list[dict[str, Any]]] = {}
         self.bots_catalog: list[dict[str, Any]] = [dict(b) for b in DEFAULT_BOTS_CATALOG]
         self.bots_state: dict[str, Any] = {
             b["key"]: {
@@ -123,6 +125,7 @@ class ConnectionManager:
                 "history": [],
                 "predictions": [],
                 "articles": [],
+                "audits": [],
             }
             for b in self.bots_catalog
         }
@@ -137,6 +140,7 @@ class ConnectionManager:
             "assistant-perso": "assistant_perso",
             "assistant perso": "assistant_perso",
             "actutv": "actu",
+            "actutv09": "actu",
             "bot-actutv09": "actu",
             "betpulse-pro": "betpulse",
             "betpulse pro": "betpulse",
@@ -150,6 +154,51 @@ class ConnectionManager:
             if k.lower() == ident or str(v.get("name", "")).lower() == ident:
                 return k
         return ident
+
+    def enqueue_command(
+        self,
+        bot_identifier: str,
+        command: str,
+        params: dict[str, Any] | None = None,
+        source: str = "user",
+    ) -> dict[str, Any]:
+        key = self._resolve_key(bot_identifier)
+        cmd_item = {
+            "id": str(uuid.uuid4())[:8],
+            "bot": key,
+            "command": command,
+            "params": params or {},
+            "source": source,
+            "created_at": self._now_utc_str(),
+        }
+        queue = self.pending_commands.setdefault(key, [])
+        queue.append(cmd_item)
+        self.pending_commands[key] = queue[-20:]
+        return cmd_item
+
+    def pop_commands(self, bot_identifier: str) -> list[dict[str, Any]]:
+        key = self._resolve_key(bot_identifier)
+        cmds = list(self.pending_commands.get(key, []))
+        self.pending_commands[key] = []
+        return cmds
+
+    def record_brain_audit(self, bot_identifier: str, verdict: str) -> dict[str, Any]:
+        key = self._resolve_key(bot_identifier)
+        state = self.bots_state.get(key)
+        if not state:
+            return {}
+        audits = list(state.get("audits") or [])
+        entry = {
+            "timestamp": self._now_utc_str(),
+            "verdict": verdict,
+        }
+        audits.insert(0, entry)
+        state["audits"] = audits[:20]
+        state["last_audit"] = verdict
+        if verdict.upper().startswith("ALERTE"):
+            state["health"] = verdict
+        self.bots_state[key] = state
+        return entry
 
     def _extract_resources(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool | None]:
         res_src = payload.get("resources") if isinstance(payload.get("resources"), dict) else {}
@@ -174,7 +223,6 @@ class ConnectionManager:
         if "enough_resources" in res_src and res_src["enough_resources"] is not None:
             return merged, bool(res_src["enough_resources"])
 
-        # Évaluation automatique si des pourcentages sont fournis
         cpu = merged.get("cpu_percent", merged.get("cpu"))
         ram = merged.get(
             "ram_percent",
@@ -282,6 +330,7 @@ class ConnectionManager:
                 "history": [],
                 "predictions": [],
                 "articles": [],
+                "audits": [],
             },
         )
 
@@ -312,6 +361,7 @@ class ConnectionManager:
         )
         if new_arts:
             for a in reversed(new_arts):
+                a.setdefault("id", str(uuid.uuid4())[:8])
                 a.setdefault("timestamp", now_str)
                 articles.insert(0, a)
             current["articles"] = articles[:30]
@@ -376,6 +426,7 @@ class ConnectionManager:
                 "history": [],
                 "predictions": [],
                 "articles": [],
+                "audits": [],
             },
         )
         state["active"] = bool(active)
@@ -426,5 +477,4 @@ class ConnectionManager:
             self.disconnect(dead)
 
 
-# L'instance unique partagée par tous les fichiers
 manager = ConnectionManager()
