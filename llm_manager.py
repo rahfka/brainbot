@@ -14,19 +14,18 @@ PROVIDER_URLS = {
     "openrouter": "https://openrouter.ai",
     "deepseek": "https://deepseek.com",
     "mistral": "https://mistral.ai",
-    # "ollama" n'est PAS ajouté ici : il n'utilise pas de clé API,
-    # il est traité à part via _call_ollama.
+    "gemini": "https://googleapis.com",
 }
 
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
-    "groq": "openai/gpt-oss-120b",
-    "openrouter": "meta-llama/llama-3.1-8b-instruct",
+    "groq": "llama-3.3-70b-versatile",
+    "openrouter": "openrouter/free",
     "deepseek": "deepseek-chat",
     "mistral": "mistral-small-latest",
+    "gemini": "gemini-2.5-flash",
     "ollama": "llama3.2",
 }
-
 
 def _get_ollama_config() -> tuple[str, str]:
     raw = os.environ.get("OLLAMA_URL", "http://localhost:11434").strip().rstrip("/")
