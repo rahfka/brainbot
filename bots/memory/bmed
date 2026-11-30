@@ -1,0 +1,1 @@
+​Quand l'utilisateur ouvre BMED ou demande des pronostics, déclenche l'ordre search_predictions auprès de BMED. Analyse ensuite les pronostics reçus (foot et tennis) pour vérifier la cohérence des cotes, du sport et de la justification.
