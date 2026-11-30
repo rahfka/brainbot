@@ -82,11 +82,11 @@
   }
 
   .home-header {
-    padding: 18px 14px 10px;
+    padding: 16px 14px 10px;
     font-family: var(--font-mono);
-    font-size: clamp(32px, 8.5vw, 58px);
+    font-size: clamp(42px, 11vw, 86px);
     font-weight: 900;
-    letter-spacing: 8px;
+    letter-spacing: 10px;
     text-transform: uppercase;
     text-align: center;
     position: absolute;
@@ -95,26 +95,17 @@
     left: 0;
     z-index: 50;
     pointer-events: none;
-    background: linear-gradient(
-      180deg,
-      #ffffff 0%,
-      #7dd3fc 28%,
-      #00d4ff 62%,
-      #0284c7 100%
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-stroke: 1px rgba(186, 230, 253, 0.55);
+    color: #e0f9ff;
+    -webkit-text-stroke: 1.5px #00e5ff;
+    text-shadow:
+      0 0 8px #00e5ff,
+      0 0 18px #00b8ff,
+      0 0 36px #0088ff,
+      0 0 64px rgba(0, 195, 255, 0.85),
+      0 4px 18px rgba(0, 0, 0, 0.95);
     filter:
-      drop-shadow(0 1px 0 #082f49)
-      drop-shadow(0 2px 0 #075985)
-      drop-shadow(0 3px 0 #0369a1)
-      drop-shadow(0 4px 0 #0c4a6e)
-      drop-shadow(0 6px 0 #041b2c)
-      drop-shadow(0 10px 16px rgba(0, 0, 0, 0.9))
-      drop-shadow(0 0 14px rgba(0, 212, 255, 0.75))
-      drop-shadow(0 0 32px rgba(14, 165, 233, 0.45));
+      drop-shadow(0 0 12px rgba(0, 229, 255, 0.9))
+      drop-shadow(0 0 28px rgba(0, 150, 255, 0.65));
     transform: perspective(600px) rotateX(10deg);
     transform-style: preserve-3d;
   }
@@ -2007,7 +1998,7 @@
         });
       }
 
-      // Orbite réaliste synchronisée : ruban orbital + traînée calée sur l'angle exact de la planète
+      // Orbite réaliste : ruban orbital + traînée lumineuse allant dans le même sens que la planète mais beaucoup moins vite
       function createRealisticOrbitSystem(radius, haloColor) {
         const orbitSysGroup = new THREE.Group();
         const col = new THREE.Color(haloColor);
@@ -2040,9 +2031,7 @@
         const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
         orbitSysGroup.add(baseRing);
 
-        // Traînée lumineuse : u = 1.0 correspond à angle = 0 -> (x = +R, z = 0)
-        // Pour que u = 1.0 soit exactement à l'angle theta de la planète (x = R*cos(theta), z = R*sin(theta)),
-        // la rotation Y du mesh doit être -theta.
+        // Traînée lumineuse : avance dans le même sens (+angle) mais beaucoup plus lentement
         const trailCanvas = document.createElement('canvas');
         trailCanvas.width = 512;
         trailCanvas.height = 32;
@@ -2269,7 +2258,8 @@
           orbitPlane.rotation.z = tiltZ;
 
           const orbitSys = createRealisticOrbitSystem(radius, haloColor);
-          orbitSys.trailMesh.rotation.y = -angle;
+          const trailAngle = angle * 0.18;
+          orbitSys.trailMesh.rotation.y = -trailAngle;
           orbitPlane.add(orbitSys.group);
 
           const planetGroup = new THREE.Group();
@@ -2324,7 +2314,7 @@
           planetsContainer.add(orbitPlane);
 
           planetRegistry[key] = {
-            spec: { key, radius, orbitSpeed, spinSpeed, angle },
+            spec: { key, radius, orbitSpeed, spinSpeed, angle, trailAngle },
             group: planetGroup,
             mesh: pMesh,
             labelSprite,
@@ -2439,16 +2429,18 @@
         sunMesh.rotation.y += 0.22 * dt;
 
         Object.values(planetRegistry).forEach((entry) => {
-          entry.spec.angle += entry.spec.orbitSpeed * dt;
+          const dAngle = entry.spec.orbitSpeed * dt;
+          entry.spec.angle += dAngle;
           const x = Math.cos(entry.spec.angle) * entry.spec.radius;
           const z = Math.sin(entry.spec.angle) * entry.spec.radius;
           entry.group.position.set(x, 0, z);
           entry.mesh.rotation.y += entry.spec.spinSpeed * dt;
           if (entry.trailMesh) {
-            entry.trailMesh.rotation.y = -entry.spec.angle;
+            entry.spec.trailAngle += dAngle * 0.18;
+            entry.trailMesh.rotation.y = -entry.spec.trailAngle;
           }
           if (entry.dustPoints) {
-            entry.dustPoints.rotation.y += entry.spec.orbitSpeed * dt;
+            entry.dustPoints.rotation.y += dAngle * 0.18;
           }
         });
 
