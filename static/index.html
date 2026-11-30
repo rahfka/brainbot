@@ -1223,34 +1223,122 @@
     }
   }
 
-  const brainBotState = {
-    crypto: { active: true },
-    actu: { active: false },
-    bmed: { active: false }
-  };
+  const INITIAL_BOTS_CATALOG = [
+    {
+      key: 'crypto',
+      name: 'Crypto',
+      role: 'Bot trader Hyperliquid',
+      accent: '#38bdf8',
+      halo_color: 0x38bdf8,
+      orbit_speed: 0.36,
+      spin_speed: 1.15,
+      size: 0.64,
+      active: true,
+      view: 'crypto',
+      imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
+    },
+    {
+      key: 'actu',
+      name: 'ActuTV',
+      role: 'Rédaction et publication d\'articles WordPress',
+      accent: '#f59e0b',
+      halo_color: 0xf59e0b,
+      orbit_speed: 0.24,
+      spin_speed: 0.85,
+      size: 0.78,
+      active: false,
+      view: null,
+      imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
+    },
+    {
+      key: 'bmed',
+      name: 'BMED',
+      role: 'Bot de pronostic foot et tennis',
+      accent: '#4ade80',
+      halo_color: 0x4ade80,
+      orbit_speed: 0.18,
+      spin_speed: 0.95,
+      size: 0.74,
+      active: false,
+      view: null,
+      imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
+    },
+    {
+      key: 'nailsbypam',
+      name: 'Nailsbypam',
+      role: 'App web prise de rendez-vous',
+      accent: '#f472b6',
+      halo_color: 0xf472b6,
+      orbit_speed: 0.14,
+      spin_speed: 1.05,
+      size: 0.68,
+      active: false,
+      view: null,
+      imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
+    },
+    {
+      key: 'betpulse',
+      name: 'BetPulse',
+      role: 'App web de pronostic foot et tennis',
+      accent: '#a855f7',
+      halo_color: 0xa855f7,
+      orbit_speed: 0.11,
+      spin_speed: 0.90,
+      size: 0.72,
+      active: false,
+      view: null,
+      imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
+    },
+    {
+      key: 'assistant_perso',
+      name: 'AssistantPerso',
+      role: 'Aide aux devoirs collège (4ème)',
+      accent: '#2dd4bf',
+      halo_color: 0x2dd4bf,
+      orbit_speed: 0.09,
+      spin_speed: 1.10,
+      size: 0.70,
+      active: false,
+      view: null,
+      imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
+    }
+  ];
 
-  function brainManageBot(botKey) {
-    if (botKey === 'crypto') {
+  const brainBotState = {};
+  INITIAL_BOTS_CATALOG.forEach(b => {
+    brainBotState[b.key] = { active: Boolean(b.active), name: b.name, role: b.role };
+  });
+
+  function applyPlanetActiveVisual(botKey, active) {
+    if (typeof planetRegistry !== 'undefined' && planetRegistry[botKey]) {
+      const p = planetRegistry[botKey];
+      p.haloMat.opacity = active ? 0.86 : 0.50;
+      p.haloMesh.scale.setScalar(p.baseScale * (active ? 1.14 : 0.98));
+    }
+  }
+
+  function brainManageBot(botKey, fromRemote = false, remoteActive = null) {
+    const info = brainBotState[botKey] || { active: false, name: botKey, role: '' };
+
+    if (botKey === 'crypto' && !fromRemote) {
       brainBotState.crypto.active = true;
+      applyPlanetActiveVisual('crypto', true);
       switchView('crypto');
       return;
     }
 
-    brainBotState[botKey].active = !brainBotState[botKey].active;
-    const isActive = brainBotState[botKey].active;
-    const label = botKey === 'actu' ? 'ActuTV' : 'BMED';
+    const nextActive = fromRemote && remoteActive !== null ? Boolean(remoteActive) : !Boolean(info.active);
+    info.active = nextActive;
+    brainBotState[botKey] = info;
+    applyPlanetActiveVisual(botKey, nextActive);
 
-    if (typeof planetRegistry !== 'undefined' && planetRegistry[botKey]) {
-      const p = planetRegistry[botKey];
-      p.haloMat.opacity = isActive ? 0.84 : 0.52;
-      p.haloMesh.scale.setScalar(p.baseScale * (isActive ? 1.14 : 0.98));
+    if (!fromRemote) {
+      if (typeof sendBrainCommand === 'function') {
+        sendBrainCommand(botKey, nextActive);
+      }
+      const roleTxt = info.role ? ` (${info.role})` : '';
+      alert(`${info.name}${roleTxt} : ${nextActive ? 'Activé et géré par le cerveau' : 'Mis en veille par le cerveau'}`);
     }
-
-    if (typeof sendBrainCommand === 'function') {
-      sendBrainCommand(botKey, isActive);
-    }
-
-    alert(`${label} : ${isActive ? 'Activé et géré par le cerveau' : 'Mis en veille par le cerveau'}`);
   }
 
   function sendBrainCommand(botKey, active) {
@@ -1259,9 +1347,10 @@
     }
   }
 
-  // --- SYSTÈME SOLAIRE 3D (ROTATION ORBITALE + ROTATION AXIALE + ÉTIQUETTES SUR PLANÈTES) ---
+  // --- SYSTÈME SOLAIRE 3D DYNAMIQUE ---
   let resizeSolar3D = null;
   let planetRegistry = {};
+  let rebuildSolarPlanets = null;
 
   (function initSolar3D() {
     const stage = document.getElementById('solar-3d-stage');
@@ -1269,15 +1358,13 @@
 
     const scene = new THREE.Scene();
 
-    const isNarrowScreen = () => (stage.clientWidth || window.innerWidth) < 640;
-
     const camera = new THREE.PerspectiveCamera(
-      isNarrowScreen() ? 50 : 44,
+      46,
       Math.max(stage.clientWidth, 1) / Math.max(stage.clientHeight, 1),
       0.1,
-      200
+      220
     );
-    camera.position.set(0, isNarrowScreen() ? 8.8 : 7.6, isNarrowScreen() ? 19.5 : 15.8);
+    camera.position.set(0, 9.5, 19.5);
     camera.lookAt(0, -0.3, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -1285,7 +1372,7 @@
     renderer.setSize(stage.clientWidth || 1, stage.clientHeight || 1);
     stage.appendChild(renderer.domElement);
 
-    const sunLight = new THREE.PointLight(0xffbe73, 3.1, 80, 1.2);
+    const sunLight = new THREE.PointLight(0xffbe73, 3.1, 90, 1.2);
     sunLight.position.set(0, 0, 0);
     scene.add(sunLight);
 
@@ -1296,10 +1383,10 @@
     rimLight.position.set(-10, 9, 12);
     scene.add(rimLight);
 
-    const starCount = 900;
+    const starCount = 950;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      const r = 24 + Math.random() * 55;
+      const r = 26 + Math.random() * 60;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
@@ -1360,28 +1447,27 @@
 
     function createPlanetLabelSprite(text, accentColor = '#4ade80') {
       const canvas = document.createElement('canvas');
-      canvas.width = 256;
+      canvas.width = 280;
       canvas.height = 72;
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      ctx.font = '800 22px "JetBrains Mono", monospace';
+      ctx.font = '800 20px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
       const metrics = ctx.measureText(text);
-      const padX = 18;
-      const boxW = Math.min(canvas.width - 12, Math.max(84, metrics.width + padX * 2));
-      const boxH = 34;
+      const padX = 16;
+      const boxW = Math.min(canvas.width - 12, Math.max(82, metrics.width + padX * 2));
+      const boxH = 32;
       const boxX = (canvas.width - boxW) / 2;
       const boxY = (canvas.height - boxH) / 2;
-      const r = 10;
 
-      ctx.fillStyle = 'rgba(5, 14, 10, 0.82)';
+      ctx.fillStyle = 'rgba(5, 14, 10, 0.84)';
       ctx.strokeStyle = accentColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, boxH, r);
+      ctx.roundRect(boxX, boxY, boxW, boxH, 9);
       ctx.fill();
       ctx.stroke();
 
@@ -1397,16 +1483,16 @@
         depthWrite: false
       });
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(1.95, 0.55, 1);
+      sprite.scale.set(2.0, 0.52, 1);
       return sprite;
     }
 
     const clickableMeshes = [];
 
-    // Soleil 3D cliquable (accès clés API) + rotation sur lui-même + double halo large
+    // Soleil 3D cliquable (accès clés API)
     const sunGroup = new THREE.Group();
     const sunTex = loader.load('https://www.popsci.com/wp-content/uploads/2021/10/29/SDO_X1_Flare_10-28_304-171Blend-scaled.jpg?quality=85&w=2048');
-    const sunGeo = new THREE.SphereGeometry(2.15, 48, 48);
+    const sunGeo = new THREE.SphereGeometry(2.05, 48, 48);
     const sunMat = new THREE.MeshBasicMaterial({ map: sunTex, color: 0xffd296 });
     const sunMesh = new THREE.Mesh(sunGeo, sunMat);
     sunMesh.userData = { action: 'keys' };
@@ -1425,7 +1511,7 @@
       opacity: 0.88
     });
     const sunCorona = new THREE.Sprite(sunCoronaMat);
-    sunCorona.scale.set(9.8, 9.8, 1);
+    sunCorona.scale.set(9.4, 9.4, 1);
     sunGroup.add(sunCorona);
 
     const sunOuterGlowMat = createRealisticHaloMaterial({
@@ -1440,131 +1526,138 @@
       opacity: 0.65
     });
     const sunOuterGlow = new THREE.Sprite(sunOuterGlowMat);
-    sunOuterGlow.scale.set(15.2, 15.2, 1);
+    sunOuterGlow.scale.set(14.5, 14.5, 1);
     sunGroup.add(sunOuterGlow);
 
     scene.add(sunGroup);
 
-    // Planètes 3D : rotation autour du Soleil + rotation sur elles-mêmes + nom écrit en petit
-    const planetsSpec = [
-      {
-        key: 'crypto',
-        label: 'Crypto',
-        accent: '#38bdf8',
-        radius: 4.5,
-        size: 0.66,
-        orbitSpeed: 0.36,
-        spinSpeed: 1.15,
-        angle: 0.6,
-        tiltX: 0.14,
-        tiltZ: -0.06,
-        haloColor: 0x38bdf8,
-        imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
-      },
-      {
-        key: 'actu',
-        label: 'ActuTV',
-        accent: '#f59e0b',
-        radius: 6.7,
-        size: 0.88,
-        orbitSpeed: 0.22,
-        spinSpeed: 0.85,
-        angle: 2.5,
-        tiltX: -0.18,
-        tiltZ: 0.08,
-        haloColor: 0xf59e0b,
-        imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
-      },
-      {
-        key: 'bmed',
-        label: 'BMED',
-        accent: '#4ade80',
-        radius: 9.0,
-        size: 0.8,
-        orbitSpeed: 0.15,
-        spinSpeed: 0.95,
-        angle: 4.3,
-        tiltX: 0.22,
-        tiltZ: 0.05,
-        haloColor: 0x4ade80,
-        imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
+    const planetsContainer = new THREE.Group();
+    scene.add(planetsContainer);
+
+    rebuildSolarPlanets = function(catalogList) {
+      while (planetsContainer.children.length > 0) {
+        planetsContainer.remove(planetsContainer.children[0]);
       }
-    ];
+      clickableMeshes.length = 0;
+      clickableMeshes.push(sunMesh);
+      planetRegistry = {};
 
-    planetRegistry = {};
+      const list = Array.isArray(catalogList) && catalogList.length ? catalogList : INITIAL_BOTS_CATALOG;
+      const count = list.length;
 
-    planetsSpec.forEach((spec) => {
-      const orbitPlane = new THREE.Group();
-      orbitPlane.rotation.x = spec.tiltX;
-      orbitPlane.rotation.z = spec.tiltZ;
+      list.forEach((bot, idx) => {
+        const key = bot.key || bot.name.toLowerCase();
+        const label = bot.name || key;
+        const radius = bot.radius || (4.2 + idx * 1.65);
+        const size = Number(bot.size || 0.72);
+        const orbitSpeed = Number(bot.orbit_speed || (0.34 / (1 + idx * 0.25)));
+        const spinSpeed = Number(bot.spin_speed || 0.95);
+        const angle = (idx / Math.max(count, 1)) * Math.PI * 2 + 0.4;
+        const tiltX = (idx % 2 === 0 ? 1 : -1) * (0.10 + (idx % 3) * 0.05);
+        const tiltZ = (idx % 2 === 0 ? -1 : 1) * 0.05;
+        const haloColor = typeof bot.halo_color === 'number' ? bot.halo_color : 0x4ade80;
+        const accent = bot.accent || '#4ade80';
+        const imgUrl = bot.imgUrl || bot.texture || 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg';
 
-      const orbitPoints = [];
-      const segs = 128;
-      for (let i = 0; i <= segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        orbitPoints.push(new THREE.Vector3(Math.cos(a) * spec.radius, 0, Math.sin(a) * spec.radius));
-      }
-      const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
-      const orbitMat = new THREE.LineBasicMaterial({ color: 0x9ec5ff, transparent: true, opacity: 0.22 });
-      const orbitLine = new THREE.Line(orbitGeo, orbitMat);
-      orbitPlane.add(orbitLine);
+        if (!brainBotState[key]) {
+          brainBotState[key] = { active: Boolean(bot.active), name: label, role: bot.role || '' };
+        }
+        const isActive = Boolean(brainBotState[key].active);
 
-      const planetGroup = new THREE.Group();
-      const tex = loader.load(spec.imgUrl);
-      const pGeo = new THREE.SphereGeometry(spec.size, 36, 36);
-      const pMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: 0.75,
-        metalness: 0.08
+        const orbitPlane = new THREE.Group();
+        orbitPlane.rotation.x = tiltX;
+        orbitPlane.rotation.z = tiltZ;
+
+        const orbitPoints = [];
+        const segs = 128;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          orbitPoints.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+        }
+        const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+        const orbitMat = new THREE.LineBasicMaterial({ color: 0x9ec5ff, transparent: true, opacity: 0.20 });
+        const orbitLine = new THREE.Line(orbitGeo, orbitMat);
+        orbitPlane.add(orbitLine);
+
+        const planetGroup = new THREE.Group();
+        const tex = loader.load(imgUrl);
+        const pGeo = new THREE.SphereGeometry(size, 36, 36);
+        const pMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.75,
+          metalness: 0.08
+        });
+        const pMesh = new THREE.Mesh(pGeo, pMat);
+        pMesh.rotation.z = 0.18;
+        pMesh.userData = { action: 'bot', botKey: key };
+        planetGroup.add(pMesh);
+        clickableMeshes.push(pMesh);
+
+        const haloMat = createRealisticHaloMaterial({
+          colorHex: haloColor,
+          sizePx: 384,
+          coreStop: 0.24,
+          coronaStop: 0.54,
+          outerStop: 0.96,
+          coreAlpha: 0.72,
+          coronaAlpha: 0.32,
+          outerAlpha: 0.06,
+          opacity: isActive ? 0.86 : 0.52
+        });
+        const haloMesh = new THREE.Sprite(haloMat);
+        const baseScale = size * 4.5 * (isActive ? 1.14 : 0.98);
+        haloMesh.scale.set(baseScale, baseScale, 1);
+        planetGroup.add(haloMesh);
+
+        const labelSprite = createPlanetLabelSprite(label, accent);
+        labelSprite.position.set(0, size + 0.50, 0);
+        labelSprite.userData = { action: 'bot', botKey: key };
+        planetGroup.add(labelSprite);
+        clickableMeshes.push(labelSprite);
+
+        const hitGeo = new THREE.SphereGeometry(size * 2.15, 16, 16);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.userData = { action: 'bot', botKey: key };
+        planetGroup.add(hitMesh);
+        clickableMeshes.push(hitMesh);
+
+        orbitPlane.add(planetGroup);
+        planetsContainer.add(orbitPlane);
+
+        planetRegistry[key] = {
+          spec: { key, radius, orbitSpeed, spinSpeed, angle },
+          group: planetGroup,
+          mesh: pMesh,
+          labelSprite,
+          haloMesh,
+          haloMat,
+          baseScale: size * 4.5
+        };
       });
-      const pMesh = new THREE.Mesh(pGeo, pMat);
-      pMesh.rotation.z = 0.18;
-      pMesh.userData = { action: 'bot', botKey: spec.key };
-      planetGroup.add(pMesh);
-      clickableMeshes.push(pMesh);
+    };
 
-      const haloMat = createRealisticHaloMaterial({
-        colorHex: spec.haloColor,
-        sizePx: 384,
-        coreStop: 0.24,
-        coronaStop: 0.54,
-        outerStop: 0.96,
-        coreAlpha: 0.72,
-        coronaAlpha: 0.32,
-        outerAlpha: 0.06,
-        opacity: spec.key === 'crypto' ? 0.78 : 0.56
-      });
-      const haloMesh = new THREE.Sprite(haloMat);
-      const baseScale = spec.size * 4.6;
-      haloMesh.scale.set(baseScale, baseScale, 1);
-      planetGroup.add(haloMesh);
+    rebuildSolarPlanets(INITIAL_BOTS_CATALOG);
 
-      const labelSprite = createPlanetLabelSprite(spec.label, spec.accent);
-      labelSprite.position.set(0, spec.size + 0.52, 0);
-      labelSprite.userData = { action: 'bot', botKey: spec.key };
-      planetGroup.add(labelSprite);
-      clickableMeshes.push(labelSprite);
-
-      const hitGeo = new THREE.SphereGeometry(spec.size * 2.2, 16, 16);
-      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-      const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-      hitMesh.userData = { action: 'bot', botKey: spec.key };
-      planetGroup.add(hitMesh);
-      clickableMeshes.push(hitMesh);
-
-      orbitPlane.add(planetGroup);
-      scene.add(orbitPlane);
-
-      planetRegistry[spec.key] = {
-        spec,
-        group: planetGroup,
-        mesh: pMesh,
-        labelSprite,
-        haloMesh,
-        haloMat,
-        baseScale
-      };
-    });
+    // Chargement automatique des bots depuis /api/bots si disponible
+    fetch('/api/bots', { credentials: 'same-origin' })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data && Array.isArray(data.catalog) && data.catalog.length) {
+          if (data.bots_state) {
+            Object.entries(data.bots_state).forEach(([k, st]) => {
+              brainBotState[k] = {
+                ...(brainBotState[k] || {}),
+                active: Boolean(st.active),
+                name: st.name || k,
+                role: st.role || ''
+              };
+            });
+          }
+          rebuildSolarPlanets(data.catalog);
+        }
+      })
+      .catch(() => {});
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -1630,7 +1723,7 @@
     resizeSolar3D = function () {
       const w = stage.clientWidth || 1;
       const h = stage.clientHeight || 1;
-      camera.fov = w < 640 ? 50 : 44;
+      camera.fov = w < 640 ? 52 : 46;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -1642,10 +1735,8 @@
       const dt = Math.min((now - prevTime) / 1000, 0.05);
       prevTime = now;
 
-      // Rotation du Soleil sur lui-même
       sunMesh.rotation.y += 0.22 * dt;
 
-      // Rotation de chaque planète autour du Soleil + rotation sur elle-même
       Object.values(planetRegistry).forEach((entry) => {
         entry.spec.angle += entry.spec.orbitSpeed * dt;
         const x = Math.cos(entry.spec.angle) * entry.spec.radius;
@@ -1657,10 +1748,10 @@
       starPoints.rotation.y += 0.008 * dt;
 
       const compact = (stage.clientWidth || 1) < 640;
-      const radiusCam = compact ? 20.5 : 17.5;
+      const radiusCam = compact ? 24.5 : 19.5;
       const camX = Math.sin(targetYaw) * radiusCam;
       const camZ = Math.cos(targetYaw) * radiusCam;
-      const camY = (compact ? 8.6 : 7.2) + targetPitch * 8.5;
+      const camY = (compact ? 10.5 : 8.8) + targetPitch * 8.5;
       camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.1);
       camera.lookAt(0, -0.3, 0);
 
@@ -2130,6 +2221,28 @@
   }
 
   function applyCryptoEvent(rawData) {
+    if (rawData && rawData.type === 'bots_sync' && Array.isArray(rawData.catalog)) {
+      if (rawData.bots_state) {
+        Object.entries(rawData.bots_state).forEach(([k, st]) => {
+          brainBotState[k] = {
+            ...(brainBotState[k] || {}),
+            active: Boolean(st.active),
+            name: st.name || k,
+            role: st.role || ''
+          };
+        });
+      }
+      if (typeof rebuildSolarPlanets === 'function') {
+        rebuildSolarPlanets(rawData.catalog);
+      }
+      return;
+    }
+
+    if (rawData && rawData.type === 'brain_bot_control' && rawData.bot) {
+      brainManageBot(String(rawData.bot), true, Boolean(rawData.active));
+      return;
+    }
+
     const data = (rawData && typeof rawData.data === 'object' && !rawData.type && !rawData.action) ? rawData.data : rawData;
     const balRaw = data.balance ?? data.free_usdc ?? data.solde ?? data.usdc;
     if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) setBalanceDisplay(balRaw);
