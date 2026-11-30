@@ -17,6 +17,7 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "size": 0.64,
         "texture": "https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg",
         "view": "crypto",
+        "features": ["raw_state", "health", "resources", "trading"],
     },
     {
         "key": "actu",
@@ -31,7 +32,8 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "spin_speed": 0.85,
         "size": 0.78,
         "texture": "https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg",
-        "view": None,
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "articles"],
     },
     {
         "key": "bmed",
@@ -46,7 +48,8 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "spin_speed": 0.95,
         "size": 0.74,
         "texture": "https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg",
-        "view": None,
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "predictions"],
     },
     {
         "key": "nailsbypam",
@@ -61,7 +64,8 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "spin_speed": 1.05,
         "size": 0.68,
         "texture": "https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg",
-        "view": None,
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "appointments"],
     },
     {
         "key": "betpulse",
@@ -76,7 +80,8 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "spin_speed": 0.90,
         "size": 0.72,
         "texture": "https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg",
-        "view": None,
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "predictions"],
     },
     {
         "key": "assistant_perso",
@@ -91,7 +96,8 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "spin_speed": 1.10,
         "size": 0.70,
         "texture": "https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg",
-        "view": None,
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "homework"],
     },
 ]
 
@@ -104,17 +110,36 @@ class ConnectionManager:
         self.bots_catalog: list[dict[str, Any]] = [dict(b) for b in DEFAULT_BOTS_CATALOG]
         self.bots_state: dict[str, Any] = {
             b["key"]: {
+                "key": b["key"],
                 "name": b["name"],
                 "role": b["role"],
                 "repo": b["repo"],
                 "status": b["status"],
                 "active": b["active"],
+                "health": "inconnu (en attente de télémétrie)",
+                "resources_ok": None,
+                "resources": {},
+                "raw_payload": {},
+                "history": [],
+                "predictions": [],
+                "articles": [],
             }
             for b in self.bots_catalog
         }
 
     def _resolve_key(self, bot_identifier: str) -> str:
         ident = (bot_identifier or "").strip().lower()
+        aliases = {
+            "assistantperso": "assistant_perso",
+            "assistant-perso": "assistant_perso",
+            "assistant perso": "assistant_perso",
+            "actutv": "actu",
+            "bot-actutv09": "actu",
+            "betpulse-pro": "betpulse",
+            "betpulse pro": "betpulse",
+        }
+        if ident in aliases:
+            return aliases[ident]
         for b in self.bots_catalog:
             if b["key"].lower() == ident or b["name"].lower() == ident:
                 return b["key"]
@@ -123,25 +148,152 @@ class ConnectionManager:
                 return k
         return ident
 
+    def _extract_resources(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool | None]:
+        res_src = payload.get("resources") if isinstance(payload.get("resources"), dict) else {}
+        merged: dict[str, Any] = dict(res_src)
+        for field in ("cpu_percent", "cpu", "ram_percent", "ram", "memory_percent", "memory", "disk_percent", "disk"):
+            if field in payload and payload[field] is not None and field not in merged:
+                merged[field] = payload[field]
+
+        if "resources_ok" in payload and payload["resources_ok"] is not None:
+            return merged, bool(payload["resources_ok"])
+        if "has_enough_resources" in payload and payload["has_enough_resources"] is not None:
+            return merged, bool(payload["has_enough_resources"])
+        if "enough_resources" in res_src and res_src["enough_resources"] is not None:
+            return merged, bool(res_src["enough_resources"])
+
+        # Évaluation automatique si des pourcentages sont fournis
+        cpu = merged.get("cpu_percent", merged.get("cpu"))
+        ram = merged.get("ram_percent", merged.get("ram", merged.get("memory_percent", merged.get("memory"))))
+        disk = merged.get("disk_percent", merged.get("disk"))
+        numeric_vals = []
+        for v in (cpu, ram, disk):
+            if isinstance(v, (int, float)):
+                numeric_vals.append(float(v))
+            elif isinstance(v, str):
+                cleaned = v.replace("%", "").strip()
+                try:
+                    numeric_vals.append(float(cleaned))
+                except ValueError:
+                    pass
+        if numeric_vals:
+            return merged, all(val < 90.0 for val in numeric_vals)
+        return merged, None
+
+    def _extract_health(self, payload: dict[str, Any], resources_ok: bool | None) -> str:
+        for key in ("health", "health_status", "etat_sante", "state_label"):
+            val = payload.get(key)
+            if val:
+                return str(val)
+        if payload.get("ok") is False or payload.get("error"):
+            return f"alerte ({payload.get('error') or 'erreur signalée'})"
+        if resources_ok is False:
+            return "ressources insuffisantes"
+        return "ok (tout va bien)"
+
+    def _extract_items_list(self, payload: dict[str, Any], candidate_keys: list[str]) -> list[dict[str, Any]]:
+        collected: list[dict[str, Any]] = []
+        for k in candidate_keys:
+            val = payload.get(k)
+            if isinstance(val, list):
+                for item in val:
+                    if isinstance(item, dict):
+                        collected.append(dict(item))
+                    else:
+                        collected.append({"title": str(item), "raw": item})
+            elif isinstance(val, dict):
+                collected.append(dict(val))
+
+        # Cas où le payload lui-même représente un pronostic ou un article unique
+        if not collected:
+            if any(k in payload for k in ("pronostic", "prediction", "pick", "cote", "match", "odds")):
+                collected.append(dict(payload))
+            elif any(k in payload for k in ("article", "titre", "title", "wordpress_url", "post_url", "slug", "content")):
+                collected.append(dict(payload))
+        return collected
+
+    def record_bot_event(self, bot_name: str, payload: dict[str, Any]):
+        key = self._resolve_key(bot_name)
+        current = self.bots_state.get(key, {
+            "key": key,
+            "name": bot_name,
+            "role": "",
+            "repo": "",
+            "status": "actif",
+            "active": True,
+            "resources": {},
+            "raw_payload": {},
+            "history": [],
+            "predictions": [],
+            "articles": [],
+        })
+
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+        clean_payload = dict(payload) if isinstance(payload, dict) else {"raw": payload}
+        clean_payload.setdefault("_received_at", now_str)
+
+        resources, resources_ok = self._extract_resources(clean_payload)
+        health = self._extract_health(clean_payload, resources_ok)
+
+        history = list(current.get("history") or [])
+        history.insert(0, clean_payload)
+        current["history"] = history[:25]
+
+        predictions = list(current.get("predictions") or [])
+        new_preds = self._extract_items_list(clean_payload, ["predictions", "pronostics", "picks", "bets"])
+        if new_preds:
+            for p in reversed(new_preds):
+                p.setdefault("timestamp", now_str)
+                predictions.insert(0, p)
+            current["predictions"] = predictions[:30]
+
+        articles = list(current.get("articles") or [])
+        new_arts = self._extract_items_list(clean_payload, ["articles", "posts", "drafts", "published_articles"])
+        if new_arts:
+            for a in reversed(new_arts):
+                a.setdefault("timestamp", now_str)
+                articles.insert(0, a)
+            current["articles"] = articles[:30]
+
+        merged_res = dict(current.get("resources") or {})
+        merged_res.update(resources)
+
+        current.update({
+            "active": True,
+            "status": str(clean_payload.get("status") or "actif"),
+            "health": health,
+            "resources_ok": resources_ok if resources_ok is not None else current.get("resources_ok"),
+            "resources": merged_res,
+            "raw_payload": clean_payload,
+            "last_seen": now_str,
+            "last_payload": clean_payload,
+        })
+        self.bots_state[key] = current
+
+    def hydrate_from_history(self, grouped_events: dict[str, list[dict[str, Any]]]):
+        if not grouped_events:
+            return
+        for key, events in grouped_events.items():
+            for ev in reversed(events):
+                self.record_bot_event(key, ev)
+
     def set_bot_control(self, bot_identifier: str, active: bool) -> dict[str, Any]:
         key = self._resolve_key(bot_identifier)
-        state = self.bots_state.get(key, {"name": bot_identifier, "status": "en attente"})
+        state = self.bots_state.get(key, {
+            "key": key,
+            "name": bot_identifier,
+            "status": "en attente",
+            "resources": {},
+            "raw_payload": {},
+            "history": [],
+            "predictions": [],
+            "articles": [],
+        })
         state["active"] = bool(active)
         state["status"] = "géré" if active else "en veille"
         state["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
         self.bots_state[key] = state
         return {"key": key, **state}
-
-    def record_bot_event(self, bot_name: str, payload: dict[str, Any]):
-        key = self._resolve_key(bot_name)
-        current = self.bots_state.get(key, {"name": bot_name})
-        current.update({
-            "active": True,
-            "status": "actif",
-            "last_seen": datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC"),
-            "last_payload": payload,
-        })
-        self.bots_state[key] = current
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
