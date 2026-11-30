@@ -2007,6 +2007,120 @@
         });
       }
 
+      // Orbite réaliste : anneau diffus + traînée lumineuse dégradée + poussières orbitales
+      function createRealisticOrbitSystem(radius, haloColor) {
+        const orbitSysGroup = new THREE.Group();
+        const col = new THREE.Color(haloColor);
+
+        // 1. Piste orbitale douce (ruban fin avec profil lumineux transversal)
+        const bandCanvas = document.createElement('canvas');
+        bandCanvas.width = 64;
+        bandCanvas.height = 16;
+        const bCtx = bandCanvas.getContext('2d');
+        const bGrad = bCtx.createLinearGradient(0, 0, 0, 16);
+        bGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        bGrad.addColorStop(0.35, 'rgba(255,255,255,0.28)');
+        bGrad.addColorStop(0.5, 'rgba(255,255,255,0.75)');
+        bGrad.addColorStop(0.65, 'rgba(255,255,255,0.28)');
+        bGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        bCtx.fillStyle = bGrad;
+        bCtx.fillRect(0, 0, 64, 16);
+        const bandTex = new THREE.CanvasTexture(bandCanvas);
+
+        const baseRingGeo = new THREE.RingGeometry(radius - 0.055, radius + 0.055, 192, 1);
+        baseRingGeo.rotateX(-Math.PI / 2);
+        const baseRingMat = new THREE.MeshBasicMaterial({
+          map: bandTex,
+          color: col,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
+        orbitSysGroup.add(baseRing);
+
+        // 2. Sillage / traînée lumineuse progressive sur l'orbite (effet comète / énergie orbitale)
+        const trailCanvas = document.createElement('canvas');
+        trailCanvas.width = 512;
+        trailCanvas.height = 32;
+        const tCtx = trailCanvas.getContext('2d');
+        const tGrad = tCtx.createLinearGradient(0, 0, 512, 0);
+        tGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+        tGrad.addColorStop(0.42, 'rgba(255,255,255,0.04)');
+        tGrad.addColorStop(0.76, 'rgba(255,255,255,0.26)');
+        tGrad.addColorStop(0.94, 'rgba(255,255,255,0.72)');
+        tGrad.addColorStop(1.0, 'rgba(255,255,255,0.95)');
+        tCtx.fillStyle = tGrad;
+        tCtx.fillRect(0, 0, 512, 32);
+
+        const vGrad = tCtx.createLinearGradient(0, 0, 0, 32);
+        vGrad.addColorStop(0, 'rgba(0,0,0,1)');
+        vGrad.addColorStop(0.5, 'rgba(0,0,0,0)');
+        vGrad.addColorStop(1, 'rgba(0,0,0,1)');
+        tCtx.globalCompositeOperation = 'destination-out';
+        tCtx.fillStyle = vGrad;
+        tCtx.fillRect(0, 0, 512, 32);
+        tCtx.globalCompositeOperation = 'source-over';
+
+        const trailTex = new THREE.CanvasTexture(trailCanvas);
+        const trailGeo = new THREE.RingGeometry(radius - 0.11, radius + 0.11, 192, 1);
+        trailGeo.rotateX(-Math.PI / 2);
+
+        // Réordonner les UVs de RingGeometry pour qu'ils suivent l'angle autour du cercle
+        const posAttr = trailGeo.attributes.position;
+        const uvAttr = trailGeo.attributes.uv;
+        for (let i = 0; i < posAttr.count; i++) {
+          const px = posAttr.getX(i);
+          const pz = posAttr.getZ(i);
+          const rDist = Math.hypot(px, pz);
+          const ang = (Math.atan2(pz, px) + Math.PI * 2) % (Math.PI * 2);
+          const u = ang / (Math.PI * 2);
+          const v = Math.max(0, Math.min(1, (rDist - (radius - 0.11)) / 0.22));
+          uvAttr.setXY(i, u, v);
+        }
+        uvAttr.needsUpdate = true;
+
+        const trailMat = new THREE.MeshBasicMaterial({
+          map: trailTex,
+          color: col,
+          transparent: true,
+          opacity: 0.78,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const trailMesh = new THREE.Mesh(trailGeo, trailMat);
+        orbitSysGroup.add(trailMesh);
+
+        // 3. Anneau de poussières/micro-particules le long de l'orbite
+        const dustCount = 72;
+        const dustPos = new Float32Array(dustCount * 3);
+        for (let i = 0; i < dustCount; i++) {
+          const a = (i / dustCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+          const jitterR = radius + (Math.random() - 0.5) * 0.24;
+          const jitterY = (Math.random() - 0.5) * 0.07;
+          dustPos[i * 3] = Math.cos(a) * jitterR;
+          dustPos[i * 3 + 1] = jitterY;
+          dustPos[i * 3 + 2] = Math.sin(a) * jitterR;
+        }
+        const dustGeo = new THREE.BufferGeometry();
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+        const dustMat = new THREE.PointsMaterial({
+          color: col,
+          size: 0.075,
+          transparent: true,
+          opacity: 0.62,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const dustPoints = new THREE.Points(dustGeo, dustMat);
+        orbitSysGroup.add(dustPoints);
+
+        return { group: orbitSysGroup, trailMesh, dustPoints };
+      }
+
       function createPlanetLabelSprite(text, accentColor = '#4ade80') {
         const canvas = document.createElement('canvas');
         canvas.width = 280;
@@ -2155,16 +2269,8 @@
           orbitPlane.rotation.x = tiltX;
           orbitPlane.rotation.z = tiltZ;
 
-          const orbitPoints = [];
-          const segs = 128;
-          for (let i = 0; i <= segs; i++) {
-            const a = (i / segs) * Math.PI * 2;
-            orbitPoints.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
-          }
-          const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
-          const orbitMat = new THREE.LineBasicMaterial({ color: 0x9ec5ff, transparent: true, opacity: 0.24 });
-          const orbitLine = new THREE.Line(orbitGeo, orbitMat);
-          orbitPlane.add(orbitLine);
+          const orbitSys = createRealisticOrbitSystem(radius, haloColor);
+          orbitPlane.add(orbitSys.group);
 
           const planetGroup = new THREE.Group();
           planetGroup.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
@@ -2224,7 +2330,9 @@
             labelSprite,
             haloMesh,
             haloMat,
-            baseScale: size * 4.5
+            baseScale: size * 4.5,
+            trailMesh: orbitSys.trailMesh,
+            dustPoints: orbitSys.dustPoints
           };
         });
       };
@@ -2336,6 +2444,12 @@
           const z = Math.sin(entry.spec.angle) * entry.spec.radius;
           entry.group.position.set(x, 0, z);
           entry.mesh.rotation.y += entry.spec.spinSpeed * dt;
+          if (entry.trailMesh) {
+            entry.trailMesh.rotation.y = -entry.spec.angle + Math.PI * 0.5;
+          }
+          if (entry.dustPoints) {
+            entry.dustPoints.rotation.y += entry.spec.orbitSpeed * 0.25 * dt;
+          }
         });
 
         starPoints.rotation.y += 0.008 * dt;
