@@ -343,7 +343,7 @@ async def send_bot_command(bot_name: str, body: BotCommandBody):
 
 
 @app.get("/api/bots/{bot_name}/commands")
-async def poll_bot_commands(bot_name: str):
+async def poll_bot_commands(bot_name: str, _=Depends(_verify_orchestrator_secret)):
     resolved_key = manager._resolve_key(bot_name)
     commands = manager.pop_commands(resolved_key)
     await db.upsert_heartbeat_db(
@@ -403,18 +403,32 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
 
 
 @app.get("/api/bots/request-key")
-async def request_key(provider: str):
+async def request_key(
+    provider: str,
+    bot: Optional[str] = None,
+    _=Depends(_verify_orchestrator_secret),
+):
+    provider_clean = (provider or "").strip().lower()
+    if not provider_clean:
+        return {"status": "error", "message": "Paramètre 'provider' requis."}
     pool = db.get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT encrypted_key FROM api_keys WHERE provider = $1 ORDER BY RANDOM() LIMIT 1",
-            provider.strip().lower()
+            "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY RANDOM() LIMIT 1",
+            provider_clean,
         )
     if row:
         decrypted = security.decrypt(row["encrypted_key"])
-        return {"status": "ok", "key": decrypted}
-    else:
-        return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider}'."}
+        if bot:
+            resolved = manager._resolve_key(bot)
+            await db.upsert_heartbeat_db(
+                resolved,
+                status="OK",
+                summary=f"Clé API fournie ({provider_clean})",
+                metrics={"provider": provider_clean},
+            )
+        return {"status": "ok", "provider": provider_clean, "key": decrypted}
+    return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider_clean}'."}
 
 
 class BotReportBody(BaseModel):
@@ -455,7 +469,7 @@ async def _ingest_bot_report(bot_name: str, payload: dict) -> str:
         last_error=str(hb_error) if hb_error else None,
     )
 
-    if resolved_key in {"assistant_perso", "nailsbypam"}:
+    if resolved_key in {"assistant_perso", "nailsbypam", "actu"}:
         asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, normalized_payload))
 
     await manager.broadcast({
@@ -479,7 +493,11 @@ async def receive_bot_report(
 
 
 @app.post("/api/bots/{bot_name}/event")
-async def bot_generic_event(bot_name: str, request: Request):
+async def bot_generic_event(
+    bot_name: str,
+    request: Request,
+    _=Depends(_verify_orchestrator_secret),
+):
     raw_body = await request.json()
     payload = raw_body if isinstance(raw_body, dict) else {"value": raw_body}
     resolved_key = await _ingest_bot_report(bot_name, payload)
