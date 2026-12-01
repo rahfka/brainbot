@@ -1602,16 +1602,25 @@
     document.getElementById('planet-repo-badge').textContent = info.repo || botKey;
     document.getElementById('planet-role').textContent = info.role || 'Bot contrôlé par le Cerveau';
 
-    const statusText = info.status || (info.active ? 'actif' : 'en veille');
-    document.getElementById('planet-control-status').textContent = info.active ? `● actif (${statusText})` : `○ ${statusText}`;
+    const latestPayload = (info.raw_payload && Object.keys(info.raw_payload).length)
+      ? info.raw_payload
+      : (Array.isArray(info.history) && info.history.length ? info.history[0] : {});
+    const latestMessage = latestPayload.message || latestPayload.summary || '';
+    const latestReportStatus = latestPayload.status || '';
+
+    const statusText = latestReportStatus
+      ? `${latestReportStatus} (${info.status || 'actif'})`
+      : (info.status || (info.active ? 'actif' : 'en veille'));
+    document.getElementById('planet-control-status').textContent = info.active ? `● actif · ${statusText}` : `○ ${statusText}`;
     document.getElementById('planet-toggle-btn').textContent = info.active ? 'Mettre en veille' : 'Activer via Cerveau';
 
     const kpiStatus = document.getElementById('planet-kpi-status');
-    kpiStatus.textContent = statusText.toUpperCase();
-    kpiStatus.className = `grok-kpi-val ${info.active ? 'green' : 'warn'}`;
-    document.getElementById('planet-kpi-seen').textContent = `signal : ${info.last_seen || info.updated_at || 'aucun'}`;
+    kpiStatus.textContent = String(latestReportStatus || statusText).toUpperCase();
+    const isErrStatus = String(latestReportStatus).toLowerCase() === 'error' || String(statusText).toLowerCase().includes('error');
+    kpiStatus.className = `grok-kpi-val ${isErrStatus ? 'warn' : (info.active ? 'green' : 'warn')}`;
+    document.getElementById('planet-kpi-seen').textContent = `signal : ${latestPayload.timestamp || info.last_seen || info.updated_at || 'aucun'}`;
 
-    const isAlert = String(info.health || '').toLowerCase().includes('alerte') || String(info.health || '').toLowerCase().includes('insuffisant');
+    const isAlert = isErrStatus || String(info.health || '').toLowerCase().includes('alerte') || String(info.health || '').toLowerCase().includes('insuffisant');
     const kpiHealth = document.getElementById('planet-kpi-health');
     kpiHealth.textContent = isAlert ? 'ATTENTION' : 'TOUT VA BIEN';
     kpiHealth.className = `grok-kpi-val ${isAlert ? 'warn' : 'green'}`;
@@ -1646,6 +1655,7 @@
 
     let resHtml = `
       <div class="grok-kv-row"><span class="grok-kv-k">Santé</span><span class="grok-kv-v">${escapeText(info.health || 'En attente')}</span></div>
+      <div class="grok-kv-row"><span class="grok-kv-k">Dernier rapport</span><span class="grok-kv-v">${escapeText(latestMessage || 'Aucun rapport reçu')}</span></div>
       <div class="grok-kv-row"><span class="grok-kv-k">Ressources suffisantes</span><span class="grok-kv-v">${info.resources_ok === null ? 'En attente de télémétrie' : (info.resources_ok ? 'Oui · OK' : 'Non · Vigilance')}</span></div>
     `;
     if (meters.length) {
@@ -1667,7 +1677,7 @@
       `).join('') + `</div>`;
     }
     if (!meters.length && !extraResEntries.length) {
-      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant (envoi possible via POST /api/bots/${escapeText(botKey)}/event).</div>`;
+      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant (envoi possible via POST /api/report ou POST /api/bots/${escapeText(botKey)}/event).</div>`;
     }
     resContainer.innerHTML = resHtml;
 
@@ -1679,7 +1689,16 @@
     const customSubEl = document.getElementById('planet-kpi-custom-sub');
 
     const preds = Array.isArray(info.predictions) ? info.predictions : [];
-    const arts = Array.isArray(info.articles) ? info.articles : [];
+    const detailArticles = (latestPayload && latestPayload.details && Array.isArray(latestPayload.details.articles))
+      ? latestPayload.details.articles.map((label, idx) => ({
+          id: `report_art_${idx}`,
+          title: String(label),
+          published: true,
+          status: 'Publié via GitHub Actions',
+          timestamp: latestPayload.timestamp || ''
+        }))
+      : [];
+    const arts = (Array.isArray(info.articles) && info.articles.length) ? info.articles : detailArticles;
     const hist = Array.isArray(info.history) ? info.history : [];
 
     if (botKey === 'bmed' || botKey === 'betpulse') {
@@ -1713,11 +1732,15 @@
         }).join('');
       }
     } else if (botKey === 'actu') {
-      feedTitleEl.textContent = 'ARTICLES GÉNÉRÉS & BROUILLONS (WORDPRESS)';
+      feedTitleEl.textContent = 'RAPPORTS & ARTICLES GÉNÉRÉS (WORDPRESS)';
       customLblEl.textContent = 'ARTICLES';
       customValEl.textContent = String(arts.length);
       customSubEl.textContent = 'brouillons / publiés';
       feedCountEl.textContent = `${arts.length}`;
+
+      const reportBanner = latestMessage
+        ? `<div class="feed-item-card"><div class="feed-item-title">Dernier rapport reçu (${escapeText(latestReportStatus || 'ok')})</div><div class="feed-item-body">${escapeText(latestMessage)}</div></div>`
+        : '';
 
       const draftBar = `
         <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -1726,9 +1749,9 @@
       `;
 
       if (!arts.length) {
-        feedListEl.innerHTML = draftBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun brouillon reçu pour le moment</div><div class="feed-item-body">Clique sur "+ Ordonner 3 brouillons à ActuTV" pour demander une recherche et rédaction d'articles à valider avant publication.</div></div>`;
+        feedListEl.innerHTML = reportBanner + draftBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun article listé pour le moment</div><div class="feed-item-body">Les rapports de bot-actutv09 remontent ici automatiquement dès qu'une exécution GitHub Actions termine.</div></div>`;
       } else {
-        feedListEl.innerHTML = draftBar + arts.map((a, idx) => {
+        feedListEl.innerHTML = reportBanner + draftBar + arts.map((a, idx) => {
           const artId = String(a.id || `art_${idx}`);
           const artTitle = String(a.title || a.titre || a.headline || `Article #${idx + 1}`);
           const isPublished = Boolean(a.wordpress_url || a.published || String(a.status || '').toLowerCase().includes('publi'));
@@ -1762,11 +1785,11 @@
         feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">En attente d'activité de ${escapeText(info.name)}</div><div class="feed-item-body">${escapeText(info.role || '')}</div></div>`;
       } else {
         feedListEl.innerHTML = hist.slice(0, 10).map((h, idx) => {
-          const hTitle = h.title || h.subject || h.matiere || h.event || h.action || `Événement #${idx + 1}`;
+          const hTitle = h.title || h.message || h.subject || h.matiere || h.event || h.action || `Événement #${idx + 1}`;
           return `
             <div class="feed-item-card">
               <div class="feed-item-title">${escapeText(String(hTitle))}</div>
-              <div class="feed-item-meta">${escapeText(h._received_at || '')}</div>
+              <div class="feed-item-meta">${escapeText(h.timestamp || h._received_at || '')}</div>
               <div class="feed-item-body">${escapeText(JSON.stringify(h, null, 2).slice(0, 320))}</div>
             </div>
           `;
@@ -1784,7 +1807,7 @@
       resources_ok: info.resources_ok,
       resources: info.resources || {},
       last_seen: info.last_seen || info.updated_at || null,
-      last_payload: info.raw_payload && Object.keys(info.raw_payload).length ? info.raw_payload : (info.last_payload || {})
+      last_payload: latestPayload
     };
     document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
   }
@@ -1999,7 +2022,6 @@
         });
       }
 
-      // Orbite réaliste : ruban orbital + traînée lumineuse synchronisée avec le déplacement de la planète
       function createRealisticOrbitSystem(radius, haloColor) {
         const orbitSysGroup = new THREE.Group();
         const col = new THREE.Color(haloColor);
@@ -2032,7 +2054,6 @@
         const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
         orbitSysGroup.add(baseRing);
 
-        // Traînée lumineuse : sort de la planète dans son sens de déplacement et s'estompe avant un tour complet
         const trailCanvas = document.createElement('canvas');
         trailCanvas.width = 512;
         trailCanvas.height = 32;
@@ -2917,7 +2938,7 @@
       if (!rawData.bots_state && rawData.data) {
         const prev = brainBotState[bKey] || { key: bKey, name: bKey, history: [], predictions: [], articles: [], resources: {} };
         prev.raw_payload = rawData.data;
-        prev.last_seen = new Date().toISOString();
+        prev.last_seen = rawData.data.timestamp || new Date().toISOString();
         prev.history = [rawData.data, ...(prev.history || [])].slice(0, 25);
         brainBotState[bKey] = prev;
       }
