@@ -307,8 +307,8 @@ class ConnectionManager:
                 "name": bot_name,
                 "role": "",
                 "repo": "",
-                "status": "actif",
-                "active": True,
+                "status": "en attente",
+                "active": False,
                 "resources": {},
                 "raw_payload": {},
                 "history": [],
@@ -353,7 +353,7 @@ class ConnectionManager:
         merged_res = dict(current.get("resources") or {})
         merged_res.update(resources)
 
-        resolved_status = str(clean_payload.get("status") or "actif")
+        resolved_status = str(clean_payload.get("status") or current.get("status") or "ok")
         inactive_statuses = {
             "en veille",
             "veille",
@@ -367,11 +367,12 @@ class ConnectionManager:
             "offline",
             "hors ligne",
         }
-        is_active = (
-            False
-            if resolved_status.strip().lower() in inactive_statuses
-            else bool(clean_payload.get("active", True))
-        )
+        if resolved_status.strip().lower() in inactive_statuses:
+            is_active = False
+        elif "active" in clean_payload and clean_payload["active"] is not None:
+            is_active = bool(clean_payload["active"])
+        else:
+            is_active = bool(current.get("active", False))
 
         current.update(
             {
