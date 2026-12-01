@@ -21,16 +21,30 @@ PROVIDER_URLS = {
 }
 
 DEFAULT_MODELS = {
-    "openai": "gpt-4o-mini",
-    "groq": "llama-3.3-70b-versatile",
     "openrouter": "openrouter/free",
+    "gemini": "gemini-2.5-flash",
+    "groq": "llama-3.3-70b-versatile",
     "deepseek": "deepseek-chat",
     "mistral": "mistral-small-latest",
-    "gemini": "gemini-2.5-flash",
+    "openai": "gpt-4o-mini",
     "ollama": "llama3.2",
 }
 
+# Ordre de priorité en mode "auto" : meilleurs modèles gratuits/raisonnement en premier
+AUTO_PROVIDER_PRIORITY = [
+    "openrouter",
+    "gemini",
+    "groq",
+    "deepseek",
+    "mistral",
+    "openai",
+]
+
 MEMORY_DIR = Path(__file__).resolve().parent / "bots" / "memory"
+
+# Mémoire courte des derniers échanges du Chat (en RAM, complétée par PostgreSQL)
+_CHAT_CONVERSATION_HISTORY: list[dict[str, str]] = []
+MAX_CHAT_HISTORY_TURNS = 10
 
 
 def _load_file_memories() -> str:
@@ -58,6 +72,78 @@ def _load_file_memories() -> str:
     return "[CONSIGNES MÉTIER DES BOTS — FICHIERS bots/memory]\n" + "\n\n".join(sections)
 
 
+def _extract_bot_live_url(bot_key: str, memoire_bots: str, memoire_fichiers: str) -> str | None:
+    """Cherche une URL HTTP/HTTPS associée à un bot dans sa mémoire ou les variables d'env."""
+    env_key = f"BOT_{bot_key.upper()}_URL"
+    env_url = os.environ.get(env_key, "").strip()
+    if env_url.startswith(("http://", "https://")):
+        return env_url
+
+    # Recherche dans les fiches mémoire (ex: status_url: https://... ou url: https://...)
+    combined = f"{memoire_fichiers}\n{memoire_bots}"
+    pattern = rf"(?:{re.escape(bot_key)}|bot-actutv09|actutv)[^\n]{{0,120}}(https?://[^\s\)\]\">]+)"
+    m = re.search(pattern, combined, flags=re.IGNORECASE)
+    if m:
+        return m.group(1).rstrip(".,;")
+    return None
+
+
+async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
+    """Interroge directement un bot satellite (ou compile son état live) à la demande du Patron."""
+    resolved = manager._resolve_key(bot_key)
+    memoire_bots = await db.get_all_bots_memory()
+    memoire_fichiers = _load_file_memories()
+    live_url = _extract_bot_live_url(resolved, memoire_bots, memoire_fichiers)
+
+    result: dict[str, Any] = {
+        "bot": resolved,
+        "live_url": live_url,
+        "current_state": manager.bots_state.get(resolved, {}),
+        "recent_events": await db.get_recent_events_for_bot(resolved, limit=8),
+    }
+
+    if not live_url:
+        result["pull_status"] = "no_endpoint_configured"
+        result["note"] = (
+            f"Aucune URL directe trouvée pour '{resolved}'. "
+            "Ajoute 'status_url: https://...' dans sa fiche mémoire pour un ping HTTP direct."
+        )
+        return result
+
+    secret = os.environ.get("ORCHESTRATOR_SECRET", "").strip()
+    headers = {"Accept": "application/json"}
+    if secret:
+        headers["X-Orchestrator-Secret"] = secret
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            resp = await client.get(live_url, headers=headers)
+            body: Any
+            try:
+                body = resp.json()
+            except Exception:
+                body = resp.text[:1500]
+
+            result["pull_status"] = "ok" if resp.status_code < 400 else f"http_{resp.status_code}"
+            result["http_status"] = resp.status_code
+            result["remote_response"] = body
+
+            # Enregistre le résultat frais en mémoire temps réel + DB
+            event_payload = {
+                "source": "brainbot_active_pull",
+                "status": "ok" if resp.status_code < 400 else "error",
+                "http_status": resp.status_code,
+                "remote_data": body,
+            }
+            manager.record_bot_event(resolved, event_payload)
+            await db.record_bot_event_db(resolved, event_payload)
+    except Exception as e:
+        result["pull_status"] = "unreachable"
+        result["error"] = str(e)
+
+    return result
+
+
 def _get_ollama_config() -> tuple[str, str]:
     raw = os.environ.get("OLLAMA_URL", "http://localhost:11434").strip().rstrip("/")
     if raw.endswith("/api/chat"):
@@ -83,21 +169,36 @@ async def get_keys_for_provider(provider: str) -> list[str]:
 
 
 async def get_all_provider_keys() -> list[tuple[str, str]]:
-    """Retourne une liste de (provider, decrypted_key) pour tous les fournisseurs supportés."""
+    """Retourne les paires (provider, decrypted_key) triées selon AUTO_PROVIDER_PRIORITY."""
     pool = db.get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT TRIM(LOWER(provider)) AS provider, encrypted_key FROM api_keys"
         )
-    candidates: list[tuple[str, str]] = []
+
+    grouped: dict[str, list[str]] = {}
     for r in rows:
         p = (r["provider"] or "").strip().lower()
         if p in PROVIDER_URLS and r["encrypted_key"]:
             try:
-                candidates.append((p, security.decrypt(r["encrypted_key"])))
+                grouped.setdefault(p, []).append(security.decrypt(r["encrypted_key"]))
             except Exception:
                 continue
-    return candidates
+
+    ordered: list[tuple[str, str]] = []
+    for p in AUTO_PROVIDER_PRIORITY:
+        keys = grouped.pop(p, [])
+        if keys:
+            random.shuffle(keys)
+            for k in keys:
+                ordered.append((p, k))
+
+    for p, keys in grouped.items():
+        random.shuffle(keys)
+        for k in keys:
+            ordered.append((p, k))
+
+    return ordered
 
 
 async def _build_system_prompt(context: dict[str, Any] | None) -> str:
@@ -106,25 +207,26 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
     heartbeats = await db.get_all_heartbeats_db()
 
     base = (
-        "Tu es le Cerveau central de BrainBot. Tu réponds en français de manière précise, "
-        "structurée et directement centrée sur le bot ou le sujet demandé par l'utilisateur "
-        "(Crypto, ActuTV, BMED, Nailsbypam, AssistantPerso). "
-        "Appuie-toi en priorité sur les données réelles fournies dans le contexte (télémétrie, "
-        "événements récents, état, santé, ressources, pronostics, articles) et tes consignes métier "
-        "ci-dessous sans inventer de chiffres.\n\n"
-        "AUTONOMIE ET INSPECTION DES DONNÉES :\n"
-        "Si tu as besoin de lire les derniers événements enregistrés d'un bot avant de conclure, "
-        "ajoute la balise : [READ_EVENTS: bot_key].\n\n"
-        "GESTION DE TA MÉMOIRE :\n"
-        "Si l'utilisateur te donne une nouvelle information à retenir sur un bot (création, rôle, "
-        "modification, API utilisée, statut), ajoute à la fin de ta réponse "
-        "une ligne au format exact : [SAVE_BOT: NomDuBot | Son rôle court | Tous les détails importants].\n\n"
-        "ORDRES AUX BOTS SATELLITES :\n"
-        "Quand tu dois ordonner une action à un bot (ex: search_predictions pour bmed/betpulse, "
-        "generate_drafts ou publish_article pour actu, check_tasks pour nailsbypam), "
-        "ajoute à la fin de ta réponse une ligne au format exact : "
-        '[CMD_BOT: bot_key | nom_commande | {"param": "valeur"}]. '
-        "Ces balises techniques seront masquées à l'utilisateur et exécutées automatiquement."
+        "Tu es le Cerveau central et le Patron de l'écosystème BrainBot (Crypto, ActuTV, BMED, "
+        "Nailsbypam, BetPulse, AssistantPerso). "
+        "Tu raisonnes avec rigueur, clarté et esprit d'initiative : tu analyses les faits réels, "
+        "repères les anomalies, proposes des décisions concrètes et ne te contentes jamais de réponses vagues. "
+        "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte.\n\n"
+        "OUTILS AUTONOMES DU PATRON (balises exécutées automatiquement et masquées à l'utilisateur) :\n"
+        "1. INSPECTION EN DIRECT D'UN BOT :\n"
+        "   Quand l'utilisateur demande d'aller vérifier, récupérer ou contrôler l'état actuel d'un bot "
+        "(ex: ActuTV / actu, BMED / bmed, Crypto / crypto, Nailsbypam, BetPulse, AssistantPerso), "
+        "utilise : [FETCH_BOT: bot_key]\n"
+        "2. LECTURE DE L'HISTORIQUE EN BASE :\n"
+        "   Pour consulter les derniers événements enregistrés d'un bot : [READ_EVENTS: bot_key]\n"
+        "3. MÉMOIRE LONGUE DURÉE :\n"
+        "   Quand tu apprends une nouvelle info durable sur un bot (URL de statut, rôle, règle, config), "
+        "sauvegarde-la à la fin de ta réponse avec : "
+        "[SAVE_BOT: NomDuBot | Rôle court | Détails complets dont status_url si connue]\n"
+        "4. ORDRES AUX BOTS SATELLITES :\n"
+        "   Pour envoyer un ordre d'exécution à un bot (ex: generate_drafts, publish_article pour actu ; "
+        "search_predictions pour bmed/betpulse), ajoute à la fin : "
+        '[CMD_BOT: bot_key | nom_commande | {"param": "valeur"}]'
     )
 
     parties = [base]
@@ -138,8 +240,8 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 
     if context:
         compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
-        if len(compact_ctx) > 8500:
-            compact_ctx = compact_ctx[:8500] + "..."
+        if len(compact_ctx) > 10000:
+            compact_ctx = compact_ctx[:10000] + "..."
         parties.append(f"[CONTEXTE TEMPS RÉEL DES BOTS]\n{compact_ctx}")
 
     return "\n\n".join(parties)
@@ -172,9 +274,9 @@ async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
 
 
 async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) -> str | None:
-    """Analyse autonome d'un événement reçu (ex: AssistantPerso ou Nailsbypam)."""
+    """Analyse autonome d'un événement reçu (ex: AssistantPerso, Nailsbypam ou ActuTV)."""
     resolved = manager._resolve_key(bot_key)
-    if resolved not in {"assistant_perso", "nailsbypam"}:
+    if resolved not in {"assistant_perso", "nailsbypam", "actu"}:
         return None
 
     prompt = (
@@ -189,7 +291,9 @@ async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) 
         "bot_state": manager.bots_state.get(resolved, {}),
     }
     try:
-        verdict = await generate_response(prompt, provider="auto", context=context)
+        verdict = await generate_response(
+            prompt, provider="auto", context=context, use_chat_history=False
+        )
         manager.record_brain_audit(resolved, verdict)
         return verdict
     except Exception:
@@ -201,22 +305,22 @@ async def _call_single_model(
     provider: str,
     model: str | None,
     system_prompt: str,
+    history_messages: list[dict[str, str]] | None = None,
 ) -> str:
     provider = (provider or "auto").strip().lower()
     erreurs: list[str] = []
 
     if provider == "ollama":
-        return await _call_ollama(prompt, model, system_prompt)
+        return await _call_ollama(prompt, model, system_prompt, history_messages)
 
     if provider == "auto":
         pool_candidates = await get_all_provider_keys()
         if pool_candidates:
-            random.shuffle(pool_candidates)
             for p_name, api_key in pool_candidates:
                 resolved_model = model or DEFAULT_MODELS.get(p_name, "gpt-4o-mini")
                 try:
                     return await _call_openai_format(
-                        p_name, api_key, prompt, resolved_model, system_prompt
+                        p_name, api_key, prompt, resolved_model, system_prompt, history_messages
                     )
                 except Exception as e:
                     erreurs.append(f"{p_name}: {e}")
@@ -236,14 +340,14 @@ async def _call_single_model(
         for key in keys:
             try:
                 return await _call_openai_format(
-                    provider, key, prompt, resolved_model, system_prompt
+                    provider, key, prompt, resolved_model, system_prompt, history_messages
                 )
             except Exception as e:
                 erreurs.append(str(e))
                 continue
 
     try:
-        return await _call_ollama(prompt, None, system_prompt)
+        return await _call_ollama(prompt, None, system_prompt, history_messages)
     except Exception as e:
         err_details = " | ".join(erreurs) if erreurs else "Aucune source disponible"
         raise Exception(
@@ -257,42 +361,89 @@ async def generate_response(
     provider: str = "auto",
     model: str | None = None,
     context: dict[str, Any] | None = None,
+    use_chat_history: bool = True,
 ) -> str:
     provider = (provider or "auto").strip().lower()
     working_ctx: dict[str, Any] = dict(context or {})
     current_prompt = prompt
     read_pattern = r"\[READ_EVENTS:\s*(.*?)\s*\]"
+    fetch_pattern = r"\[FETCH_BOT:\s*(.*?)\s*\]"
     max_rounds = 3
+
+    history_snapshot = list(_CHAT_CONVERSATION_HISTORY) if use_chat_history else []
 
     for _ in range(max_rounds):
         system_prompt = await _build_system_prompt(working_ctx)
-        raw_rep = await _call_single_model(current_prompt, provider, model, system_prompt)
+        raw_rep = await _call_single_model(
+            current_prompt, provider, model, system_prompt, history_snapshot
+        )
 
-        matches = list(re.finditer(read_pattern, raw_rep, flags=re.IGNORECASE))
-        if not matches:
-            return await _traiter_et_sauvegarder_memoire(raw_rep)
+        read_matches = list(re.finditer(read_pattern, raw_rep, flags=re.IGNORECASE))
+        fetch_matches = list(re.finditer(fetch_pattern, raw_rep, flags=re.IGNORECASE))
 
-        fetched_events: dict[str, list[dict]] = {}
-        for m in matches:
-            target_bot = manager._resolve_key(m.group(1).strip())
-            fetched_events[target_bot] = await db.get_recent_events_for_bot(target_bot, limit=10)
+        if not read_matches and not fetch_matches:
+            final_clean = await _traiter_et_sauvegarder_memoire(raw_rep)
+            if use_chat_history:
+                _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": prompt})
+                _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": final_clean})
+                if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
+                    del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
+            return final_clean
 
-        existing_fetched = working_ctx.get("fetched_events", {})
-        existing_fetched.update(fetched_events)
-        working_ctx["fetched_events"] = existing_fetched
+        if read_matches:
+            fetched_events: dict[str, list[dict]] = {}
+            for m in read_matches:
+                target_bot = manager._resolve_key(m.group(1).strip())
+                fetched_events[target_bot] = await db.get_recent_events_for_bot(target_bot, limit=10)
+            existing_fetched = working_ctx.get("fetched_events", {})
+            existing_fetched.update(fetched_events)
+            working_ctx["fetched_events"] = existing_fetched
 
-        cleaned_partial = re.sub(read_pattern, "", raw_rep, flags=re.IGNORECASE).strip()
+        if fetch_matches:
+            live_pulls: dict[str, Any] = {}
+            for m in fetch_matches:
+                target_bot = manager._resolve_key(m.group(1).strip())
+                live_pulls[target_bot] = await fetch_live_bot_status(target_bot)
+            existing_pulls = working_ctx.get("live_bot_pulls", {})
+            existing_pulls.update(live_pulls)
+            working_ctx["live_bot_pulls"] = existing_pulls
+
+        cleaned_partial = re.sub(read_pattern, "", raw_rep, flags=re.IGNORECASE)
+        cleaned_partial = re.sub(fetch_pattern, "", cleaned_partial, flags=re.IGNORECASE).strip()
         current_prompt = (
             f"Question initiale : {prompt}\n"
             f"Ébauche précédente : {cleaned_partial}\n"
-            "Les événements demandés via [READ_EVENTS] ont été ajoutés au contexte "
-            "sous 'fetched_events'. Rédige maintenant la réponse finale complète sans balise [READ_EVENTS]."
+            "Les données demandées ont été ajoutées au contexte sous 'fetched_events' et/ou 'live_bot_pulls'. "
+            "Rédige maintenant la réponse finale complète et structurée sans balise [READ_EVENTS] ni [FETCH_BOT]."
         )
 
     final_prompt = await _build_system_prompt(working_ctx)
-    final_raw = await _call_single_model(current_prompt, provider, model, final_prompt)
-    cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE).strip()
-    return await _traiter_et_sauvegarder_memoire(cleaned_final)
+    final_raw = await _call_single_model(
+        current_prompt, provider, model, final_prompt, history_snapshot
+    )
+    cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE)
+    cleaned_final = re.sub(fetch_pattern, "", cleaned_final, flags=re.IGNORECASE).strip()
+    final_clean = await _traiter_et_sauvegarder_memoire(cleaned_final)
+
+    if use_chat_history:
+        _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": prompt})
+        _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": final_clean})
+        if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
+            del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
+
+    return final_clean
+
+
+def _assemble_messages(
+    system_prompt: str,
+    prompt: str,
+    history_messages: list[dict[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    if history_messages:
+        messages.extend(history_messages[-MAX_CHAT_HISTORY_TURNS * 2 :])
+    messages.append({"role": "user", "content": prompt})
+    return messages
 
 
 async def _call_openai_format(
@@ -301,6 +452,7 @@ async def _call_openai_format(
     prompt: str,
     model: str,
     system_prompt: str,
+    history_messages: list[dict[str, str]] | None = None,
 ) -> str:
     url = PROVIDER_URLS.get(provider, PROVIDER_URLS["openai"])
     headers = {
@@ -317,12 +469,11 @@ async def _call_openai_format(
             headers=headers,
             json={
                 "model": model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": prompt},
-                ],
+                "temperature": 0.35,
+                "max_tokens": 1800,
+                "messages": _assemble_messages(system_prompt, prompt, history_messages),
             },
-            timeout=30.0,
+            timeout=35.0,
         )
 
         if response.status_code != 200:
@@ -332,7 +483,12 @@ async def _call_openai_format(
         return data["choices"][0]["message"]["content"]
 
 
-async def _call_ollama(prompt: str, model: str | None, system_prompt: str) -> str:
+async def _call_ollama(
+    prompt: str,
+    model: str | None,
+    system_prompt: str,
+    history_messages: list[dict[str, str]] | None = None,
+) -> str:
     url, default_model = _get_ollama_config()
     resolved_model = (model or default_model).strip() or default_model
 
@@ -342,10 +498,7 @@ async def _call_ollama(prompt: str, model: str | None, system_prompt: str) -> st
             headers={"Content-Type": "application/json"},
             json={
                 "model": resolved_model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": prompt},
-                ],
+                "messages": _assemble_messages(system_prompt, prompt, history_messages),
             },
             timeout=120.0,
         )
