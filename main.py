@@ -1,10 +1,11 @@
 import asyncio
 import json
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -16,6 +17,22 @@ from bots.crypto import router as crypto_router
 from bots.registry import manager
 
 SESSION_COOKIE = "cerveau_session"
+ORCHESTRATOR_SECRET = os.getenv("ORCHESTRATOR_SECRET", "").strip()
+
+
+def _verify_orchestrator_secret(
+    authorization: Optional[str] = Header(default=None),
+    x_orchestrator_secret: Optional[str] = Header(default=None),
+) -> None:
+    if not ORCHESTRATOR_SECRET:
+        return
+    token = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    elif x_orchestrator_secret:
+        token = x_orchestrator_secret.strip()
+    if token != ORCHESTRATOR_SECRET:
+        raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
 
 
 async def _autonomous_watchdog_loop():
@@ -88,7 +105,7 @@ async def lifespan(app):
             await db.upsert_heartbeat_db(
                 bot_key,
                 status=str(latest.get("status", "OK")).upper(),
-                summary=str(latest.get("summary") or latest.get("type") or "Événement récent"),
+                summary=str(latest.get("summary") or latest.get("message") or latest.get("type") or "Événement récent"),
                 metrics=latest if isinstance(latest, dict) else {},
             )
     watchdog_task = asyncio.create_task(_autonomous_watchdog_loop())
@@ -400,47 +417,72 @@ async def request_key(provider: str):
         return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider}'."}
 
 
-class BotEventBody(BaseModel):
-    status: Optional[str] = "OK"
-    summary: Optional[str] = ""
-    error: Optional[str] = None
-    data: dict = {}
+class BotReportBody(BaseModel):
+    bot: str
+    status: str = "ok"
+    message: str = ""
+    details: dict = {}
+    timestamp: Optional[str] = None
+
+
+async def _ingest_bot_report(bot_name: str, payload: dict) -> str:
+    resolved_key = manager._resolve_key(bot_name)
+    normalized_payload = dict(payload)
+    if normalized_payload.get("message") and not normalized_payload.get("summary"):
+        normalized_payload["summary"] = normalized_payload["message"]
+    if str(normalized_payload.get("status", "")).lower() == "error" and not normalized_payload.get("error"):
+        normalized_payload["error"] = normalized_payload.get("message") or "Erreur signalée par le bot"
+
+    manager.record_bot_event(resolved_key, normalized_payload)
+    await db.record_bot_event_db(resolved_key, normalized_payload)
+
+    hb_status = str(
+        normalized_payload.get("status")
+        or ("ERROR" if normalized_payload.get("error") else "OK")
+    ).upper()
+    hb_summary = str(
+        normalized_payload.get("message")
+        or normalized_payload.get("summary")
+        or normalized_payload.get("type")
+        or f"Rapport reçu ({resolved_key})"
+    )
+    hb_error = normalized_payload.get("error") or normalized_payload.get("last_error")
+    await db.upsert_heartbeat_db(
+        resolved_key,
+        status=hb_status,
+        summary=hb_summary[:300],
+        metrics=normalized_payload,
+        last_error=str(hb_error) if hb_error else None,
+    )
+
+    if resolved_key in {"assistant_perso", "nailsbypam"}:
+        asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, normalized_payload))
+
+    await manager.broadcast({
+        "type": "bot_event",
+        "bot": resolved_key,
+        "data": normalized_payload,
+        "bot_state": manager.bots_state.get(resolved_key, {}),
+        "bots_state": manager.bots_state,
+    })
+    return resolved_key
+
+
+@app.post("/api/report")
+async def receive_bot_report(
+    body: BotReportBody,
+    _=Depends(_verify_orchestrator_secret),
+):
+    payload = body.model_dump()
+    resolved_key = await _ingest_bot_report(body.bot, payload)
+    return {"ok": True, "status": "ok", "bot": resolved_key}
 
 
 @app.post("/api/bots/{bot_name}/event")
 async def bot_generic_event(bot_name: str, request: Request):
     raw_body = await request.json()
     payload = raw_body if isinstance(raw_body, dict) else {"value": raw_body}
-    resolved_key = manager._resolve_key(bot_name)
-    manager.record_bot_event(bot_name, payload)
-    await db.record_bot_event_db(resolved_key, payload)
-
-    hb_status = str(payload.get("status") or ("ERROR" if payload.get("error") else "OK")).upper()
-    hb_summary = str(
-        payload.get("summary")
-        or payload.get("message")
-        or payload.get("type")
-        or f"Événement reçu ({resolved_key})"
-    )
-    hb_error = payload.get("error") or payload.get("last_error")
-    await db.upsert_heartbeat_db(
-        resolved_key,
-        status=hb_status,
-        summary=hb_summary[:300],
-        metrics=payload,
-        last_error=str(hb_error) if hb_error else None,
-    )
-
-    if resolved_key in {"assistant_perso", "nailsbypam"}:
-        asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, payload))
-
-    await manager.broadcast({
-        "type": "bot_event",
-        "bot": resolved_key,
-        "data": payload,
-        "bot_state": manager.bots_state.get(resolved_key, {}),
-        "bots_state": manager.bots_state,
-    })
+    resolved_key = await _ingest_bot_report(bot_name, payload)
     return {"status": "ok", "bot": resolved_key}
 
 
