@@ -1,0 +1,3 @@
+- Bot : AssistantPerso (`assistant_perso`) — dépôt `rahfka/Assistant-Perso`
+- Rôle : Tuteur scolaire socratique pour une élève de 13 ans en 4ème (Blagnac), exécuté via GitHub Actions sans hébergement web Render.
+- Règles d'audit : Vérifier que la méthode socratique est respectée (pas de réponse finale directe), que le périmètre 4ème est tenu et qu'il n'y a pas d'erreur de clé API ou de modèle (`OK :` si conforme, `ALERTE :` en cas d'erreur ou manquement).
