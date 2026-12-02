@@ -168,6 +168,8 @@ def _get_ollama_config() -> tuple[str, str]:
 
 async def get_keys_for_provider(provider: str) -> list[str]:
     pool = db.get_pool()
+    if pool is None:
+        return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1",
@@ -185,6 +187,8 @@ async def get_keys_for_provider(provider: str) -> list[str]:
 async def get_all_provider_keys() -> list[tuple[str, str]]:
     """Retourne les paires (provider, decrypted_key) triées selon AUTO_PROVIDER_PRIORITY."""
     pool = db.get_pool()
+    if pool is None:
+        return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT TRIM(LOWER(provider)) AS provider, encrypted_key FROM api_keys"
