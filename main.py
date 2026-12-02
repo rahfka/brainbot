@@ -20,6 +20,16 @@ SESSION_COOKIE = "cerveau_session"
 ORCHESTRATOR_SECRET = os.getenv("ORCHESTRATOR_SECRET", "").strip()
 
 
+def _should_use_secure_cookie(request: Request) -> bool:
+    env_val = os.getenv("COOKIE_SECURE", "").strip().lower()
+    if env_val in {"1", "true", "yes"}:
+        return True
+    if env_val in {"0", "false", "no"}:
+        return False
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").strip().lower()
+    return forwarded_proto == "https" or request.url.scheme == "https"
+
+
 def _verify_orchestrator_secret(
     authorization: Optional[str] = Header(default=None),
     x_orchestrator_secret: Optional[str] = Header(default=None),
@@ -179,7 +189,7 @@ async def auth_status(request: Request):
 
 
 @app.post("/api/auth/setup")
-async def auth_setup(body: LoginBody, response: Response):
+async def auth_setup(body: LoginBody, request: Request, response: Response):
     pool = db.get_pool()
     async with pool.acquire() as conn:
         existing = await conn.fetchrow("SELECT value FROM app_config WHERE key = 'password_hash'")
@@ -189,13 +199,18 @@ async def auth_setup(body: LoginBody, response: Response):
         await conn.execute("INSERT INTO app_config (key, value) VALUES ('password_hash', $1)", hashed)
     token = security.create_session()
     response.set_cookie(
-        SESSION_COOKIE, token, httponly=True, samesite="strict", secure=True, max_age=60 * 60 * 24 * 30
+        SESSION_COOKIE,
+        token,
+        httponly=True,
+        samesite="strict",
+        secure=_should_use_secure_cookie(request),
+        max_age=60 * 60 * 24 * 30,
     )
     return {"ok": True}
 
 
 @app.post("/api/auth/login")
-async def auth_login(body: LoginBody, response: Response):
+async def auth_login(body: LoginBody, request: Request, response: Response):
     pool = db.get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow("SELECT value FROM app_config WHERE key = 'password_hash'")
@@ -205,7 +220,12 @@ async def auth_login(body: LoginBody, response: Response):
         raise HTTPException(401, "Mot de passe incorrect")
     token = security.create_session()
     response.set_cookie(
-        SESSION_COOKIE, token, httponly=True, samesite="strict", secure=True, max_age=60 * 60 * 24 * 30
+        SESSION_COOKIE,
+        token,
+        httponly=True,
+        samesite="strict",
+        secure=_should_use_secure_cookie(request),
+        max_age=60 * 60 * 24 * 30,
     )
     return {"ok": True}
 
@@ -313,7 +333,7 @@ class BotControlBody(BaseModel):
 
 
 @app.post("/api/bots/control")
-async def control_bot(body: BotControlBody):
+async def control_bot(body: BotControlBody, _=Depends(require_auth)):
     updated = manager.set_bot_control(body.bot, body.active)
     await manager.broadcast({
         "type": "brain_bot_control",
@@ -331,7 +351,7 @@ class BotCommandBody(BaseModel):
 
 
 @app.post("/api/bots/{bot_name}/command")
-async def send_bot_command(bot_name: str, body: BotCommandBody):
+async def send_bot_command(bot_name: str, body: BotCommandBody, _=Depends(require_auth)):
     resolved_key = manager._resolve_key(bot_name)
     cmd = manager.enqueue_command(resolved_key, body.command, body.params, source="dashboard")
     await manager.broadcast({
