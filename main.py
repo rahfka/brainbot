@@ -19,6 +19,9 @@ from bots.registry import manager
 SESSION_COOKIE = "cerveau_session"
 ORCHESTRATOR_SECRET = os.getenv("ORCHESTRATOR_SECRET", "").strip()
 
+WATCHED_BOTS = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
+LLM_ANALYZED_BOTS = {"assistant_perso", "nailsbypam", "actu", "bmed", "crypto"}
+
 
 def _should_use_secure_cookie(request: Request) -> bool:
     env_val = os.getenv("COOKIE_SECURE", "").strip().lower()
@@ -46,24 +49,24 @@ def _verify_orchestrator_secret(
 
 
 async def _autonomous_watchdog_loop():
-    """Tâche de fond autonome du Cerveau : contrôle périodique de Nailsbypam et AssistantPerso."""
+    """Surveille les 5 satellites avec un seuil de silence par bot."""
     while True:
         try:
-            await asyncio.sleep(300)  # Toutes les 5 minutes
-            nails = manager.bots_state.get("nailsbypam", {})
-            if nails.get("active"):
-                last_seen = nails.get("last_seen")
+            await asyncio.sleep(300)
+            for bot_key in WATCHED_BOTS:
+                state = manager.bots_state.get(bot_key, {})
+                if not state.get("active"):
+                    continue
+                last_seen = state.get("last_seen")
+                threshold = db.SILENCE_THRESHOLDS_MIN.get(bot_key, 30)
                 if not last_seen:
                     cmd = manager.enqueue_command(
-                        "nailsbypam",
-                        "check_tasks",
+                        bot_key, "check_tasks",
                         {"reason": "contrôle périodique Cerveau"},
                         source="cerveau_watchdog",
                     )
                     await manager.broadcast({
-                        "type": "bot_command",
-                        "bot": "nailsbypam",
-                        "command": cmd,
+                        "type": "bot_command", "bot": bot_key, "command": cmd,
                     })
                 else:
                     try:
@@ -71,28 +74,25 @@ async def _autonomous_watchdog_loop():
                             tzinfo=timezone.utc
                         )
                         age_min = (datetime.now(timezone.utc) - dt).total_seconds() / 60.0
-                        if age_min > 30:
+                        if age_min > threshold:
                             manager.record_brain_audit(
-                                "nailsbypam",
-                                f"ALERTE : aucune activité de Nailsbypam depuis {int(age_min)} min.",
+                                bot_key,
+                                f"ALERTE : aucune activité de {bot_key} depuis {int(age_min)} min.",
                             )
                             await db.upsert_heartbeat_db(
-                                "nailsbypam",
+                                bot_key,
                                 status="WARNING_SILENCE",
                                 summary=f"Aucune activité depuis {int(age_min)} min",
                                 metrics={"age_minutes": int(age_min)},
-                                last_error=f"Silence > 30 min ({int(age_min)} min)",
+                                last_error=f"Silence > {threshold} min ({int(age_min)} min)",
                             )
                             cmd = manager.enqueue_command(
-                                "nailsbypam",
-                                "check_tasks",
+                                bot_key, "check_tasks",
                                 {"reason": f"inactivité {int(age_min)} min"},
                                 source="cerveau_watchdog",
                             )
                             await manager.broadcast({
-                                "type": "bot_command",
-                                "bot": "nailsbypam",
-                                "command": cmd,
+                                "type": "bot_command", "bot": bot_key, "command": cmd,
                             })
                     except Exception:
                         pass
@@ -199,10 +199,8 @@ async def auth_setup(body: LoginBody, request: Request, response: Response):
         await conn.execute("INSERT INTO app_config (key, value) VALUES ('password_hash', $1)", hashed)
     token = security.create_session()
     response.set_cookie(
-        SESSION_COOKIE,
-        token,
-        httponly=True,
-        samesite="strict",
+        SESSION_COOKIE, token,
+        httponly=True, samesite="strict",
         secure=_should_use_secure_cookie(request),
         max_age=60 * 60 * 24 * 30,
     )
@@ -220,10 +218,8 @@ async def auth_login(body: LoginBody, request: Request, response: Response):
         raise HTTPException(401, "Mot de passe incorrect")
     token = security.create_session()
     response.set_cookie(
-        SESSION_COOKIE,
-        token,
-        httponly=True,
-        samesite="strict",
+        SESSION_COOKIE, token,
+        httponly=True, samesite="strict",
         secure=_should_use_secure_cookie(request),
         max_age=60 * 60 * 24 * 30,
     )
@@ -294,6 +290,78 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
     return {"key": security.decrypt(row["encrypted_key"])}
 
 
+# ---------- Capabilities (droits bot -> provider) ----------
+
+class CapabilityBody(BaseModel):
+    bot_key: str
+    provider: str
+    enabled: bool = True
+
+
+@app.get("/api/vault/capabilities")
+async def list_capabilities(_=Depends(require_auth)):
+    return await db.get_all_bot_capabilities_db()
+
+
+@app.post("/api/vault/capabilities")
+async def upsert_capability(body: CapabilityBody, _=Depends(require_auth)):
+    await db.upsert_bot_capability_db(body.bot_key, body.provider, body.enabled)
+    return {"ok": True, "capability": body.model_dump()}
+
+
+@app.delete("/api/vault/capabilities/{bot_key}/{provider}")
+async def delete_capability(bot_key: str, provider: str, _=Depends(require_auth)):
+    await db.delete_bot_capability_db(bot_key, provider)
+    return {"ok": True}
+
+
+class DelegateBody(BaseModel):
+    provider: str
+    ttl_seconds: int = 900
+    scope: str = "read"
+
+
+@app.post("/api/vault/delegate")
+async def delegate_key(
+    body: DelegateBody,
+    bot: str,
+    _=Depends(_verify_orchestrator_secret),
+):
+    provider_clean = (body.provider or "").strip().lower()
+    if not provider_clean:
+        raise HTTPException(400, "Paramètre 'provider' requis")
+    resolved_bot = manager._resolve_key(bot)
+    allowed = await db.is_bot_capable_db(resolved_bot, provider_clean)
+    if not allowed:
+        raise HTTPException(
+            403,
+            f"Le bot '{resolved_bot}' n'a pas la capability '{provider_clean}'. "
+            f"Ajoute-la via POST /api/vault/capabilities.",
+        )
+    token = security.create_delegation_token(
+        bot_key=resolved_bot,
+        provider=provider_clean,
+        scope=body.scope,
+        ttl_seconds=body.ttl_seconds,
+    )
+    return {
+        "status": "ok",
+        "bot": resolved_bot,
+        "provider": provider_clean,
+        "token": token,
+        "expires_in": body.ttl_seconds,
+        "hint": "Présente ce token à BrainBot qui fera l'appel API à ta place.",
+    }
+
+
+class ProxyCallBody(BaseModel):
+    provider: str
+    url: str
+    method: str = "GET"
+    headers: dict = {}
+    json_body: Optional[dict] = None
+
+
 # ---------- Bots & Contrôle Cerveau ----------
 
 @app.get("/api/bots")
@@ -307,9 +375,11 @@ async def list_bots():
 @app.get("/api/bots/telemetry")
 async def get_bots_telemetry():
     heartbeats = await db.get_all_heartbeats_db()
+    caps = await db.get_all_bot_capabilities_db()
     return {
         "heartbeats": heartbeats,
         "bots_state": manager.bots_state,
+        "capabilities": caps,
     }
 
 
@@ -320,10 +390,12 @@ async def get_bot_detail(bot_name: str):
     state = manager.bots_state.get(key)
     if not spec and not state:
         raise HTTPException(404, "Bot introuvable")
+    caps = await db.get_bot_capabilities_db(key)
     return {
         "key": key,
         "catalog": spec or {},
         "state": state or {},
+        "capabilities": caps,
     }
 
 
@@ -355,9 +427,7 @@ async def send_bot_command(bot_name: str, body: BotCommandBody, _=Depends(requir
     resolved_key = manager._resolve_key(bot_name)
     cmd = manager.enqueue_command(resolved_key, body.command, body.params, source="dashboard")
     await manager.broadcast({
-        "type": "bot_command",
-        "bot": resolved_key,
-        "command": cmd,
+        "type": "bot_command", "bot": resolved_key, "command": cmd,
     })
     return {"status": "ok", "bot": resolved_key, "command": cmd}
 
@@ -398,9 +468,7 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
     context = await _build_runtime_context()
     try:
         response = await llm_manager.generate_response(
-            body.prompt,
-            provider=provider,
-            context=context,
+            body.prompt, provider=provider, context=context,
         )
         return {"response": response, "provider": provider}
     except Exception as e:
@@ -413,14 +481,14 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
     context = await _build_runtime_context()
     try:
         response = await llm_manager.generate_response(
-            body.prompt,
-            provider=provider,
-            context=context,
+            body.prompt, provider=provider, context=context,
         )
         return {"response": response, "provider": provider}
     except Exception as e:
         return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
 
+
+# ---------- Requête de clé (legacy + capabilities) ----------
 
 @app.get("/api/bots/request-key")
 async def request_key(
@@ -431,6 +499,16 @@ async def request_key(
     provider_clean = (provider or "").strip().lower()
     if not provider_clean:
         return {"status": "error", "message": "Paramètre 'provider' requis."}
+
+    resolved_bot = manager._resolve_key(bot) if bot else ""
+    if resolved_bot:
+        allowed = await db.is_bot_capable_db(resolved_bot, provider_clean)
+        if not allowed:
+            return {
+                "status": "error",
+                "message": f"Le bot '{resolved_bot}' n'a pas la capability '{provider_clean}'.",
+            }
+
     pool = db.get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
@@ -439,10 +517,9 @@ async def request_key(
         )
     if row:
         decrypted = security.decrypt(row["encrypted_key"])
-        if bot:
-            resolved = manager._resolve_key(bot)
+        if resolved_bot:
             await db.upsert_heartbeat_db(
-                resolved,
+                resolved_bot,
                 status="OK",
                 summary=f"Clé API fournie ({provider_clean})",
                 metrics={"provider": provider_clean},
@@ -451,9 +528,12 @@ async def request_key(
     return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider_clean}'."}
 
 
+# ---------- Réception des rapports satellite ----------
+
 class BotReportBody(BaseModel):
     bot: str
     status: str = "ok"
+    active: Optional[bool] = None
     message: str = ""
     details: dict = {}
     timestamp: Optional[str] = None
@@ -489,7 +569,7 @@ async def _ingest_bot_report(bot_name: str, payload: dict) -> str:
         last_error=str(hb_error) if hb_error else None,
     )
 
-    if resolved_key in {"assistant_perso", "nailsbypam", "actu"}:
+    if resolved_key in LLM_ANALYZED_BOTS:
         asyncio.create_task(llm_manager.analyze_bot_event_autonomously(resolved_key, normalized_payload))
 
     await manager.broadcast({
@@ -566,8 +646,7 @@ async def delete_bot_memory(bot_name: str, _=Depends(require_auth)):
 
 # ---------- WebSocket (Temps réel global) ----------
 
-@app.websocket("/ws/crypto")
-async def websocket_endpoint(websocket: WebSocket):
+async def _ws_handler(websocket: WebSocket):
     await manager.connect(websocket)
     try:
         while True:
@@ -592,3 +671,13 @@ async def websocket_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
     except Exception:
         manager.disconnect(websocket)
+
+
+@app.websocket("/ws/crypto")
+async def websocket_crypto(websocket: WebSocket):
+    await _ws_handler(websocket)
+
+
+@app.websocket("/ws/planets")
+async def websocket_planets(websocket: WebSocket):
+    await _ws_handler(websocket)
