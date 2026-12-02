@@ -1,14 +1,18 @@
 import base64
 import hashlib
 import os
+import time
 from typing import Optional
 
 import bcrypt
 from cryptography.fernet import Fernet
-from itsdangerous import URLSafeTimedSerializer
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 _fernet: Optional[Fernet] = None
 _serializer: Optional[URLSafeTimedSerializer] = None
+
+DELEGATION_SALT = "delegation"
+DELEGATION_DEFAULT_TTL = 900  # 15 minutes
 
 
 def init_fernet() -> None:
@@ -60,3 +64,47 @@ def create_session() -> str:
 
 def verify_session(token: str) -> None:
     _require_serializer().loads(token, max_age=60 * 60 * 24 * 30)
+
+
+# ---------- Délégation de clés API (jetons éphémères) ----------
+
+def create_delegation_token(
+    bot_key: str,
+    provider: str,
+    scope: str = "read",
+    ttl_seconds: int = DELEGATION_DEFAULT_TTL,
+) -> str:
+    """
+    Génère un JWT-like signé, court, donnant au satellite `bot_key`
+    le droit d'utiliser le provider `provider` pendant `ttl_seconds`.
+    Le satellite ne voit JAMAIS la clé API réelle, seulement ce jeton.
+    """
+    if ttl_seconds <= 0 or ttl_seconds > 3600:
+        raise ValueError("ttl_seconds doit être entre 1 et 3600 secondes")
+    payload = {
+        "kind": "delegation",
+        "bot": bot_key,
+        "provider": provider.strip().lower(),
+        "scope": scope,
+        "iat": int(time.time()),
+        "exp": int(time.time()) + ttl_seconds,
+    }
+    return _require_serializer().dumps(payload, salt=DELEGATION_SALT)
+
+
+def verify_delegation_token(token: str, max_age: int = DELEGATION_DEFAULT_TTL) -> dict:
+    """
+    Vérifie et décode un jeton de délégation.
+    Lève `BadSignature` / `SignatureExpired` / `ValueError` en cas de problème.
+    """
+    try:
+        data = _require_serializer().loads(token, salt=DELEGATION_SALT, max_age=max_age)
+    except SignatureExpired:
+        raise ValueError("Jeton de délégation expiré")
+    except BadSignature:
+        raise ValueError("Jeton de délégation invalide")
+    if not isinstance(data, dict) or data.get("kind") != "delegation":
+        raise ValueError("Ce n'est pas un jeton de délégation")
+    if not data.get("bot") or not data.get("provider"):
+        raise ValueError("Jeton de délégation incomplet")
+    return data
