@@ -822,47 +822,49 @@
     border: 1px solid rgba(239, 68, 68, 0.4);
   }
 
+  /* MODIF : Zone fixe au-dessus du radar, renouvelée à chaque scan sans défilement continu */
   .report-rotator-viewport {
     position: relative;
-    height: 118px;
-    overflow: hidden;
+    min-height: 118px;
+    max-height: 175px;
+    overflow-y: auto;
     margin-bottom: 10px;
     border-radius: var(--radius-sub);
     background: #06100c;
     border: 1px solid rgba(34, 197, 94, 0.22);
     padding: 6px;
-    touch-action: pan-y;
   }
 
   .report-rotator-track {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    will-change: transform;
+    transform: none !important;
+    animation: none !important;
   }
 
   .report-cycle {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .dyn-filters-viewport {
     position: relative;
     height: 196px;
-    overflow: hidden;
+    overflow-y: auto;
     border-radius: var(--radius-sub);
     background: #06100c;
     border: 1px solid rgba(34, 197, 94, 0.22);
     padding: 6px;
-    touch-action: pan-y;
   }
 
   .dyn-filters-track {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    will-change: transform;
+    transform: none !important;
+    animation: none !important;
   }
 
   .dyn-filters-cycle {
@@ -1008,8 +1010,7 @@
   .grok-kpi-val.warn { color: #fcd34d; }
   .grok-kpi-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
 
-  .grok-sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  @media (max-width: 640px) { .grok-sub-grid { grid-template-columns: 1fr; } }
+  .grok-sub-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
 
   .grok-kv-row { display: flex; justify-content: space-between; font-size: 9px; padding: 4px 0; border-bottom: 1px dashed rgba(34, 197, 94, 0.14); }
   .grok-kv-row:last-child { border-bottom: none; }
@@ -1255,15 +1256,16 @@
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
+            <!-- MODIF : Conteneur fixe au-dessus du radar, mis à jour directement à chaque scan -->
             <div class="report-rotator-viewport" id="report-viewport">
               <div class="report-rotator-track" id="report-track">
                 <div class="report-cycle" id="analysis-report-box">
                   <div class="report-scan-block">
                     <div class="report-scan-head">
-                      <span>[CORE]</span>
+                      <span>[SCAN LIVE]</span>
                       <span>EN ATTENTE</span>
                     </div>
-                    <div class="report-pair-line">En attente de la 1re analyse du bot...</div>
+                    <div class="report-pair-line">En attente du prochain scan des paires actives...</div>
                   </div>
                 </div>
               </div>
@@ -1328,18 +1330,8 @@
             </div>
           </div>
 
+          <!-- MODIF : Bloc LAST SIGNAL · ENTRY / REASON supprimé ; EQUITY · LIVE FEED conservé -->
           <div class="grok-sub-grid">
-            <div class="grok-card">
-              <div class="grok-card-head">
-                <span>LAST SIGNAL · ENTRY / REASON</span>
-                <span class="grok-pill-count" id="trade-status-badge">IDLE</span>
-              </div>
-              <div class="grok-kv-row"><span class="grok-kv-k">pair</span><span class="grok-kv-v" id="tr-pair" style="color:var(--grok-green-bright)">-</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">action</span><span class="grok-kv-v" id="tr-action">-</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">reason</span><span class="grok-kv-v" id="tr-reason">En attente</span></div>
-              <div class="grok-kv-row"><span class="grok-kv-k">balance</span><span class="grok-kv-v" id="tr-bal">$0.00</span></div>
-            </div>
-
             <div class="grok-card">
               <div class="grok-card-head">
                 <span>EQUITY · LIVE FEED</span>
@@ -1422,7 +1414,6 @@
               <span>·</span>
               <span class="grok-live-dot" id="planet-control-status">En attente</span>
             </div>
-            <!-- MODIF 2 : capabilities API en direct -->
             <div class="grok-subline" style="margin-top:4px;gap:6px;">
               <span style="color:var(--grok-muted);">Capabilities API :</span>
               <span id="planet-caps" style="color:var(--grok-green-bright);">-</span>
@@ -1493,9 +1484,27 @@
   </div>
 
 <script>
-
-    let currentSelectedPlanetKey = null;
+  let currentSelectedPlanetKey = null;
   let ws = null;
+
+  // Paires actives autorisées par défaut (mis à jour dynamiquement si un scan fournit une liste explicite)
+  let ALLOWED_ACTIVE_PAIRS = new Set([
+    'BTC/USDC:USDC',
+    'SOL/USDC:USDC',
+    'XRP/USDC:USDC',
+    'XYZ-NVDA/USDC:USDC',
+    'PAXG/USDC:USDC'
+  ]);
+
+  function normalizePairKey(pair) {
+    return String(pair || '').trim().toUpperCase();
+  }
+
+  function isTrackedPair(pair) {
+    const key = normalizePairKey(pair);
+    if (!key) return false;
+    return ALLOWED_ACTIVE_PAIRS.has(key);
+  }
 
   function escapeText(str) {
     return String(str ?? '')
@@ -1598,6 +1607,7 @@
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
     }
   ];
+</script>
 
   const brainBotState = {};
   INITIAL_BOTS_CATALOG.forEach(b => {
