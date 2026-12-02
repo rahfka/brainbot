@@ -42,7 +42,7 @@ AUTO_PROVIDER_PRIORITY = [
 
 MEMORY_DIR = Path(__file__).resolve().parent / "bots" / "memory"
 
-# Mémoire courte des derniers échanges du Chat (en RAM, complétée par PostgreSQL)
+# Mémoire courte des derniers échanges du Chat (en RAM)
 _CHAT_CONVERSATION_HISTORY: list[dict[str, str]] = []
 MAX_CHAT_HISTORY_TURNS = 10
 
@@ -79,7 +79,6 @@ def _extract_bot_live_url(bot_key: str, memoire_bots: str, memoire_fichiers: str
     if env_url.startswith(("http://", "https://")):
         return env_url
 
-    # Recherche dans les fiches mémoire (ex: status_url: https://... ou url: https://...)
     combined = f"{memoire_fichiers}\n{memoire_bots}"
     pattern = rf"(?:{re.escape(bot_key)}|bot-actutv09|actutv)[^\n]{{0,120}}(https?://[^\s\)\]\">]+)"
     m = re.search(pattern, combined, flags=re.IGNORECASE)
@@ -128,7 +127,6 @@ async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
             result["http_status"] = resp.status_code
             result["remote_response"] = body
 
-            # Enregistre le résultat frais en mémoire temps réel + DB
             event_payload = {
                 "source": "brainbot_active_pull",
                 "status": "ok" if resp.status_code < 400 else "error",
@@ -165,7 +163,13 @@ async def get_keys_for_provider(provider: str) -> list[str]:
             "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1",
             provider.strip().lower(),
         )
-    return [security.decrypt(r["encrypted_key"]) for r in rows]
+    keys: list[str] = []
+    for r in rows:
+        try:
+            keys.append(security.decrypt(r["encrypted_key"]))
+        except Exception:
+            continue
+    return keys
 
 
 async def get_all_provider_keys() -> list[tuple[str, str]]:
@@ -225,7 +229,7 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
         "[SAVE_BOT: NomDuBot | Rôle court | Détails complets dont status_url si connue]\n"
         "4. ORDRES AUX BOTS SATELLITES :\n"
         "   Pour envoyer un ordre d'exécution à un bot (ex: generate_drafts, publish_article pour actu ; "
-        "search_predictions pour bmed/betpulse), ajoute à la fin : "
+        "search_predictions pour bmed), ajoute à la fin : "
         '[CMD_BOT: bot_key | nom_commande | {"param": "valeur"}]'
     )
 
@@ -247,6 +251,47 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
     return "\n\n".join(parties)
 
 
+def _extract_and_strip_cmd_bot_tags(text: str) -> tuple[str, list[tuple[str, str, dict[str, Any]]]]:
+    """Extrait proprement les balises [CMD_BOT: bot | cmd | {...}] même avec JSON imbriqué."""
+    decoder = json.JSONDecoder()
+    commands: list[tuple[str, str, dict[str, Any]]] = []
+    spans_to_remove: list[tuple[int, int]] = []
+
+    prefix_pattern = re.compile(r"\[CMD_BOT:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*", flags=re.DOTALL)
+    for m in prefix_pattern.finditer(text):
+        bot_key = m.group(1).strip()
+        cmd_name = m.group(2).strip()
+        json_start = m.end()
+        while json_start < len(text) and text[json_start].isspace():
+            json_start += 1
+        if json_start >= len(text) or text[json_start] != "{":
+            continue
+        try:
+            params, json_end = decoder.raw_decode(text[json_start:])
+            close_idx = text.find("]", json_start + json_end)
+            if close_idx != -1:
+                if not isinstance(params, dict):
+                    params = {"value": params}
+                commands.append((bot_key, cmd_name, params))
+                spans_to_remove.append((m.start(), close_idx + 1))
+        except Exception:
+            continue
+
+    if not spans_to_remove:
+        return text.strip(), commands
+
+    parts: list[str] = []
+    cursor = 0
+    for start, end in sorted(spans_to_remove):
+        if start > cursor:
+            parts.append(text[cursor:start])
+        cursor = max(cursor, end)
+    if cursor < len(text):
+        parts.append(text[cursor:])
+
+    return "".join(parts).strip(), commands
+
+
 async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
     """Détecte [SAVE_BOT: ...] et [CMD_BOT: ...], exécute les actions et nettoie la réponse."""
     save_pattern = r"\[SAVE_BOT:\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\]"
@@ -255,20 +300,14 @@ async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
         await db.upsert_bot_memory(nom, role, details)
     reponse_ia = re.sub(save_pattern, "", reponse_ia, flags=re.DOTALL).strip()
 
-    cmd_pattern = r"\[CMD_BOT:\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(\{.*?\})\s*\]"
-    for match in re.finditer(cmd_pattern, reponse_ia, flags=re.DOTALL):
-        bot_key, command_name, raw_params = (g.strip() for g in match.groups())
-        try:
-            params = json.loads(raw_params)
-        except Exception:
-            params = {"raw": raw_params}
+    reponse_ia, commands = _extract_and_strip_cmd_bot_tags(reponse_ia)
+    for bot_key, command_name, params in commands:
         cmd_obj = manager.enqueue_command(bot_key, command_name, params, source="cerveau_llm")
         await manager.broadcast({
             "type": "bot_command",
             "bot": cmd_obj["bot"],
             "command": cmd_obj,
         })
-    reponse_ia = re.sub(cmd_pattern, "", reponse_ia, flags=re.DOTALL).strip()
 
     return reponse_ia
 
@@ -306,9 +345,11 @@ async def _call_single_model(
     model: str | None,
     system_prompt: str,
     history_messages: list[dict[str, str]] | None = None,
+    failed_keys: set[str] | None = None,
 ) -> str:
     provider = (provider or "auto").strip().lower()
     erreurs: list[str] = []
+    tried = failed_keys if failed_keys is not None else set()
 
     if provider == "ollama":
         return await _call_ollama(prompt, model, system_prompt, history_messages)
@@ -317,12 +358,15 @@ async def _call_single_model(
         pool_candidates = await get_all_provider_keys()
         if pool_candidates:
             for p_name, api_key in pool_candidates:
+                if api_key in tried:
+                    continue
                 resolved_model = model or DEFAULT_MODELS.get(p_name, "gpt-4o-mini")
                 try:
                     return await _call_openai_format(
                         p_name, api_key, prompt, resolved_model, system_prompt, history_messages
                     )
                 except Exception as e:
+                    tried.add(api_key)
                     erreurs.append(f"{p_name}: {e}")
                     continue
         else:
@@ -333,16 +377,19 @@ async def _call_single_model(
 
         if not keys:
             raise Exception(
-                f"Aucune clé API trouvée pour '{provider}'. Ajoute-la via le noyau sur l'accueil."
+                f"Aucune clé API trouvée pour '{provider}'. Ajoute-la via la gestion des clés."
             )
 
         random.shuffle(keys)
         for key in keys:
+            if key in tried:
+                continue
             try:
                 return await _call_openai_format(
                     provider, key, prompt, resolved_model, system_prompt, history_messages
                 )
             except Exception as e:
+                tried.add(key)
                 erreurs.append(str(e))
                 continue
 
@@ -369,13 +416,14 @@ async def generate_response(
     read_pattern = r"\[READ_EVENTS:\s*(.*?)\s*\]"
     fetch_pattern = r"\[FETCH_BOT:\s*(.*?)\s*\]"
     max_rounds = 3
+    failed_keys: set[str] = set()
 
     history_snapshot = list(_CHAT_CONVERSATION_HISTORY) if use_chat_history else []
 
     for _ in range(max_rounds):
         system_prompt = await _build_system_prompt(working_ctx)
         raw_rep = await _call_single_model(
-            current_prompt, provider, model, system_prompt, history_snapshot
+            current_prompt, provider, model, system_prompt, history_snapshot, failed_keys
         )
 
         read_matches = list(re.finditer(read_pattern, raw_rep, flags=re.IGNORECASE))
@@ -419,7 +467,7 @@ async def generate_response(
 
     final_prompt = await _build_system_prompt(working_ctx)
     final_raw = await _call_single_model(
-        current_prompt, provider, model, final_prompt, history_snapshot
+        current_prompt, provider, model, final_prompt, history_snapshot, failed_keys
     )
     cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE)
     cleaned_final = re.sub(fetch_pattern, "", cleaned_final, flags=re.IGNORECASE).strip()
