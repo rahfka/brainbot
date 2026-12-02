@@ -293,6 +293,8 @@ def _serialize_key(row):
 @app.get("/api/keys")
 async def list_keys(_=Depends(require_auth)):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT id, provider, label, created_at FROM api_keys ORDER BY provider, created_at DESC"
@@ -303,12 +305,22 @@ async def list_keys(_=Depends(require_auth)):
 @app.post("/api/keys")
 async def add_key(body: KeyBody, _=Depends(require_auth)):
     pool = db.get_pool()
-    encrypted = security.encrypt(body.key)
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
+    provider_clean = (body.provider or "").strip().lower()
+    label_clean = (body.label or "").strip()
+    raw_key = (body.key or "").strip()
+    if not provider_clean or not raw_key:
+        raise HTTPException(400, "Le fournisseur et la clé API sont requis.")
+    try:
+        encrypted = security.encrypt(raw_key)
+    except Exception as e:
+        raise HTTPException(500, f"Erreur de chiffrement de la clé : {e}")
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
             "INSERT INTO api_keys (provider, label, encrypted_key) VALUES ($1, $2, $3) "
             "RETURNING id, provider, label, created_at",
-            body.provider.strip().lower(), body.label, encrypted,
+            provider_clean, label_clean, encrypted,
         )
     return _serialize_key(row)
 
@@ -316,6 +328,8 @@ async def add_key(body: KeyBody, _=Depends(require_auth)):
 @app.delete("/api/keys/{key_id}")
 async def delete_key(key_id: int, _=Depends(require_auth)):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         await conn.execute("DELETE FROM api_keys WHERE id = $1", key_id)
     return {"ok": True}
@@ -324,6 +338,8 @@ async def delete_key(key_id: int, _=Depends(require_auth)):
 @app.get("/api/keys/{key_id}/reveal")
 async def reveal_key(key_id: int, _=Depends(require_auth)):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         row = await conn.fetchrow("SELECT encrypted_key FROM api_keys WHERE id = $1", key_id)
     if not row:
@@ -529,44 +545,93 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
         return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
 
 
-# ---------- Requête de clé (legacy + capabilities) ----------
+# ---------- Requête de clé (GET & POST + capabilities + fallback) ----------
+
+class BotRequestKeyBody(BaseModel):
+    provider: Optional[str] = None
+    bot: Optional[str] = None
+    bot_key: Optional[str] = None
+
+
+async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) -> dict:
+    pool = db.get_pool()
+    if pool is None:
+        return {"status": "error", "message": "Base de données non initialisée."}
+
+    provider_clean = (provider or "").strip().lower()
+    raw_bot = (bot or "").strip()
+    resolved_bot = manager._resolve_key(raw_bot) if raw_bot else ""
+
+    if provider_clean and provider_clean != "auto":
+        if resolved_bot:
+            allowed = await db.is_bot_capable_db(resolved_bot, provider_clean)
+            if not allowed:
+                return {
+                    "status": "error",
+                    "message": f"Le bot '{resolved_bot}' n'a pas la capability '{provider_clean}'.",
+                }
+        providers_to_try = [provider_clean]
+    else:
+        if resolved_bot:
+            caps = await db.get_bot_capabilities_db(resolved_bot)
+            providers_to_try = caps if caps else llm_manager.AUTO_PROVIDER_PRIORITY
+        else:
+            providers_to_try = llm_manager.AUTO_PROVIDER_PRIORITY
+
+    async with pool.acquire() as conn:
+        for prov in providers_to_try:
+            row = await conn.fetchrow(
+                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY RANDOM() LIMIT 1",
+                prov.strip().lower(),
+            )
+            if row and row["encrypted_key"]:
+                try:
+                    decrypted = security.decrypt(row["encrypted_key"])
+                except Exception:
+                    continue
+                if resolved_bot:
+                    await db.upsert_heartbeat_db(
+                        resolved_bot,
+                        status="OK",
+                        summary=f"Clé API fournie ({prov})",
+                        metrics={"provider": prov},
+                    )
+                return {
+                    "status": "ok",
+                    "bot": resolved_bot or None,
+                    "provider": prov,
+                    "key": decrypted,
+                    "api_key": decrypted,
+                }
+
+    target_label = provider_clean or ", ".join(providers_to_try)
+    return {
+        "status": "error",
+        "message": f"Aucune clé disponible pour '{target_label}'.",
+    }
+
 
 @app.get("/api/bots/request-key")
-async def request_key(
-    provider: str,
-    bot: Optional[str] = None,
+async def request_key_get(
+    provider: Optional[str] = Query(default=None),
+    bot: Optional[str] = Query(default=None),
+    bot_key: Optional[str] = Query(default=None),
     _=Depends(_verify_orchestrator_secret),
 ):
-    provider_clean = (provider or "").strip().lower()
-    if not provider_clean:
-        return {"status": "error", "message": "Paramètre 'provider' requis."}
+    return await _resolve_requested_key(provider, bot or bot_key)
 
-    resolved_bot = manager._resolve_key(bot) if bot else ""
-    if resolved_bot:
-        allowed = await db.is_bot_capable_db(resolved_bot, provider_clean)
-        if not allowed:
-            return {
-                "status": "error",
-                "message": f"Le bot '{resolved_bot}' n'a pas la capability '{provider_clean}'.",
-            }
 
-    pool = db.get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY RANDOM() LIMIT 1",
-            provider_clean,
-        )
-    if row:
-        decrypted = security.decrypt(row["encrypted_key"])
-        if resolved_bot:
-            await db.upsert_heartbeat_db(
-                resolved_bot,
-                status="OK",
-                summary=f"Clé API fournie ({provider_clean})",
-                metrics={"provider": provider_clean},
-            )
-        return {"status": "ok", "provider": provider_clean, "key": decrypted}
-    return {"status": "error", "message": f"Aucune clé disponible pour le fournisseur '{provider_clean}'."}
+@app.post("/api/bots/request-key")
+async def request_key_post(
+    body: Optional[BotRequestKeyBody] = None,
+    provider: Optional[str] = Query(default=None),
+    bot: Optional[str] = Query(default=None),
+    bot_key: Optional[str] = Query(default=None),
+    _=Depends(_verify_orchestrator_secret),
+):
+    eff_provider = (body.provider if body and body.provider else provider)
+    eff_bot = (body.bot if body and body.bot else None) or (body.bot_key if body and body.bot_key else None) or bot or bot_key
+    return await _resolve_requested_key(eff_provider, eff_bot)
 
 
 # ---------- Réception des rapports satellite ----------
