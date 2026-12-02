@@ -37,6 +37,18 @@
     --radius-card: 16px;
     --radius-sub: 12px;
     --radius-pill: 999px;
+
+    /* Palette dédiée uniquement au modal des clés API (sobre et lisible) */
+    --vault-bg: #0b0f17;
+    --vault-card: #121824;
+    --vault-card-2: #182030;
+    --vault-border: rgba(148, 163, 184, 0.18);
+    --vault-border-focus: #38bdf8;
+    --vault-text: #f1f5f9;
+    --vault-muted: #94a3b8;
+    --vault-accent: #38bdf8;
+    --vault-ok: #34d399;
+    --vault-danger: #f87171;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -123,12 +135,13 @@
     height: 100%;
   }
 
+  /* --- MODAL CLÉS API : STYLE CLAIR, AÉRÉ ET LISIBLE --- */
   .modal-backdrop {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.86);
-    backdrop-filter: blur(8px);
+    background: rgba(2, 6, 23, 0.84);
+    backdrop-filter: blur(6px);
     z-index: 100;
     align-items: center;
     justify-content: center;
@@ -138,95 +151,104 @@
 
   .modal-panel {
     width: 100%;
-    max-width: 900px;
+    max-width: 920px;
     max-height: 92vh;
     overflow-y: auto;
-    background: #07130e;
-    border: 1px solid var(--grok-border-bright);
+    background: var(--vault-bg);
+    border: 1px solid var(--vault-border);
     border-radius: 18px;
-    padding: 16px;
-    color: var(--grok-text);
-    box-shadow: 0 0 44px rgba(0, 255, 102, 0.24);
+    padding: 18px;
+    color: var(--vault-text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
   }
 
   .modal-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--grok-border);
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--vault-border);
   }
-  .modal-title { font-size: 14px; font-weight: 700; color: #fff; }
-  .modal-sub { font-size: 8.5px; color: var(--grok-muted); margin-top: 2px; }
+  .modal-title { font-size: 15px; font-weight: 800; color: var(--vault-text); letter-spacing: 0.2px; }
+  .modal-sub { font-size: 10px; color: var(--vault-muted); margin-top: 3px; line-height: 1.4; }
   .modal-close {
-    background: rgba(15, 36, 27, 0.9);
-    border: 1px solid var(--grok-border);
-    color: var(--grok-green-bright);
-    border-radius: 8px;
-    padding: 4px 10px;
+    background: var(--vault-card-2);
+    border: 1px solid var(--vault-border);
+    color: var(--vault-text);
+    border-radius: 10px;
+    padding: 6px 12px;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 10.5px;
+    font-weight: 600;
   }
+  .modal-close:hover { border-color: var(--vault-accent); color: var(--vault-accent); }
 
   .keys-layout-grid {
     display: grid;
-    grid-template-columns: 290px 1fr;
-    gap: 14px;
+    grid-template-columns: 310px 1fr;
+    gap: 16px;
     align-items: start;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 780px) {
     .keys-layout-grid { grid-template-columns: 1fr; }
   }
 
   .keys-sidebar-card,
   .keys-main-card {
-    background: #05100b;
-    border: 1px solid rgba(34, 197, 94, 0.2);
+    background: var(--vault-card);
+    border: 1px solid var(--vault-border);
     border-radius: 14px;
-    padding: 12px;
+    padding: 14px;
   }
 
-  .api-section { margin-bottom: 12px; }
-  .api-section:last-child { margin-bottom: 0; }
-  .api-section h3 { font-size: 9.5px; color: var(--grok-green-bright); text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.6px; }
-  .api-form-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
+  .api-section { margin-bottom: 0; }
+  .api-section h3 {
+    font-size: 10.5px;
+    color: var(--vault-accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    letter-spacing: 0.7px;
+    font-weight: 700;
+  }
+  .api-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 9px; }
   .api-input, .api-select {
-    background: #040b08;
-    border: 1px solid var(--grok-border);
-    border-radius: 8px;
-    color: #fff;
-    padding: 7px 10px;
+    background: var(--vault-bg);
+    border: 1px solid var(--vault-border);
+    border-radius: 10px;
+    color: var(--vault-text);
+    padding: 9px 11px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     flex: 1;
     min-width: 110px;
   }
-  .api-input:focus { outline: none; border-color: var(--grok-green-bright); }
+  .api-input::placeholder { color: #64748b; }
+  .api-input:focus { outline: none; border-color: var(--vault-border-focus); }
 
   .provider-quick-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    margin-bottom: 8px;
+    gap: 6px;
+    margin-bottom: 10px;
   }
   .chip-btn {
-    background: rgba(12, 29, 23, 0.9);
-    border: 1px solid rgba(34, 197, 94, 0.25);
-    color: var(--grok-muted);
+    background: var(--vault-card-2);
+    border: 1px solid var(--vault-border);
+    color: var(--vault-muted);
     border-radius: var(--radius-pill);
-    padding: 3px 9px;
+    padding: 4px 10px;
     font-family: var(--font-mono);
-    font-size: 8.5px;
+    font-size: 9.5px;
     cursor: pointer;
     transition: all 0.15s ease;
   }
   .chip-btn:hover, .chip-btn.active {
-    background: rgba(34, 197, 94, 0.18);
-    border-color: var(--grok-green-bright);
-    color: var(--grok-green-bright);
+    background: rgba(56, 189, 248, 0.15);
+    border-color: var(--vault-accent);
+    color: #e0f2fe;
     font-weight: 700;
   }
 
@@ -236,21 +258,21 @@
     gap: 8px;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 
   .keys-scroll-area {
-    max-height: 430px;
+    max-height: 440px;
     overflow-y: auto;
     padding-right: 4px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
   .provider-group {
-    background: #06110c;
-    border: 1px solid rgba(34, 197, 94, 0.22);
+    background: var(--vault-bg);
+    border: 1px solid var(--vault-border);
     border-radius: 12px;
     overflow: hidden;
   }
@@ -258,58 +280,61 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 11px;
-    background: rgba(14, 34, 25, 0.9);
+    padding: 9px 12px;
+    background: var(--vault-card-2);
     cursor: pointer;
     user-select: none;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
-    color: #fff;
+    color: var(--vault-text);
   }
-  .provider-group-head:hover { background: rgba(18, 44, 32, 0.95); }
+  .provider-group-head:hover { background: #1e293b; }
   .provider-group-body {
-    padding: 7px 8px;
+    padding: 8px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
   }
   .provider-group.collapsed .provider-group-body { display: none; }
 
   .api-btn {
-    background: rgba(34, 197, 94, 0.18);
-    border: 1px solid var(--grok-green-bright);
-    color: var(--grok-green-bright);
-    border-radius: 8px;
-    padding: 6px 11px;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid var(--vault-accent);
+    color: #e0f2fe;
+    border-radius: 9px;
+    padding: 7px 12px;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     font-weight: 700;
   }
-  .api-btn:hover { background: rgba(34, 197, 94, 0.28); }
+  .api-btn:hover { background: rgba(56, 189, 248, 0.26); }
   .api-btn.danger {
-    background: rgba(239, 68, 68, 0.15);
-    border-color: rgba(239, 68, 68, 0.5);
-    color: #fca5a5;
+    background: rgba(248, 113, 113, 0.14);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #fecaca;
   }
+  .api-btn.danger:hover { background: rgba(248, 113, 113, 0.24); }
   .api-btn.subtle {
-    background: rgba(15, 36, 27, 0.85);
-    border-color: var(--grok-border);
-    color: var(--grok-text);
+    background: var(--vault-card-2);
+    border-color: var(--vault-border);
+    color: var(--vault-text);
   }
+  .api-btn.subtle:hover { border-color: var(--vault-accent); }
+
   .api-list-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    background: #0b1a14;
-    border: 1px solid rgba(34, 197, 94, 0.16);
-    border-radius: 8px;
-    padding: 6px 9px;
-    font-size: 9px;
+    gap: 10px;
+    background: var(--vault-card);
+    border: 1px solid var(--vault-border);
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 10.5px;
   }
-  .api-msg { font-size: 9.5px; color: var(--grok-green-bright); margin-top: 6px; white-space: pre-wrap; }
-  .api-err { font-size: 9.5px; color: #fca5a5; margin-top: 6px; white-space: pre-wrap; }
+  .api-msg { font-size: 10.5px; color: var(--vault-ok); margin-top: 8px; white-space: pre-wrap; }
+  .api-err { font-size: 10.5px; color: var(--vault-danger); margin-top: 8px; white-space: pre-wrap; }
 
   .brain-chat-fab {
     position: fixed;
@@ -822,7 +847,6 @@
     border: 1px solid rgba(239, 68, 68, 0.4);
   }
 
-  /* Zone fixe au-dessus du radar, mise à jour à chaque scan sans défilement */
   .report-rotator-viewport {
     position: relative;
     min-height: 118px;
@@ -1079,8 +1103,8 @@
     <div class="modal-panel">
       <div class="modal-head">
         <div>
-          <div class="modal-title">☀️ Coffre des Clés API (Cerveau &amp; Satellites)</div>
-          <div class="modal-sub">Clés chiffrées disponibles pour le Chat et les bots satellites via /api/bots/request-key</div>
+          <div class="modal-title">Coffre des Clés API</div>
+          <div class="modal-sub">Clés chiffrées partagées avec le Chat et les bots satellites (/api/bots/request-key)</div>
         </div>
         <button class="modal-close" onclick="closeApiKeysModal()">✕ Fermer</button>
       </div>
@@ -1096,7 +1120,7 @@
         <div class="keys-layout-grid">
           <div class="keys-sidebar-card">
             <div class="api-section">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                 <h3 style="margin:0;">Ajouter une clé</h3>
                 <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
               </div>
@@ -1128,7 +1152,7 @@
 
           <div class="keys-main-card">
             <div class="api-section">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                 <h3 style="margin:0;">Clés enregistrées (<span id="keys-total-count">0</span>)</h3>
                 <div style="display:flex; gap:6px;">
                   <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(false)">Tout déplier</button>
@@ -1136,7 +1160,7 @@
                 </div>
               </div>
               <div class="keys-toolbar">
-                <input id="keys-search" class="api-input" type="text" placeholder="Filtrer par fournisseur, libellé ou ID..." oninput="renderFilteredKeys()" />
+                <input id="keys-search" class="api-input" type="text" placeholder="Rechercher un fournisseur, libellé ou ID..." oninput="renderFilteredKeys()" />
               </div>
               <div class="provider-quick-chips" id="filter-provider-chips"></div>
               <div id="keys-list" class="keys-scroll-area">Chargement...</div>
@@ -1252,7 +1276,6 @@
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <!-- Zone fixe au-dessus du radar, mise à jour uniquement à chaque scan -->
             <div class="report-rotator-viewport" id="report-viewport">
               <div class="report-rotator-track" id="report-track">
                 <div class="report-cycle" id="analysis-report-box">
@@ -2577,7 +2600,7 @@
     }
 
     if (!filtered.length) {
-      listEl.innerHTML = '<div style="color:var(--grok-muted); padding:8px;">Aucune clé ne correspond au filtre.</div>';
+      listEl.innerHTML = '<div style="color:var(--vault-muted); padding:10px;">Aucune clé ne correspond au filtre.</div>';
       return;
     }
 
@@ -2596,16 +2619,16 @@
       return `
         <div class="provider-group ${isCollapsed ? 'collapsed' : ''}">
           <div class="provider-group-head" onclick="toggleProviderGroup('${escapeAttr(prov)}')">
-            <span>${escapeText(prov)} <span style="color:var(--grok-green-bright);">(${items.length})</span></span>
-            <span style="color:var(--grok-muted); font-size:9px;">${isCollapsed ? '▸ Déplier' : '▾ Réduire'}</span>
+            <span>${escapeText(prov)} <span style="color:var(--vault-accent);">(${items.length})</span></span>
+            <span style="color:var(--vault-muted); font-size:9.5px;">${isCollapsed ? '▸ Déplier' : '▾ Réduire'}</span>
           </div>
           <div class="provider-group-body">
             ${items.map(k => `
               <div class="api-list-item">
                 <div style="min-width:0; flex:1;">
-                  <b>${escapeText(k.label || `Clé #${k.id}`)}</b>
-                  <span style="color:var(--grok-muted);">· ${escapeText(k.provider)}</span>
-                  <div id="revealed-key-${k.id}" style="color:var(--grok-muted); margin-top:2px; word-break:break-all;">••••••••••••••••</div>
+                  <b style="color:var(--vault-text);">${escapeText(k.label || `Clé #${k.id}`)}</b>
+                  <span style="color:var(--vault-muted);">· ${escapeText(k.provider)}</span>
+                  <div id="revealed-key-${k.id}" style="color:var(--vault-muted); margin-top:3px; word-break:break-all;">••••••••••••••••</div>
                 </div>
                 <div style="display:flex; gap:6px; flex-shrink:0;">
                   <button class="api-btn subtle" onclick="revealApiKey(${k.id})">Voir</button>
@@ -2691,7 +2714,7 @@
         allLoadedKeys = [];
         renderProviderFilterChips();
         document.getElementById('keys-total-count').textContent = '0';
-        listEl.innerHTML = '<div style="color:var(--grok-muted);">Aucune clé API enregistrée.</div>';
+        listEl.innerHTML = '<div style="color:var(--vault-muted);">Aucune clé API enregistrée.</div>';
         return;
       }
       allLoadedKeys = keys;
@@ -2746,7 +2769,7 @@
       const data = await res.json();
       if (res.ok && data.key) {
         target.textContent = data.key;
-        target.style.color = 'var(--grok-green-bright)';
+        target.style.color = 'var(--vault-ok)';
       }
     } catch (_) {}
   }
@@ -3021,7 +3044,6 @@
     document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
   }
 
-  // Mise à jour fixe : remplace le contenu de la zone au-dessus du radar à chaque scan
   function setFixedScanReport(headerLeft, headerRight, detailLines) {
     const linesHtml = detailLines.map(l => `<div class="report-pair-line">${l}</div>`).join('');
     reportBox.innerHTML = `
