@@ -2842,8 +2842,10 @@
     const adxStr = (adxVal !== null && adxVal !== undefined && adxVal !== '') ? `ADX ${adxVal}` : '';
     const rsiStr = (rsiVal !== null && rsiVal !== undefined && rsiVal !== '') ? `RSI7 ${rsiVal}` : '';
 
-    const metaTag = [rsiStr, adxStr, pairObj.status || ''].filter(Boolean).join(' · ') || 'Scan actif';
-    const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume') || String(pairObj.status || '').toLowerCase().includes('stop');
+    const metaTag = [rsiStr, adxStr, pairObj.status || pairObj.reason || ''].filter(Boolean).join(' · ') || 'Scan actif';
+    const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume')
+      || String(pairObj.status || '').toLowerCase().includes('stop')
+      || String(pairObj.status || '').toLowerCase().includes('faible');
 
     const normalized = { ...pairObj, symbol: sym, price: priceVal };
     const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
@@ -2884,7 +2886,7 @@
     const vol = Number(p.vol_ratio ?? p.volume_ratio ?? p.vol ?? 0);
 
     const htfOk = !status.includes('hors') && !status.includes('htf');
-    const emaOk = !status.includes('veille') && !status.includes('ema');
+    const emaOk = !status.includes('veille') && !status.includes('ema') && !String(p.ema || '').toLowerCase().includes('mixte');
     const rsiOk = rsi > 0 ? (rsi >= 35 && rsi <= 70) : !status.includes('rsi');
     const adxOk = adx > 0 ? (adx >= 17) : !status.includes('adx');
     const volOk = vol > 0 ? (vol >= 0.7) : !status.includes('volume');
@@ -3123,11 +3125,86 @@
       (volVal !== undefined && volVal !== null && volVal !== '') ? `Vol=${escapeText(volVal)}x` : null,
       p.htf ? `HTF=${escapeText(p.htf)}` : null,
       p.ema ? `EMA=${escapeText(p.ema)}` : null,
+      p.pullback ? `PB=${escapeText(p.pullback)}` : null,
       p.reason ? `Raison=${escapeText(p.reason)}` : null,
     ].filter(Boolean).join(' · ');
 
     const extraLine = p.line ? `\n<span class="muted">${escapeText(p.line)}</span>` : '';
     return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
+  }
+
+  function parseScalpingLogText(text) {
+    if (!text || typeof text !== 'string') return null;
+
+    const out = { pairs: [] };
+
+    const balMatch = text.match(/Solde libre:\s*([+-]?\d+(?:\.\d+)?)/i);
+    if (balMatch) out.balance = parseFloat(balMatch[1]);
+
+    const marginMatch = text.match(/Marge:\s*([+-]?\d+(?:\.\d+)?)/i);
+    if (marginMatch) out.margin_used = parseFloat(marginMatch[1]);
+
+    const posMatch = text.match(/Pos:\s*(\d+)\s*\/\s*(\d+)/i);
+    if (posMatch) {
+      out.positions_open = parseInt(posMatch[1], 10);
+      out.max_positions = parseInt(posMatch[2], 10);
+    }
+
+    const stakeMatch = text.match(/Mise:\s*([+-]?\d+(?:\.\d+)?)/i);
+    if (stakeMatch) out.stake = parseFloat(stakeMatch[1]);
+
+    const tradesMatch = text.match(/Trades jour:\s*(\d+)/i);
+    if (tradesMatch) out.trades = parseInt(tradesMatch[1], 10);
+
+    const pnlMatch = text.match(/PnL(?:\s+net)?\s+jour:\s*([+-]?\d+(?:\.\d+)?)/i);
+    if (pnlMatch) out.pnl_day = parseFloat(pnlMatch[1]);
+
+    const lossesMatch = text.match(/Pertes jour:\s*(\d+)/i);
+    if (lossesMatch) out.losses = parseInt(lossesMatch[1], 10);
+
+    const timeMatch = text.match(/\b(\d{2}:\d{2}:\d{2})\s*UTC\b/i);
+    if (timeMatch) out.time = timeMatch[1];
+
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      if (line.startsWith('--- Scan')) continue;
+
+      const symMatch = line.match(/\bsur\s+([A-Z0-9_:-]+(?:\/[A-Z0-9_:-]+)?)/i)
+        || line.match(/\b(BTC\/USDC:USDC|SOL\/USDC:USDC|XRP\/USDC:USDC|XYZ-NVDA\/USDC:USDC|PAXG\/USDC:USDC)\b/i);
+
+      if (symMatch) {
+        const symbol = symMatch[1].toUpperCase();
+        const htfMatch = line.match(/HTF\s+([A-Z0-9_+-]+)/i);
+        const emaMatch = line.match(/EMA\s+([^|)]+)/i);
+        const atrMatch = line.match(/ATR%\s*[^)]*\(([^)]+)\)/i);
+        const pbMatch = line.match(/PB\s+([0-9.]+%?)/i);
+
+        const cleanStatus = line
+          .replace(/^[^\wA-Za-zÀ-ÿ]+/, '')
+          .split('|')[0]
+          .trim();
+
+        out.pairs.push({
+          symbol,
+          status: cleanStatus || 'Scan',
+          htf: htfMatch ? htfMatch[1].trim() : undefined,
+          ema: emaMatch ? emaMatch[1].trim() : undefined,
+          pullback: pbMatch ? pbMatch[1].trim() : undefined,
+          reason: atrMatch ? `ATR% (${atrMatch[1].trim()})` : undefined,
+          line
+        });
+      }
+    }
+
+    const hasAnyField = (
+      out.balance !== undefined ||
+      out.stake !== undefined ||
+      out.positions_open !== undefined ||
+      out.pnl_day !== undefined ||
+      out.pairs.length > 0
+    );
+
+    return hasAnyField ? out : null;
   }
 
   function unwrapCryptoPayload(raw) {
@@ -3142,7 +3219,21 @@
   }
 
   function applyCryptoEvent(rawData) {
+    if (typeof rawData === 'string') {
+      const parsedFromStr = parseScalpingLogText(rawData);
+      if (parsedFromStr) return applyCryptoEvent(parsedFromStr);
+      return;
+    }
+
     if (!rawData || typeof rawData !== 'object') return;
+
+    const candidateText = rawData.log ?? rawData.line ?? rawData.text ?? rawData.message ?? rawData.raw;
+    if (typeof candidateText === 'string') {
+      const parsedFromField = parseScalpingLogText(candidateText);
+      if (parsedFromField) {
+        rawData = { ...rawData, ...parsedFromField };
+      }
+    }
 
     if (rawData.bots_state) {
       mergeBotsStateFromServer(rawData.bots_state);
@@ -3227,7 +3318,17 @@
     }
 
     const rawPairs = data.pairs ?? data.watchlist ?? data.coins;
-    if (rawPairs) {
+    const hasSummaryOnly = (
+      balRaw !== undefined ||
+      marginRaw !== undefined ||
+      posOpen !== undefined ||
+      stakeRaw !== undefined ||
+      pnlRaw !== undefined ||
+      data.trades !== undefined ||
+      data.losses !== undefined
+    );
+
+    if (rawPairs || hasSummaryOnly) {
       if (!hasFirstAnalysis) {
         hasFirstAnalysis = true;
         reportScrollY = 0;
@@ -3236,11 +3337,13 @@
 
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
-      const list = Array.isArray(rawPairs) ? rawPairs : Object.values(rawPairs);
+      const list = rawPairs ? (Array.isArray(rawPairs) ? rawPairs : Object.values(rawPairs)) : [];
 
-      list.forEach(p => updatePairInWatchlist(p));
-      renderWatchlist();
-      rebuildDynamicFiltersByPair();
+      if (list.length) {
+        list.forEach(p => updatePairInWatchlist(p));
+        renderWatchlist();
+        rebuildDynamicFiltersByPair();
+      }
 
       const timeStr = (data.time || data.timestamp || '').toString().split(' ').pop().slice(0, 8) || new Date().toTimeString().slice(0, 8);
       const balTxt = (balRaw !== undefined && balRaw !== null && balRaw !== '' && !isNaN(parseFloat(balRaw)))
@@ -3335,7 +3438,12 @@
         const data = JSON.parse(event.data);
         applyCryptoEvent(data);
       } catch (e) {
-        console.error("Message WS non-JSON:", event.data);
+        const fromText = parseScalpingLogText(event.data);
+        if (fromText) {
+          applyCryptoEvent(fromText);
+        } else if (typeof event.data === 'string' && event.data.trim()) {
+          appendAnalysisBlock('[LOG]', 'LIVE', [escapeText(event.data.trim())], false);
+        }
       }
     };
     ws.onclose = () => {
