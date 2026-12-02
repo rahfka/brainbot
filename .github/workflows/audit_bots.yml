@@ -1,0 +1,29 @@
+name: Controle Global BrainBot
+
+on:
+  # Lancement automatique tous les jours à 08h00 (heure de Paris environ)
+  schedule:
+    - cron: '0 7 * * *'
+  # Permet aussi de le lancer manuellement d'un clic depuis votre téléphone !
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer les dépendances
+        run: pip install requests google-genai
+
+      - name: Lancer l'agent de contrôle
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python github_auditor.py
