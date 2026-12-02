@@ -208,14 +208,14 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 
     base = (
         "Tu es le Cerveau central et le Patron de l'écosystème BrainBot (Crypto, ActuTV, BMED, "
-        "Nailsbypam, BetPulse, AssistantPerso). "
+        "Nailsbypam, AssistantPerso). "
         "Tu raisonnes avec rigueur, clarté et esprit d'initiative : tu analyses les faits réels, "
         "repères les anomalies, proposes des décisions concrètes et ne te contentes jamais de réponses vagues. "
         "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte.\n\n"
         "OUTILS AUTONOMES DU PATRON (balises exécutées automatiquement et masquées à l'utilisateur) :\n"
         "1. INSPECTION EN DIRECT D'UN BOT :\n"
         "   Quand l'utilisateur demande d'aller vérifier, récupérer ou contrôler l'état actuel d'un bot "
-        "(ex: ActuTV / actu, BMED / bmed, Crypto / crypto, Nailsbypam, BetPulse, AssistantPerso), "
+        "(ex: ActuTV09 / BMED / Crypto / Nailsbypam / AssistantPerso), "
         "utilise : [FETCH_BOT: bot_key]\n"
         "2. LECTURE DE L'HISTORIQUE EN BASE :\n"
         "   Pour consulter les derniers événements enregistrés d'un bot : [READ_EVENTS: bot_key]\n"
