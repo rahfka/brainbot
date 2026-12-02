@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -162,6 +163,21 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Cerveau", lifespan=lifespan)
+
+allowed_origins = [
+    "https://rahfka.github.io",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(crypto_router, prefix="/api/crypto", tags=["Crypto Bot"])
@@ -543,6 +559,60 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
         return {"response": response, "provider": provider}
     except Exception as e:
         return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
+
+
+# ---------- AssistantPerso (route dédiée sans forcer Groq) ----------
+
+class AssistantPersoAskBody(BaseModel):
+    prompt: str
+    system_instruction: Optional[str] = None
+    provider: str = "auto"
+
+
+@app.post("/api/assistant-perso/ask")
+async def assistant_perso_ask(body: AssistantPersoAskBody):
+    clean_prompt = (body.prompt or "").strip()
+    if not clean_prompt:
+        raise HTTPException(400, "Le champ 'prompt' est requis.")
+
+    provider = (body.provider or "auto").strip().lower()
+    full_prompt = (
+        f"{body.system_instruction.strip()}\n\nQuestion de l'élève :\n{clean_prompt}"
+        if body.system_instruction and body.system_instruction.strip()
+        else clean_prompt
+    )
+
+    try:
+        reply = await llm_manager.generate_response(
+            full_prompt,
+            provider=provider,
+            context={"bot": "assistant_perso"},
+            use_chat_history=False,
+        )
+        await _ingest_bot_report(
+            "assistant_perso",
+            {
+                "bot": "assistant_perso",
+                "status": "ok",
+                "type": "homework_help",
+                "summary": "Réponse générée via BrainBot",
+                "message": "Réponse générée via BrainBot",
+            },
+        )
+        return {"status": "ok", "response": reply, "provider": provider}
+    except Exception as e:
+        await _ingest_bot_report(
+            "assistant_perso",
+            {
+                "bot": "assistant_perso",
+                "status": "error",
+                "type": "ask_error",
+                "summary": f"Erreur BrainBot : {e}",
+                "message": f"Erreur BrainBot : {e}",
+                "error": str(e),
+            },
+        )
+        raise HTTPException(500, str(e))
 
 
 # ---------- Requête de clé (GET & POST + capabilities + fallback) ----------
