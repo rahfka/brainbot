@@ -822,11 +822,11 @@
     border: 1px solid rgba(239, 68, 68, 0.4);
   }
 
-  /* MODIF : Zone fixe au-dessus du radar, renouvelée à chaque scan sans défilement continu */
+  /* Zone fixe au-dessus du radar, mise à jour à chaque scan sans défilement */
   .report-rotator-viewport {
     position: relative;
     min-height: 118px;
-    max-height: 175px;
+    max-height: 190px;
     overflow-y: auto;
     margin-bottom: 10px;
     border-radius: var(--radius-sub);
@@ -839,8 +839,6 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    transform: none !important;
-    animation: none !important;
   }
 
   .report-cycle {
@@ -863,8 +861,6 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    transform: none !important;
-    animation: none !important;
   }
 
   .dyn-filters-cycle {
@@ -1256,7 +1252,7 @@
               <span class="grok-pill-count" id="checked-count">checked 0</span>
             </div>
 
-            <!-- MODIF : Conteneur fixe au-dessus du radar, mis à jour directement à chaque scan -->
+            <!-- Zone fixe au-dessus du radar, mise à jour uniquement à chaque scan -->
             <div class="report-rotator-viewport" id="report-viewport">
               <div class="report-rotator-track" id="report-track">
                 <div class="report-cycle" id="analysis-report-box">
@@ -1330,7 +1326,6 @@
             </div>
           </div>
 
-          <!-- MODIF : Bloc LAST SIGNAL · ENTRY / REASON supprimé ; EQUITY · LIVE FEED conservé -->
           <div class="grok-sub-grid">
             <div class="grok-card">
               <div class="grok-card-head">
@@ -1487,7 +1482,7 @@
   let currentSelectedPlanetKey = null;
   let ws = null;
 
-  // Paires actives autorisées par défaut (mis à jour dynamiquement si un scan fournit une liste explicite)
+  // Paires actives autorisées par défaut (mis à jour dynamiquement si le scan fournit une liste explicite)
   let ALLOWED_ACTIVE_PAIRS = new Set([
     'BTC/USDC:USDC',
     'SOL/USDC:USDC',
@@ -1504,6 +1499,19 @@
     const key = normalizePairKey(pair);
     if (!key) return false;
     return ALLOWED_ACTIVE_PAIRS.has(key);
+  }
+
+  function syncAllowedPairsFromList(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    const extracted = list
+      .map(item => {
+        if (typeof item === 'string') return normalizePairKey(item);
+        return normalizePairKey(item && (item.symbol || item.pair || item.coin));
+      })
+      .filter(Boolean);
+    if (extracted.length > 0) {
+      ALLOWED_ACTIVE_PAIRS = new Set(extracted);
+    }
   }
 
   function escapeText(str) {
@@ -1607,7 +1615,6 @@
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/CezGDwWwaU3R5woZEHyVf7-2000-80.jpg'
     }
   ];
-</script>
 
   const brainBotState = {};
   INITIAL_BOTS_CATALOG.forEach(b => {
@@ -1923,7 +1930,6 @@
     };
     document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
 
-    // MODIF 3 : capabilities API du bot (droits sur les providers)
     const capsEl = document.getElementById('planet-caps');
     if (capsEl) {
       capsEl.textContent = '…';
@@ -2809,21 +2815,45 @@
     }
   }
 
-  // --- WATCHLIST & NEON COMÈTE ---
+  // --- WATCHLIST & FILTRAGE STRICT SUR LES PAIRES ACTIVES ---
   const watchlistContainer = document.getElementById('watchlist-container');
-  const watchlistData = [
+  const DEFAULT_WATCHLIST_ITEMS = [
     { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, neonClass: 'neon-btc', raw: {} },
     { symbol: 'SOL/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=18', pos: true, neonClass: 'neon-sol', raw: {} },
     { symbol: 'XRP/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Alt · ADX>=17', pos: true, neonClass: 'neon-xrp', raw: {} },
     { symbol: 'XYZ-NVDA/USDC:USDC', indexVal: '—', change: '5m/1h', tag: 'Equity · ADX>=18', pos: true, neonClass: 'neon-nvda', raw: {} },
     { symbol: 'PAXG/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Metal · ADX>=16', pos: true, neonClass: 'neon-paxg', raw: {} }
   ];
+  let watchlistData = DEFAULT_WATCHLIST_ITEMS.map(item => ({ ...item, raw: { ...item.raw } }));
+
+  function getNeonClassForSymbol(sym) {
+    const u = normalizePairKey(sym);
+    if (u.startsWith('BTC')) return 'neon-btc';
+    if (u.startsWith('SOL')) return 'neon-sol';
+    if (u.startsWith('XRP')) return 'neon-xrp';
+    if (u.includes('NVDA')) return 'neon-nvda';
+    if (u.startsWith('PAXG')) return 'neon-paxg';
+    return 'neon-default';
+  }
+
+  function pruneWatchlistToTrackedPairs() {
+    watchlistData = watchlistData.filter(item => isTrackedPair(item.symbol));
+    if (!watchlistData.length) {
+      watchlistData = [...ALLOWED_ACTIVE_PAIRS].map(sym => {
+        const base = DEFAULT_WATCHLIST_ITEMS.find(d => normalizePairKey(d.symbol) === sym);
+        return base
+          ? { ...base, raw: { ...base.raw } }
+          : { symbol: sym, indexVal: '—', change: 'SCAN', tag: 'Paire active', pos: true, neonClass: getNeonClassForSymbol(sym), raw: {} };
+      });
+    }
+  }
 
   function renderWatchlist() {
+    pruneWatchlistToTrackedPairs();
     watchlistContainer.innerHTML = '';
     watchlistData.forEach(item => {
       const el = document.createElement('div');
-      el.className = `watchlist-item ${item.neonClass}`;
+      el.className = `watchlist-item ${item.neonClass || getNeonClassForSymbol(item.symbol)}`;
       el.innerHTML = `
         <div class="watchlist-left">
           <div class="watchlist-sym">${escapeText(item.symbol)}</div>
@@ -2842,7 +2872,7 @@
   function updatePairInWatchlist(pairObj) {
     if (!pairObj) return;
     const sym = String(pairObj.symbol || pairObj.pair || pairObj.coin || '').trim();
-    if (!sym) return;
+    if (!sym || !isTrackedPair(sym)) return;
 
     const priceVal = pairObj.price ?? pairObj.last_price ?? pairObj.prix;
     const priceStr = (priceVal !== null && priceVal !== undefined && priceVal !== '') ? `${priceVal}$` : '—';
@@ -2861,12 +2891,13 @@
       || String(pairObj.status || '').toLowerCase().includes('faible');
 
     const normalized = { ...pairObj, symbol: sym, price: priceVal };
-    const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
+    const existing = watchlistData.find(x => normalizePairKey(x.symbol) === normalizePairKey(sym));
     if (existing) {
       existing.indexVal = priceStr;
       existing.change = volStr;
       existing.tag = metaTag;
       existing.pos = !isLowVol;
+      existing.neonClass = getNeonClassForSymbol(sym);
       existing.raw = { ...existing.raw, ...normalized };
     } else {
       watchlistData.push({
@@ -2875,7 +2906,7 @@
         change: volStr,
         tag: metaTag,
         pos: !isLowVol,
-        neonClass: 'neon-default',
+        neonClass: getNeonClassForSymbol(sym),
         raw: normalized
       });
     }
@@ -2885,11 +2916,7 @@
 
   let hasFirstAnalysis = false;
 
-  const dynFiltersViewport = document.getElementById('dyn-filters-viewport');
   const dynFiltersTrack = document.getElementById('dyn-filters-track');
-  let dynFilterScrollY = 0;
-  let dynFilterCycleHeight = 1;
-  let dynFilterPaused = false;
 
   function computePairFilters(pair) {
     const p = pair || {};
@@ -2916,11 +2943,12 @@
   }
 
   function rebuildDynamicFiltersByPair() {
+    pruneWatchlistToTrackedPairs();
     const items = watchlistData;
     if (!items.length) return;
 
     document.getElementById('filters-active-badge').textContent = hasFirstAnalysis
-      ? `LIVE · ${items.length} INDICES`
+      ? `LIVE · ${items.length} PAIRES`
       : 'ATTENTE 1RE ANALYSE';
 
     const cardsHtml = items.map((item, idx) => {
@@ -2956,120 +2984,22 @@
       `;
     }).join('');
 
-    if (hasFirstAnalysis) {
-      dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div><div class="dyn-filters-cycle">${cardsHtml}</div>`;
-      requestAnimationFrame(() => {
-        const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
-        if (firstCycle) {
-          dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
-        }
-      });
-    } else {
-      dynFilterScrollY = 0;
-      dynFiltersTrack.style.transform = 'translateY(0px)';
-      dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div>`;
-    }
+    dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div>`;
   }
-
-  dynFiltersViewport.addEventListener('mouseenter', () => { dynFilterPaused = true; });
-  dynFiltersViewport.addEventListener('mouseleave', () => { dynFilterPaused = false; });
-  dynFiltersViewport.addEventListener('touchstart', () => { dynFilterPaused = true; }, { passive: true });
-  dynFiltersViewport.addEventListener('touchend', () => { dynFilterPaused = false; }, { passive: true });
-  window.addEventListener('resize', () => {
-    const firstCycle = dynFiltersTrack.querySelector('.dyn-filters-cycle');
-    if (firstCycle && hasFirstAnalysis) {
-      dynFilterCycleHeight = Math.max(firstCycle.offsetHeight + 8, 1);
-    }
-  });
 
   rebuildDynamicFiltersByPair();
-
-  let lastTimeFilters = performance.now();
-  function stepContinuousDynamicFiltersScroll(time) {
-    const deltaTime = time - lastTimeFilters;
-    lastTimeFilters = time;
-
-    if (hasFirstAnalysis && !dynFilterPaused && dynFilterCycleHeight > 0 && dynFilterCycleHeight > dynFiltersViewport.offsetHeight) {
-      const speed = 0.02;
-      dynFilterScrollY += speed * deltaTime;
-      if (dynFilterScrollY >= dynFilterCycleHeight) {
-        dynFilterScrollY -= dynFilterCycleHeight;
-      }
-      dynFiltersTrack.style.transform = `translateY(-${dynFilterScrollY.toFixed(2)}px)`;
-    }
-    requestAnimationFrame(stepContinuousDynamicFiltersScroll);
-  }
-
-  requestAnimationFrame(stepContinuousDynamicFiltersScroll);
 
   function setBalanceDisplay(val) {
     const num = parseFloat(val);
     if (isNaN(num)) return;
     const parts = num.toFixed(2).split('.');
     document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
-    document.getElementById('tr-bal').textContent = `$${num.toFixed(2)}`;
     updateEquityChart(num);
   }
 
-  const reportViewport = document.getElementById('report-viewport');
-  const reportTrack = document.getElementById('report-track');
   const reportBox = document.getElementById('analysis-report-box');
-  let isFirstReport = true;
   let winCount = 0, lossCount = 0, tradeCount = 0, checkedCount = 0;
   let equityPoints = [];
-
-  let reportScrollY = 0;
-  let reportCycleHeight = 1;
-  let reportPaused = false;
-
-  function syncContinuousReportLoop() {
-    reportTrack.querySelectorAll('.report-cycle.clone').forEach(el => el.remove());
-
-    if (!hasFirstAnalysis) {
-      reportScrollY = 0;
-      reportTrack.style.transform = 'translateY(0px)';
-      return;
-    }
-
-    const clone = reportBox.cloneNode(true);
-    clone.id = '';
-    clone.classList.add('clone');
-    reportTrack.appendChild(clone);
-
-    requestAnimationFrame(() => {
-      reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
-    });
-  }
-
-  reportViewport.addEventListener('mouseenter', () => { reportPaused = true; });
-  reportViewport.addEventListener('mouseleave', () => { reportPaused = false; });
-  reportViewport.addEventListener('touchstart', () => { reportPaused = true; }, { passive: true });
-  reportViewport.addEventListener('touchend', () => { reportPaused = false; }, { passive: true });
-  window.addEventListener('resize', () => {
-    if (hasFirstAnalysis) {
-      reportCycleHeight = Math.max(reportBox.offsetHeight + 8, 1);
-    }
-  });
-
-  syncContinuousReportLoop();
-
-  let lastTimeReport = performance.now();
-  function stepContinuousReportScroll(time) {
-    const deltaTime = time - lastTimeReport;
-    lastTimeReport = time;
-
-    if (hasFirstAnalysis && !reportPaused && reportCycleHeight > 0 && reportCycleHeight > reportViewport.offsetHeight) {
-      const speed = 0.02;
-      reportScrollY += speed * deltaTime;
-      if (reportScrollY >= reportCycleHeight) {
-        reportScrollY -= reportCycleHeight;
-      }
-      reportTrack.style.transform = `translateY(-${reportScrollY.toFixed(2)}px)`;
-    }
-    requestAnimationFrame(stepContinuousReportScroll);
-  }
-
-  requestAnimationFrame(stepContinuousReportScroll);
 
   function updateEquityChart(newBalance) {
     const num = parseFloat(newBalance);
@@ -3091,37 +3021,18 @@
     document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
   }
 
-  function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
-    if (isFirstReport) {
-      reportBox.innerHTML = '';
-      isFirstReport = false;
-    }
-
-    if (unlockScroll && !hasFirstAnalysis) {
-      hasFirstAnalysis = true;
-      reportScrollY = 0;
-      dynFilterScrollY = 0;
-    }
-
-    const block = document.createElement('div');
-    block.className = 'report-scan-block';
+  // Mise à jour fixe : remplace le contenu de la zone au-dessus du radar à chaque scan
+  function setFixedScanReport(headerLeft, headerRight, detailLines) {
     const linesHtml = detailLines.map(l => `<div class="report-pair-line">${l}</div>`).join('');
-    block.innerHTML = `
-      <div class="report-scan-head">
-        <span>${escapeText(headerLeft)}</span>
-        <span>${escapeText(headerRight)}</span>
+    reportBox.innerHTML = `
+      <div class="report-scan-block">
+        <div class="report-scan-head">
+          <span>${escapeText(headerLeft)}</span>
+          <span>${escapeText(headerRight)}</span>
+        </div>
+        ${linesHtml}
       </div>
-      ${linesHtml}
     `;
-    reportBox.appendChild(block);
-    if (reportBox.children.length > 25) reportBox.removeChild(reportBox.firstChild);
-
-    setTimeout(() => {
-      syncContinuousReportLoop();
-      if (unlockScroll) {
-        rebuildDynamicFiltersByPair();
-      }
-    }, 50);
   }
 
   function formatPairAnalysisLine(p) {
@@ -3186,7 +3097,9 @@
         || line.match(/\b(BTC\/USDC:USDC|SOL\/USDC:USDC|XRP\/USDC:USDC|XYZ-NVDA\/USDC:USDC|PAXG\/USDC:USDC)\b/i);
 
       if (symMatch) {
-        const symbol = symMatch[1].toUpperCase();
+        const symbol = normalizePairKey(symMatch[1]);
+        if (!isTrackedPair(symbol)) continue;
+
         const htfMatch = line.match(/HTF\s+([A-Z0-9_+-]+)/i);
         const emaMatch = line.match(/EMA\s+([^|)]+)/i);
         const atrMatch = line.match(/ATR%\s*[^)]*\(([^)]+)\)/i);
@@ -3264,7 +3177,6 @@
       return;
     }
 
-    // MODIF 4 : bot_event renforcé (fusion état + rendu immédiat)
     if (rawData.type === 'bot_event' && rawData.bot) {
       const bKey = String(rawData.bot);
       if (bKey === 'betpulse') return;
@@ -3360,21 +3272,33 @@
     );
 
     if (rawPairs || hasSummaryOnly) {
-      if (!hasFirstAnalysis) {
-        hasFirstAnalysis = true;
-        reportScrollY = 0;
-        dynFilterScrollY = 0;
-      }
-
+      hasFirstAnalysis = true;
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
-      const list = rawPairs ? (Array.isArray(rawPairs) ? rawPairs : Object.values(rawPairs)) : [];
 
-      if (list.length) {
-        list.forEach(p => updatePairInWatchlist(p));
-        renderWatchlist();
-        rebuildDynamicFiltersByPair();
+      const rawList = rawPairs ? (Array.isArray(rawPairs) ? rawPairs : Object.values(rawPairs)) : [];
+      if (Array.isArray(data.active_pairs) && data.active_pairs.length) {
+        syncAllowedPairsFromList(data.active_pairs);
+      } else if (rawList.length) {
+        const trackedOnly = rawList.filter(p => {
+          const sym = typeof p === 'string' ? p : (p && (p.symbol || p.pair || p.coin));
+          return isTrackedPair(sym);
+        });
+        if (trackedOnly.length) {
+          syncAllowedPairsFromList(trackedOnly);
+        }
       }
+
+      const filteredList = rawList.filter(p => {
+        const sym = typeof p === 'string' ? p : (p && (p.symbol || p.pair || p.coin));
+        return isTrackedPair(sym);
+      });
+
+      if (filteredList.length) {
+        filteredList.forEach(p => updatePairInWatchlist(p));
+      }
+      renderWatchlist();
+      rebuildDynamicFiltersByPair();
 
       const timeStr = (data.time || data.timestamp || '').toString().split(' ').pop().slice(0, 8) || new Date().toTimeString().slice(0, 8);
       const balTxt = (balRaw !== undefined && balRaw !== null && balRaw !== '' && !isNaN(parseFloat(balRaw)))
@@ -3387,32 +3311,23 @@
 
       document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt}${posTxt ? ` | ${posTxt}` : ''}${pnlTxt ? ` | ${pnlTxt}` : ''}`;
       document.getElementById('kpi-last-action').textContent = 'SCAN OK';
-      document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
+      document.getElementById('kpi-last-coin').textContent = `${filteredList.length || watchlistData.length} paires · ${timeStr}`;
 
       const lines = [
         `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
-        ...list.map(formatPairAnalysisLine)
+        ...(filteredList.length ? filteredList.map(formatPairAnalysisLine) : ['Aucune paire active supplémentaire dans ce scan.'])
       ];
 
-      appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
+      setFixedScanReport(`SCAN #${checkedCount} · ${timeStr}`, `${filteredList.length} paires actives`, lines);
     }
 
     const coinSym = data.coin ?? data.symbol ?? data.pair;
-    if (data.action && coinSym) {
-      if (!hasFirstAnalysis) {
-        hasFirstAnalysis = true;
-        reportScrollY = 0;
-        dynFilterScrollY = 0;
-      }
-
+    if (data.action && coinSym && isTrackedPair(coinSym)) {
+      hasFirstAnalysis = true;
       tradeCount += 1;
       document.getElementById('trades-count').textContent = tradeCount;
       document.getElementById('kpi-last-action').textContent = data.action;
       document.getElementById('kpi-last-coin').textContent = coinSym;
-      document.getElementById('tr-pair').textContent = coinSym;
-      document.getElementById('tr-action').textContent = data.action;
-      document.getElementById('tr-reason').textContent = data.reason || '-';
-      document.getElementById('trade-status-badge').textContent = data.action;
 
       if (data.action === 'SELL' || data.action === 'STOP' || data.action === 'CLOSE') {
         if (data.action === 'STOP' || String(data.reason || '').includes('-')) {
@@ -3441,20 +3356,18 @@
 
       const timeStr = (data.time || '').toString().slice(0, 8) || new Date().toTimeString().slice(0, 8);
       const pxVal = data.price ?? data.entry_price;
-      appendAnalysisBlock(
+      setFixedScanReport(
         `SIGNAL ${data.action} · ${timeStr}`,
         String(coinSym),
         [
           `<strong>${escapeText(coinSym)}</strong> · <b>${escapeText(data.action)}</b>${pxVal ? ` @ ${escapeText(pxVal)}$` : ''}`,
           `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
-        ],
-        true
+        ]
       );
     }
   }
 
   // --- WEBSOCKET ---
-  // MODIF 1 : alias /ws/planets (les deux routes existent côté serveur)
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${wsProtocol}//${window.location.host}/ws/planets`;
 
@@ -3463,7 +3376,9 @@
     ws.onopen = () => {
       document.getElementById('ws-badge').textContent = '● ws connected';
       document.getElementById('kpi-link').textContent = 'CONNECTED';
-      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/planets · en attente de la 1re analyse'], false);
+      if (!hasFirstAnalysis) {
+        setFixedScanReport('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/planets · en attente du prochain scan']);
+      }
     };
     ws.onmessage = (event) => {
       try {
@@ -3473,8 +3388,6 @@
         const fromText = parseScalpingLogText(event.data);
         if (fromText) {
           applyCryptoEvent(fromText);
-        } else if (typeof event.data === 'string' && event.data.trim()) {
-          appendAnalysisBlock('[LOG]', 'LIVE', [escapeText(event.data.trim())], false);
         }
       }
     };
