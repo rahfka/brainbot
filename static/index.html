@@ -58,9 +58,6 @@
   .view.active { display: flex; animation: fadeIn 0.35s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-  /* =========================================
-     VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D PLEIN ÉCRAN)
-     ========================================= */
   #view-home {
     flex-direction: row;
     position: relative;
@@ -126,9 +123,6 @@
     height: 100%;
   }
 
-  /* =========================================
-     MODAL CLÉS API (OPTIMISÉ 40+ CLÉS)
-     ========================================= */
   .modal-backdrop {
     display: none;
     position: fixed;
@@ -317,9 +311,6 @@
   .api-msg { font-size: 9.5px; color: var(--grok-green-bright); margin-top: 6px; white-space: pre-wrap; }
   .api-err { font-size: 9.5px; color: #fca5a5; margin-top: 6px; white-space: pre-wrap; }
 
-  /* =========================================
-     BULLE CHAT
-     ========================================= */
   .brain-chat-fab {
     position: fixed;
     right: 16px;
@@ -444,9 +435,6 @@
   }
   .chat-input:focus { border-color: var(--grok-green-bright); }
 
-  /* =========================================
-     VUE 2 : BRAINBOTCRYPTO & VUE 3 : PAGE PLANÈTE
-     ========================================= */
   #view-crypto,
   #view-planet {
     background:
@@ -1083,9 +1071,6 @@
 </head>
 <body>
 
-  <!-- =========================================
-       VUE 1 : ACCUEIL (SYSTÈME SOLAIRE 3D)
-       ========================================= -->
   <div id="view-home" class="view active">
     <div class="galaxy-container">
       <div class="home-header" aria-label="BRAINBOT">BRAINBOT</div>
@@ -1093,7 +1078,6 @@
     </div>
   </div>
 
-  <!-- MODAL CLÉS API (OPTIMISÉ 40+ CLÉS) -->
   <div id="api-keys-modal" class="modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
     <div class="modal-panel">
       <div class="modal-head">
@@ -1166,7 +1150,6 @@
     </div>
   </div>
 
-  <!-- BULLE CHAT -->
   <button class="brain-chat-fab" onclick="toggleBrainChat()">
     <span>💬</span>
     <span>Chat</span>
@@ -1200,9 +1183,6 @@
     </div>
   </div>
 
-  <!-- =========================================
-       VUE 2 : BRAINBOTCRYPTO
-       ========================================= -->
   <div id="view-crypto" class="view">
     <div class="grok-shell">
       <div class="grok-topbar-strip">
@@ -1343,7 +1323,7 @@
               <div class="grok-kpi-box">
                 <div class="grok-kpi-lbl">CERVEAU LINK</div>
                 <div class="grok-kpi-val green" id="kpi-link">WS READY</div>
-                <div class="grok-kpi-sub">/ws/crypto</div>
+                <div class="grok-kpi-sub">/ws/planets</div>
               </div>
             </div>
           </div>
@@ -1416,9 +1396,6 @@
     </div>
   </div>
 
-  <!-- =========================================
-       VUE 3 : PAGE DÉDIÉE PAR PLANÈTE
-       ========================================= -->
   <div id="view-planet" class="view">
     <div class="grok-shell">
       <div class="grok-topbar-strip">
@@ -1444,6 +1421,11 @@
               <span id="planet-role">Rôle du bot</span>
               <span>·</span>
               <span class="grok-live-dot" id="planet-control-status">En attente</span>
+            </div>
+            <!-- MODIF 2 : capabilities API en direct -->
+            <div class="grok-subline" style="margin-top:4px;gap:6px;">
+              <span style="color:var(--grok-muted);">Capabilities API :</span>
+              <span id="planet-caps" style="color:var(--grok-green-bright);">-</span>
             </div>
           </div>
         </div>
@@ -1511,7 +1493,8 @@
   </div>
 
 <script>
-  let currentSelectedPlanetKey = null;
+
+    let currentSelectedPlanetKey = null;
   let ws = null;
 
   function escapeText(str) {
@@ -1625,7 +1608,7 @@
       repo: b.repo || '',
       status: b.status || 'en attente',
       active: Boolean(b.active),
-      health: b.key === 'crypto' ? 'ok (flux /ws/crypto)' : 'en attente de signal',
+      health: b.key === 'crypto' ? 'ok (flux /ws/planets)' : 'en attente de signal',
       resources_ok: null,
       resources: {},
       raw_payload: {},
@@ -1929,6 +1912,26 @@
       last_payload: latestPayload
     };
     document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
+
+    // MODIF 3 : capabilities API du bot (droits sur les providers)
+    const capsEl = document.getElementById('planet-caps');
+    if (capsEl) {
+      capsEl.textContent = '…';
+      fetch(`/api/bots/${encodeURIComponent(botKey)}/detail`, { credentials: 'same-origin' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (!d) { capsEl.textContent = 'indisponible'; return; }
+          const caps = Array.isArray(d.capabilities) ? d.capabilities : [];
+          if (caps.length) {
+            capsEl.textContent = caps.join(' · ');
+            capsEl.style.color = 'var(--grok-green-bright)';
+          } else {
+            capsEl.textContent = 'aucune (mode legacy : tout autorisé)';
+            capsEl.style.color = 'var(--grok-muted)';
+          }
+        })
+        .catch(() => { capsEl.textContent = 'erreur'; });
+    }
   }
 
   async function toggleSelectedPlanetControl() {
@@ -2470,7 +2473,7 @@
     }
   })();
 
-  // --- MODAL CLÉS API (OPTIMISÉ 40+ CLÉS) ---
+  // --- MODAL CLÉS API ---
   let authNeedsSetup = false;
   let allLoadedKeys = [];
   let activeProviderFilter = 'ALL';
@@ -3251,16 +3254,34 @@
       return;
     }
 
+    // MODIF 4 : bot_event renforcé (fusion état + rendu immédiat)
     if (rawData.type === 'bot_event' && rawData.bot) {
       const bKey = String(rawData.bot);
       if (bKey === 'betpulse') return;
-      if (!rawData.bots_state && rawData.data) {
-        const prev = brainBotState[bKey] || { key: bKey, name: bKey, history: [], predictions: [], articles: [], resources: {} };
-        prev.raw_payload = rawData.data;
-        prev.last_seen = rawData.data.timestamp || new Date().toISOString();
-        prev.history = [rawData.data, ...(prev.history || [])].slice(0, 25);
-        brainBotState[bKey] = prev;
+
+      const prev = brainBotState[bKey] || {
+        key: bKey, name: bKey, role: '', repo: '', status: 'en attente',
+        active: false, health: 'en attente', resources_ok: null,
+        resources: {}, raw_payload: {}, history: [], predictions: [], articles: []
+      };
+      const st = rawData.bot_state || (rawData.bots_state && rawData.bots_state[bKey]) || null;
+
+      if (st) {
+        brainBotState[bKey] = {
+          ...prev,
+          ...st,
+          resources: { ...(prev.resources || {}), ...(st.resources || {}) }
+        };
       }
+      if (rawData.data) {
+        brainBotState[bKey].raw_payload = rawData.data;
+        brainBotState[bKey].last_seen = rawData.data.timestamp || rawData.data._received_at || new Date().toISOString();
+        if (!Array.isArray(brainBotState[bKey].history) || brainBotState[bKey].history[0] !== rawData.data) {
+          brainBotState[bKey].history = [rawData.data, ...(prev.history || [])].slice(0, 25);
+        }
+      }
+      applyPlanetActiveVisual(bKey, Boolean(brainBotState[bKey].active));
+
       if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === bKey) {
         renderPlanetPage(bKey);
       }
@@ -3423,15 +3444,16 @@
   }
 
   // --- WEBSOCKET ---
+  // MODIF 1 : alias /ws/planets (les deux routes existent côté serveur)
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`;
+  const wsUrl = `${wsProtocol}//${window.location.host}/ws/planets`;
 
   function connectCryptoWs() {
     ws = new WebSocket(wsUrl);
     ws.onopen = () => {
       document.getElementById('ws-badge').textContent = '● ws connected';
       document.getElementById('kpi-link').textContent = 'CONNECTED';
-      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false);
+      appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/planets · en attente de la 1re analyse'], false);
     };
     ws.onmessage = (event) => {
       try {
