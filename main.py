@@ -1,11 +1,12 @@
 import asyncio
+import hmac
 import json
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -17,7 +18,11 @@ from bots.crypto import router as crypto_router
 from bots.registry import manager
 
 SESSION_COOKIE = "cerveau_session"
-ORCHESTRATOR_SECRET = os.getenv("ORCHESTRATOR_SECRET", "").strip()
+ORCHESTRATOR_SECRET = (
+    os.getenv("ORCHESTRATOR_SECRET", "").strip()
+    or os.getenv("BRAIN_TOKEN", "").strip()
+    or os.getenv("API_SECRET", "").strip()
+)
 
 WATCHED_BOTS = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
 LLM_ANALYZED_BOTS = {"assistant_perso", "nailsbypam", "actu", "bmed", "crypto"}
@@ -33,18 +38,49 @@ def _should_use_secure_cookie(request: Request) -> bool:
     return forwarded_proto == "https" or request.url.scheme == "https"
 
 
+def _extract_secret(
+    authorization: Optional[str],
+    x_orchestrator_secret: Optional[str],
+    x_brain_token: Optional[str],
+    x_api_key: Optional[str],
+    query_secret: Optional[str],
+    query_token: Optional[str],
+) -> str:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    if authorization and authorization.strip():
+        return authorization.strip()
+    for candidate in (
+        x_orchestrator_secret,
+        x_brain_token,
+        x_api_key,
+        query_secret,
+        query_token,
+    ):
+        if candidate and candidate.strip():
+            return candidate.strip()
+    return ""
+
+
 def _verify_orchestrator_secret(
     authorization: Optional[str] = Header(default=None),
     x_orchestrator_secret: Optional[str] = Header(default=None),
+    x_brain_token: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None),
+    secret: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
 ) -> None:
     if not ORCHESTRATOR_SECRET:
         return
-    token = ""
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-    elif x_orchestrator_secret:
-        token = x_orchestrator_secret.strip()
-    if token != ORCHESTRATOR_SECRET:
+    provided = _extract_secret(
+        authorization,
+        x_orchestrator_secret,
+        x_brain_token,
+        x_api_key,
+        secret,
+        token,
+    )
+    if not provided or not hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
 
 
@@ -149,6 +185,11 @@ async def require_auth(request: Request):
 @app.get("/")
 async def root():
     return FileResponse("static/index.html")
+
+
+@app.head("/")
+async def root_head():
+    return Response(status_code=200)
 
 
 @app.get("/manifest.json")
