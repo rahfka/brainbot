@@ -86,6 +86,13 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
     },
 ]
 
+INACTIVE_STATUSES = {
+    "en veille", "veille", "standby", "paused",
+    "inactif", "inactive",
+    "arrêté", "arrete", "stopped",
+    "offline", "hors ligne",
+}
+
 
 class ConnectionManager:
     def __init__(self):
@@ -110,6 +117,7 @@ class ConnectionManager:
                 "predictions": [],
                 "articles": [],
                 "audits": [],
+                "_manual_inactive": False,
             }
             for b in self.bots_catalog
         }
@@ -123,9 +131,19 @@ class ConnectionManager:
             "assistantperso": "assistant_perso",
             "assistant-perso": "assistant_perso",
             "assistant perso": "assistant_perso",
+            "assistant_perso_bot": "assistant_perso",
             "actutv": "actu",
             "actutv09": "actu",
             "bot-actutv09": "actu",
+            "actu-tv": "actu",
+            "bmed_bot": "bmed",
+            "bmed-bot": "bmed",
+            "bot-bmed": "bmed",
+            "bot_bmed": "bmed",
+            "nails_by_pam": "nailsbypam",
+            "nails-by-pam": "nailsbypam",
+            "crypto-bot": "crypto",
+            "bot-crypto": "crypto",
         }
         if ident in aliases:
             return aliases[ident]
@@ -186,14 +204,8 @@ class ConnectionManager:
         res_src = payload.get("resources") if isinstance(payload.get("resources"), dict) else {}
         merged: dict[str, Any] = dict(res_src)
         for field in (
-            "cpu_percent",
-            "cpu",
-            "ram_percent",
-            "ram",
-            "memory_percent",
-            "memory",
-            "disk_percent",
-            "disk",
+            "cpu_percent", "cpu", "ram_percent", "ram",
+            "memory_percent", "memory", "disk_percent", "disk",
         ):
             if field in payload and payload[field] is not None and field not in merged:
                 merged[field] = payload[field]
@@ -264,23 +276,11 @@ class ConnectionManager:
                 collected.append(dict(val))
 
         if not collected:
-            if any(
-                k in payload
-                for k in ("pronostic", "prediction", "pick", "cote", "match", "odds")
-            ):
+            if any(k in payload for k in ("pronostic", "prediction", "pick", "cote", "match", "odds")):
                 collected.append(dict(payload))
-            elif any(
-                k in payload
-                for k in (
-                    "article",
-                    "titre",
-                    "title",
-                    "wordpress_url",
-                    "post_url",
-                    "slug",
-                    "content",
-                )
-            ):
+            elif any(k in payload for k in (
+                "article", "titre", "title", "wordpress_url", "post_url", "slug", "content",
+            )):
                 collected.append(dict(payload))
         return collected
 
@@ -313,6 +313,7 @@ class ConnectionManager:
                 "predictions": [],
                 "articles": [],
                 "audits": [],
+                "_manual_inactive": False,
             },
         )
 
@@ -352,25 +353,21 @@ class ConnectionManager:
         merged_res.update(resources)
 
         resolved_status = str(clean_payload.get("status") or current.get("status") or "ok")
-        inactive_statuses = {
-            "en veille",
-            "veille",
-            "standby",
-            "paused",
-            "inactif",
-            "inactive",
-            "arrêté",
-            "arrete",
-            "stopped",
-            "offline",
-            "hors ligne",
-        }
-        if resolved_status.strip().lower() in inactive_statuses:
+
+        # Détermination de l'activation :
+        # 1. Si l'utilisateur a mis en veille manuellement -> on respecte.
+        # 2. Si le statut envoyé est explicitement inactif -> inactif.
+        # 3. Si le payload contient "active" -> on suit ce champ.
+        # 4. Sinon (cas typique : rapport reçu sans champ "active") -> on active.
+        manual_inactive = bool(current.get("_manual_inactive", False))
+        if manual_inactive:
+            is_active = False
+        elif resolved_status.strip().lower() in INACTIVE_STATUSES:
             is_active = False
         elif "active" in clean_payload and clean_payload["active"] is not None:
             is_active = bool(clean_payload["active"])
         else:
-            is_active = bool(current.get("active", False))
+            is_active = True
 
         current.update(
             {
@@ -410,9 +407,11 @@ class ConnectionManager:
                 "predictions": [],
                 "articles": [],
                 "audits": [],
+                "_manual_inactive": False,
             },
         )
         state["active"] = bool(active)
+        state["_manual_inactive"] = not bool(active)
         state["status"] = "géré" if active else "en veille"
         if active:
             if state.get("health") == "en veille":
