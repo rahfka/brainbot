@@ -47,6 +47,14 @@ _CHAT_CONVERSATION_HISTORY: list[dict[str, str]] = []
 MAX_CHAT_HISTORY_TURNS = 10
 
 
+def _get_orchestrator_secret() -> str:
+    return (
+        os.environ.get("ORCHESTRATOR_SECRET", "").strip()
+        or os.environ.get("BRAIN_TOKEN", "").strip()
+        or os.environ.get("API_SECRET", "").strip()
+    )
+
+
 def _load_file_memories() -> str:
     """Lit automatiquement tous les fichiers .txt et .md dans bots/memory/."""
     if not MEMORY_DIR.exists() or not MEMORY_DIR.is_dir():
@@ -109,10 +117,12 @@ async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
         )
         return result
 
-    secret = os.environ.get("ORCHESTRATOR_SECRET", "").strip()
+    secret = _get_orchestrator_secret()
     headers = {"Accept": "application/json"}
     if secret:
         headers["X-Orchestrator-Secret"] = secret
+        headers["X-Brain-Token"] = secret
+        headers["Authorization"] = f"Bearer {secret}"
 
     try:
         async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
@@ -313,9 +323,9 @@ async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
 
 
 async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) -> str | None:
-    """Analyse autonome d'un événement reçu (ex: AssistantPerso, Nailsbypam ou ActuTV)."""
+    """Analyse autonome d'un événement reçu (Crypto, AssistantPerso, Nailsbypam, ActuTV ou BMED)."""
     resolved = manager._resolve_key(bot_key)
-    if resolved not in {"assistant_perso", "nailsbypam", "actu"}:
+    if resolved not in {"crypto", "assistant_perso", "nailsbypam", "actu", "bmed"}:
         return None
 
     prompt = (
