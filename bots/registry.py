@@ -126,8 +126,6 @@ class ConnectionManager:
             "actutv": "actu",
             "actutv09": "actu",
             "bot-actutv09": "actu",
-            "betpulse-pro": "betpulse",
-            "betpulse pro": "betpulse",
         }
         if ident in aliases:
             return aliases[ident]
