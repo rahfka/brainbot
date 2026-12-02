@@ -7,10 +7,24 @@ import asyncpg
 
 _pool: Optional[asyncpg.Pool] = None
 
+# Seuils d'alerte "silence" par bot (en minutes)
+SILENCE_THRESHOLDS_MIN: dict[str, int] = {
+    "crypto": 10,
+    "actu": 60,
+    "bmed": 30,
+    "nailsbypam": 30,
+    "assistant_perso": 60,
+}
+
+KNOWN_BOTS: list[str] = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
+
 
 async def init_db():
     global _pool
-    _pool = await asyncpg.create_pool(os.environ["DATABASE_URL"], ssl="require")
+    ssl_mode: Any = os.getenv("DATABASE_SSL", "require").strip().lower()
+    if ssl_mode in {"0", "false", "disable", "no"}:
+        ssl_mode = False
+    _pool = await asyncpg.create_pool(os.environ["DATABASE_URL"], ssl=ssl_mode)
     async with _pool.acquire() as conn:
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS app_config (
@@ -46,6 +60,18 @@ async def init_db():
                 last_error TEXT,
                 last_ping TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+            CREATE INDEX IF NOT EXISTS idx_heartbeats_ping
+                ON bot_heartbeats (last_ping DESC);
+            CREATE TABLE IF NOT EXISTS bot_capabilities (
+                id SERIAL PRIMARY KEY,
+                bot_key TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (bot_key, provider)
+            );
+            CREATE INDEX IF NOT EXISTS idx_bot_capabilities_bot
+                ON bot_capabilities (bot_key);
         """)
 
 
@@ -54,7 +80,6 @@ def get_pool() -> Optional[asyncpg.Pool]:
 
 
 async def upsert_bot_memory(bot_name: str, role: str, details: str):
-    """Ajoute ou met à jour la fiche d'un bot dans la mémoire."""
     if _pool is None:
         return
     async with _pool.acquire() as conn:
@@ -69,15 +94,12 @@ async def upsert_bot_memory(bot_name: str, role: str, details: str):
 
 
 async def get_all_bots_memory() -> str:
-    """Récupère la liste de tous tes bots formatée pour le prompt de l'IA."""
     if _pool is None:
         return "Base mémoire non initialisée."
     async with _pool.acquire() as conn:
         rows = await conn.fetch("SELECT bot_name, role, details FROM bots_memory ORDER BY bot_name;")
-
     if not rows:
         return "Aucun bot enregistré en mémoire pour le moment."
-
     fiches = ["Voici les bots que tu gères actuellement :"]
     for r in rows:
         fiches.append(f"- **{r['bot_name']}** : {r['role']}. Détails : {r['details']}")
@@ -146,7 +168,6 @@ async def get_recent_bot_events_db(limit_per_bot: int = 30) -> dict[str, list[di
 
 
 async def get_recent_events_for_bot(bot_key: str, limit: int = 10) -> list[dict]:
-    """Récupère les derniers événements d'un bot précis pour l'inspection par l'IA."""
     if _pool is None:
         return []
     clean_key = bot_key.strip().lower()
@@ -187,7 +208,6 @@ async def upsert_heartbeat_db(
     metrics: Optional[dict[str, Any]] = None,
     last_error: Optional[str] = None,
 ):
-    """Met à jour le heartbeat d'un bot dans PostgreSQL."""
     if _pool is None:
         return
     clean_key = bot_key.strip().lower()
@@ -214,8 +234,6 @@ async def upsert_heartbeat_db(
 
 
 async def get_all_heartbeats_db() -> list[dict[str, Any]]:
-    """Retourne l'état de santé de tous les bots avec âge en minutes et alerte silence > 30 min."""
-    known_bots = ["crypto", "bmed", "actu", "nailsbypam", "assistant_perso"]
     if _pool is None:
         return []
     now_utc = datetime.now(timezone.utc)
@@ -223,6 +241,13 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
         rows = await conn.fetch(
             "SELECT bot_key, status, summary, metrics, last_error, last_ping FROM bot_heartbeats"
         )
+        caps_rows = await conn.fetch(
+            "SELECT bot_key, provider FROM bot_capabilities WHERE enabled = TRUE"
+        )
+    caps_by_bot: dict[str, list[str]] = {}
+    for c in caps_rows:
+        caps_by_bot.setdefault((c["bot_key"] or "").strip().lower(), []).append(c["provider"])
+
     by_key: dict[str, dict[str, Any]] = {}
     for r in rows:
         k = (r["bot_key"] or "").strip().lower()
@@ -246,7 +271,13 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
             metrics = {}
 
         computed_status = (r["status"] or "OK").upper()
-        if k == "nailsbypam" and age_min is not None and age_min > 30 and computed_status == "OK":
+        threshold = SILENCE_THRESHOLDS_MIN.get(k)
+        if (
+            threshold is not None
+            and age_min is not None
+            and age_min > threshold
+            and computed_status == "OK"
+        ):
             computed_status = "WARNING_SILENCE"
 
         by_key[k] = {
@@ -257,9 +288,10 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
             "last_error": r["last_error"],
             "last_ping_utc": last_ping_dt.strftime("%Y-%m-%d %H:%M:%S UTC") if last_ping_dt else None,
             "minutes_since_ping": age_min,
+            "capabilities": caps_by_bot.get(k, []),
         }
 
-    all_keys = list(dict.fromkeys(known_bots + list(by_key.keys())))
+    all_keys = list(dict.fromkeys(KNOWN_BOTS + list(by_key.keys())))
     report: list[dict[str, Any]] = []
     for k in all_keys:
         if k in by_key:
@@ -273,5 +305,85 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
                 "last_error": None,
                 "last_ping_utc": None,
                 "minutes_since_ping": None,
+                "capabilities": caps_by_bot.get(k, []),
             })
     return report
+
+
+# ---------- Capabilities (droits par bot sur les providers) ----------
+
+async def get_all_bot_capabilities_db() -> dict[str, list[str]]:
+    if _pool is None:
+        return {}
+    async with _pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT bot_key, provider FROM bot_capabilities WHERE enabled = TRUE ORDER BY bot_key, provider"
+        )
+    result: dict[str, list[str]] = {}
+    for r in rows:
+        key = (r["bot_key"] or "").strip().lower()
+        result.setdefault(key, []).append(r["provider"])
+    return result
+
+
+async def get_bot_capabilities_db(bot_key: str) -> list[str]:
+    if _pool is None:
+        return []
+    async with _pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT provider FROM bot_capabilities WHERE bot_key = $1 AND enabled = TRUE ORDER BY provider",
+            bot_key.strip().lower(),
+        )
+    return [r["provider"] for r in rows]
+
+
+async def upsert_bot_capability_db(bot_key: str, provider: str, enabled: bool = True):
+    if _pool is None:
+        return
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO bot_capabilities (bot_key, provider, enabled)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (bot_key, provider) DO UPDATE
+            SET enabled = EXCLUDED.enabled
+            """,
+            bot_key.strip().lower(),
+            provider.strip().lower(),
+            bool(enabled),
+        )
+
+
+async def delete_bot_capability_db(bot_key: str, provider: str):
+    if _pool is None:
+        return
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            "DELETE FROM bot_capabilities WHERE bot_key = $1 AND provider = $2",
+            bot_key.strip().lower(),
+            provider.strip().lower(),
+        )
+
+
+async def is_bot_capable_db(bot_key: str, provider: str) -> bool:
+    """
+    Rétro-compat : si le bot n'a AUCUNE capability déclarée en base,
+    on considère qu'il est en mode "legacy" et on autorise tout.
+    Dès qu'au moins une ligne existe pour ce bot, on devient strict.
+    """
+    if _pool is None:
+        return True
+    clean_bot = bot_key.strip().lower()
+    clean_provider = provider.strip().lower()
+    async with _pool.acquire() as conn:
+        has_any = await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM bot_capabilities WHERE bot_key = $1)",
+            clean_bot,
+        )
+        if not has_any:
+            return True
+        return bool(await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM bot_capabilities WHERE bot_key = $1 AND provider = $2 AND enabled = TRUE)",
+            clean_bot,
+            clean_provider,
+        ))
