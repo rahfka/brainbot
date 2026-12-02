@@ -1,11 +1,100 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#00d4ff"/>
-      <stop offset="1" stop-color="#a855f7"/>
+    <linearGradient id="neonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00ff88"/>
+      <stop offset="50%" stop-color="#00e5ff"/>
+      <stop offset="100%" stop-color="#22c55e"/>
     </linearGradient>
+
+    <filter id="neonGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" result="blur1"/>
+      <feGaussianBlur stdDeviation="18" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="110" fill="#0a0e27"/>
-  <circle cx="256" cy="256" r="170" fill="none" stroke="url(#g)" stroke-width="14"/>
-  <text x="50%" y="52%" text-anchor="middle" dominant-baseline="central" font-size="220" fill="url(#g)" font-family="sans-serif" font-weight="900">C</text>
+
+  <!-- Fond noir -->
+  <rect width="512" height="512" rx="110" fill="#000000"/>
+
+  <!-- Bordure néon subtile -->
+  <rect x="14" y="14" width="484" height="484" rx="98" fill="none" stroke="url(#neonGrad)" stroke-width="3" opacity="0.4"/>
+
+  <!-- Crâne fidèle à l'original en néon -->
+  <g filter="url(#neonGlow)" stroke="url(#neonGrad)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Calotte crânienne supérieure -->
+    <path d="M 256 96
+             C 192 96, 152 126, 154 166
+             C 155 186, 166 196, 174 202
+             C 196 202, 224 216, 244 236
+             L 268 236
+             C 288 216, 316 202, 338 202
+             C 346 196, 357 186, 358 166
+             C 360 126, 320 96, 256 96 Z"
+          fill="#031318" fill-opacity="0.55" stroke-width="7.5"/>
+
+    <!-- Bloc facial, pommettes et dents pointues -->
+    <path d="M 164 214
+             C 148 214, 144 226, 145 242
+             C 146 254, 154 258, 162 260
+             C 162 272, 160 286, 162 298
+             C 165 314, 180 318, 198 314
+             L 198 352
+             L 208 360
+             L 208 332
+             L 216 332
+             L 216 376
+             L 228 386
+             L 228 340
+             L 236 340
+             L 236 396
+             L 250 408
+             L 250 346
+             L 262 346
+             L 262 408
+             L 276 396
+             L 276 340
+             L 284 340
+             L 284 386
+             L 296 376
+             L 296 332
+             L 304 332
+             L 304 360
+             L 314 352
+             L 314 314
+             C 332 318, 347 314, 350 298
+             C 352 286, 350 272, 350 260
+             C 358 258, 366 254, 367 242
+             C 368 226, 364 214, 348 214
+             C 324 214, 294 232, 272 254
+             L 240 254
+             C 218 232, 188 214, 164 214 Z"
+          fill="#031318" fill-opacity="0.55" stroke-width="7.5"/>
+
+    <!-- Orbite gauche -->
+    <path d="M 176 238
+             C 196 244, 222 260, 234 282
+             C 214 294, 184 290, 174 272
+             C 168 260, 170 246, 176 238 Z"
+          fill="#000000" stroke-width="7"/>
+
+    <!-- Orbite droite -->
+    <path d="M 336 238
+             C 316 244, 290 260, 278 282
+             C 298 294, 328 290, 338 272
+             C 344 260, 342 246, 336 238 Z"
+          fill="#000000" stroke-width="7"/>
+
+    <!-- Cavité nasale -->
+    <path d="M 256 274
+             C 246 288, 240 302, 243 310
+             C 246 315, 253 312, 256 306
+             C 259 312, 266 315, 269 310
+             C 272 302, 266 288, 256 274 Z"
+          fill="#000000" stroke-width="6.5"/>
+  </g>
 </svg>
+
