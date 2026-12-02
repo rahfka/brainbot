@@ -1701,7 +1701,7 @@
     const arts = (Array.isArray(info.articles) && info.articles.length) ? info.articles : detailArticles;
     const hist = Array.isArray(info.history) ? info.history : [];
 
-    if (botKey === 'bmed' || botKey === 'betpulse') {
+    if (botKey === 'bmed') {
       feedTitleEl.textContent = 'PRONOSTICS GÉNÉRÉS (FOOT & TENNIS)';
       customLblEl.textContent = 'PRONOSTICS';
       customValEl.textContent = String(preds.length);
@@ -2292,7 +2292,7 @@
             openApiKeysModal();
           } else if (hit.action === 'bot' && hit.botKey) {
             currentSelectedPlanetKey = hit.botKey;
-            if (hit.botKey === 'bmed' || hit.botKey === 'betpulse') {
+            if (hit.botKey === 'bmed') {
               triggerPlanetCommand(hit.botKey, 'search_predictions', { trigger: 'open_planet' });
             }
             if (hit.botKey === 'crypto') {
