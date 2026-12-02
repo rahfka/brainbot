@@ -1,28 +1,65 @@
+import hmac
 import os
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
 import db
 from bots.registry import manager
 
 router = APIRouter()
-ORCHESTRATOR_SECRET = os.getenv("ORCHESTRATOR_SECRET", "").strip()
+
+ORCHESTRATOR_SECRET = (
+    os.getenv("ORCHESTRATOR_SECRET", "").strip()
+    or os.getenv("BRAIN_TOKEN", "").strip()
+    or os.getenv("API_SECRET", "").strip()
+)
+
+
+def _extract_token(
+    authorization: Optional[str],
+    x_orchestrator_secret: Optional[str],
+    x_brain_token: Optional[str],
+    x_api_key: Optional[str],
+    secret: Optional[str],
+    token: Optional[str],
+) -> str:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    if authorization and authorization.strip():
+        return authorization.strip()
+    for candidate in (
+        x_orchestrator_secret,
+        x_brain_token,
+        x_api_key,
+        secret,
+        token,
+    ):
+        if candidate and candidate.strip():
+            return candidate.strip()
+    return ""
 
 
 def _verify_crypto_secret(
     authorization: Optional[str] = Header(default=None),
     x_orchestrator_secret: Optional[str] = Header(default=None),
+    x_brain_token: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None),
+    secret: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
 ) -> None:
     if not ORCHESTRATOR_SECRET:
         return
-    token = ""
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-    elif x_orchestrator_secret:
-        token = x_orchestrator_secret.strip()
-    if token != ORCHESTRATOR_SECRET:
+    provided = _extract_token(
+        authorization,
+        x_orchestrator_secret,
+        x_brain_token,
+        x_api_key,
+        secret,
+        token,
+    )
+    if not provided or not hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
 
 
@@ -32,6 +69,8 @@ def _now_utc_str() -> str:
 
 def _extract_balance(data: dict) -> Optional[float]:
     bal = data.get("balance")
+    if bal is None:
+        bal = data.get("free_usdc")
     if bal is None:
         return None
     try:
