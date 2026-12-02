@@ -5,7 +5,7 @@ from typing import Any, Optional
 
 import asyncpg
 
-_pool = None
+_pool: Optional[asyncpg.Pool] = None
 
 
 async def init_db():
@@ -49,31 +49,35 @@ async def init_db():
         """)
 
 
-def get_pool():
+def get_pool() -> Optional[asyncpg.Pool]:
     return _pool
 
 
 async def upsert_bot_memory(bot_name: str, role: str, details: str):
     """Ajoute ou met à jour la fiche d'un bot dans la mémoire."""
+    if _pool is None:
+        return
     async with _pool.acquire() as conn:
         await conn.execute("""
             INSERT INTO bots_memory (bot_name, role, details, updated_at)
             VALUES ($1, $2, $3, NOW())
-            ON CONFLICT (bot_name) DO UPDATE 
-            SET role = EXCLUDED.role, 
-                details = EXCLUDED.details, 
+            ON CONFLICT (bot_name) DO UPDATE
+            SET role = EXCLUDED.role,
+                details = EXCLUDED.details,
                 updated_at = NOW();
         """, bot_name.lower().strip(), role, details)
 
 
 async def get_all_bots_memory() -> str:
     """Récupère la liste de tous tes bots formatée pour le prompt de l'IA."""
+    if _pool is None:
+        return "Base mémoire non initialisée."
     async with _pool.acquire() as conn:
         rows = await conn.fetch("SELECT bot_name, role, details FROM bots_memory ORDER BY bot_name;")
-    
+
     if not rows:
         return "Aucun bot enregistré en mémoire pour le moment."
-    
+
     fiches = ["Voici les bots que tu gères actuellement :"]
     for r in rows:
         fiches.append(f"- **{r['bot_name']}** : {r['role']}. Détails : {r['details']}")
@@ -211,7 +215,7 @@ async def upsert_heartbeat_db(
 
 async def get_all_heartbeats_db() -> list[dict[str, Any]]:
     """Retourne l'état de santé de tous les bots avec âge en minutes et alerte silence > 30 min."""
-    known_bots = ["crypto", "bmed", "betpulse", "actutv09", "nailsbypam", "assistant_perso"]
+    known_bots = ["crypto", "bmed", "actu", "nailsbypam", "assistant_perso"]
     if _pool is None:
         return []
     now_utc = datetime.now(timezone.utc)
