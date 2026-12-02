@@ -1512,10 +1512,24 @@
 
 <script>
   let currentSelectedPlanetKey = null;
+  let ws = null;
+
+  function escapeText(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function escapeAttr(str) {
+    return escapeText(str).replace(/'/g, '&#39;').replace(/`/g, '&#96;');
+  }
 
   function switchView(viewName) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.getElementById('view-' + viewName).classList.add('active');
+    const targetView = document.getElementById('view-' + viewName);
+    if (targetView) targetView.classList.add('active');
     if (viewName === 'home' && typeof resizeSolar3D === 'function') {
       requestAnimationFrame(resizeSolar3D);
     }
@@ -1671,10 +1685,6 @@
       if (!isNaN(cleaned)) return Math.max(0, Math.min(100, cleaned));
     }
     return null;
-  }
-
-  function escapeAttr(str) {
-    return escapeText(str).replace(/'/g, '&#39;').replace(/`/g, '&#96;');
   }
 
   async function triggerPlanetCommand(botKey, command, params = {}) {
@@ -1929,7 +1939,7 @@
     if (btn) btn.disabled = true;
 
     try {
-      if (typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'brain_bot_control', bot: currentSelectedPlanetKey, active: nextActive }));
       } else {
         const res = await fetch('/api/bots/control', {
@@ -1978,7 +1988,7 @@
   }
 
   function sendBrainCommand(botKey, active) {
-    if (typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'brain_bot_control', bot: botKey, active }));
     }
   }
@@ -2055,8 +2065,7 @@
         for (let y = 12; y < 128; y += 22) {
           ctx.fillRect(0, y, 256, 5);
         }
-        const tex = new THREE.CanvasTexture(c);
-        return tex;
+        return new THREE.CanvasTexture(c);
       }
 
       const loader = new THREE.TextureLoader();
@@ -2066,12 +2075,7 @@
         const fallbackTex = createFallbackBodyTexture(fallbackColor, isSun);
         if (!url) return fallbackTex;
         try {
-          return loader.load(
-            url,
-            undefined,
-            undefined,
-            () => {}
-          );
+          return loader.load(url, undefined, undefined, () => {});
         } catch (_) {
           return fallbackTex;
         }
@@ -2472,9 +2476,14 @@
   let activeProviderFilter = 'ALL';
   const collapsedProviders = new Set();
 
-  function openApiKeysModal() { document.getElementById('api-keys-modal').classList.add('open'); checkAuthAndLoadKeys(); }
-  function closeApiKeysModal() { document.getElementById('api-keys-modal').classList.remove('open'); }
-  function escapeText(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function openApiKeysModal() {
+    document.getElementById('api-keys-modal').classList.add('open');
+    checkAuthAndLoadKeys();
+  }
+
+  function closeApiKeysModal() {
+    document.getElementById('api-keys-modal').classList.remove('open');
+  }
 
   function selectProviderChip(providerName) {
     const input = document.getElementById('key-provider');
@@ -2610,27 +2619,43 @@
         document.getElementById('auth-title').textContent = authNeedsSetup ? 'Définir le mot de passe maître' : 'Connexion';
         document.getElementById('auth-submit-btn').textContent = authNeedsSetup ? 'Créer' : 'Connexion';
       }
-    } catch (e) { authFeedback.textContent = 'Erreur réseau lors de la vérification auth.'; }
+    } catch (e) {
+      authFeedback.textContent = 'Erreur réseau lors de la vérification auth.';
+    }
   }
 
   async function submitAuth() {
     const password = document.getElementById('auth-password').value;
     const authFeedback = document.getElementById('auth-feedback');
     authFeedback.textContent = '';
-    if (!password) { authFeedback.textContent = 'Veuillez entrer un mot de passe.'; return; }
+    if (!password) {
+      authFeedback.textContent = 'Veuillez entrer un mot de passe.';
+      return;
+    }
     const endpoint = authNeedsSetup ? '/api/auth/setup' : '/api/auth/login';
     try {
       const res = await fetch(endpoint, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ password }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ password }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { authFeedback.textContent = data.detail || 'Authentification refusée.'; return; }
+      if (!res.ok) {
+        authFeedback.textContent = data.detail || 'Authentification refusée.';
+        return;
+      }
       document.getElementById('auth-password').value = '';
       await checkAuthAndLoadKeys();
-    } catch (e) { authFeedback.textContent = 'Erreur réseau.'; }
+    } catch (e) {
+      authFeedback.textContent = 'Erreur réseau.';
+    }
   }
 
-  async function logoutAuth() { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); await checkAuthAndLoadKeys(); }
+  async function logoutAuth() {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    await checkAuthAndLoadKeys();
+  }
 
   async function loadApiKeys() {
     const listEl = document.getElementById('keys-list');
@@ -2638,7 +2663,10 @@
     errEl.textContent = '';
     try {
       const res = await fetch('/api/keys', { credentials: 'same-origin' });
-      if (res.status === 401) { await checkAuthAndLoadKeys(); return; }
+      if (res.status === 401) {
+        await checkAuthAndLoadKeys();
+        return;
+      }
       const keys = await res.json();
       if (!Array.isArray(keys) || keys.length === 0) {
         allLoadedKeys = [];
@@ -2653,7 +2681,9 @@
       }
       renderProviderFilterChips();
       renderFilteredKeys();
-    } catch (e) { errEl.textContent = 'Impossible de charger les clés API.'; }
+    } catch (e) {
+      errEl.textContent = 'Impossible de charger les clés API.';
+    }
   }
 
   async function addApiKey() {
@@ -2662,18 +2692,31 @@
     const key = document.getElementById('key-value').value.trim();
     const okEl = document.getElementById('keys-feedback');
     const errEl = document.getElementById('keys-error');
-    okEl.textContent = ''; errEl.textContent = '';
-    if (!provider || !key) { errEl.textContent = 'Le fournisseur et la clé API sont requis.'; return; }
+    okEl.textContent = '';
+    errEl.textContent = '';
+    if (!provider || !key) {
+      errEl.textContent = 'Le fournisseur et la clé API sont requis.';
+      return;
+    }
     try {
       const res = await fetch('/api/keys', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ provider, label, key }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ provider, label, key }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.'; return; }
-      document.getElementById('key-label').value = ''; document.getElementById('key-value').value = '';
+      if (!res.ok) {
+        errEl.textContent = data.detail || 'Erreur lors de l’enregistrement.';
+        return;
+      }
+      document.getElementById('key-label').value = '';
+      document.getElementById('key-value').value = '';
       okEl.textContent = `Clé enregistrée pour ${provider}.`;
       await loadApiKeys();
-    } catch (e) { errEl.textContent = 'Erreur réseau.'; }
+    } catch (e) {
+      errEl.textContent = 'Erreur réseau.';
+    }
   }
 
   async function revealApiKey(id) {
@@ -2682,19 +2725,29 @@
     try {
       const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' });
       const data = await res.json();
-      if (res.ok && data.key) { target.textContent = data.key; target.style.color = 'var(--grok-green-bright)'; }
+      if (res.ok && data.key) {
+        target.textContent = data.key;
+        target.style.color = 'var(--grok-green-bright)';
+      }
     } catch (_) {}
   }
 
   async function deleteApiKey(id) {
-    try { const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' }); if (res.ok) { await loadApiKeys(); } } catch (_) {}
+    try {
+      const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', credentials: 'same-origin' });
+      if (res.ok) {
+        await loadApiKeys();
+      }
+    } catch (_) {}
   }
 
   // --- BULLE CHAT ---
   function toggleBrainChat() {
     const bubble = document.getElementById('brain-chat-bubble');
     bubble.classList.toggle('open');
-    if (bubble.classList.contains('open')) { setTimeout(() => document.getElementById('chat-input').focus(), 50); }
+    if (bubble.classList.contains('open')) {
+      setTimeout(() => document.getElementById('chat-input').focus(), 50);
+    }
   }
 
   function appendChatBubbleMsg(text, kind = 'bot') {
@@ -2719,14 +2772,28 @@
 
     try {
       const res = await fetch('/api/test-llm', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ prompt, provider }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ prompt, provider }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) { appendChatBubbleMsg("Session non connectée. Clique sur le Soleil central pour te connecter.", 'error'); statusSub.textContent = 'Connexion requise'; return; }
-      if (!res.ok) { appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error'); statusSub.textContent = 'Erreur'; return; }
+      if (res.status === 401) {
+        appendChatBubbleMsg("Session non connectée. Clique sur le Soleil central pour te connecter.", 'error');
+        statusSub.textContent = 'Connexion requise';
+        return;
+      }
+      if (!res.ok) {
+        appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error');
+        statusSub.textContent = 'Erreur';
+        return;
+      }
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
       statusSub.textContent = `En ligne · ${data.provider || provider}`;
-    } catch (e) { appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error'); statusSub.textContent = 'Hors ligne'; }
+    } catch (e) {
+      appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error');
+      statusSub.textContent = 'Hors ligne';
+    }
   }
 
   // --- WATCHLIST & NEON COMÈTE ---
@@ -2760,22 +2827,32 @@
   }
 
   function updatePairInWatchlist(pairObj) {
-    if (!pairObj || !pairObj.symbol) return;
-    const sym = String(pairObj.symbol);
-    const priceStr = (pairObj.price !== null && pairObj.price !== undefined) ? `${pairObj.price}$` : '—';
-    const volStr = (pairObj.vol_ratio !== null && pairObj.vol_ratio !== undefined) ? `Vol ${pairObj.vol_ratio}x` : (pairObj.status || 'SCAN');
-    const adxStr = (pairObj.adx !== null && pairObj.adx !== undefined) ? `ADX ${pairObj.adx}` : '';
-    const rsiStr = (pairObj.rsi !== null && pairObj.rsi !== undefined) ? `RSI7 ${pairObj.rsi}` : '';
+    if (!pairObj) return;
+    const sym = String(pairObj.symbol || pairObj.pair || pairObj.coin || '').trim();
+    if (!sym) return;
+
+    const priceVal = pairObj.price ?? pairObj.last_price ?? pairObj.prix;
+    const priceStr = (priceVal !== null && priceVal !== undefined && priceVal !== '') ? `${priceVal}$` : '—';
+
+    const volVal = pairObj.vol_ratio ?? pairObj.volume_ratio ?? pairObj.vol;
+    const volStr = (volVal !== null && volVal !== undefined && volVal !== '') ? `Vol ${volVal}x` : (pairObj.status || 'SCAN');
+
+    const adxVal = pairObj.adx;
+    const rsiVal = pairObj.rsi ?? pairObj.rsi_7 ?? pairObj.rsi7;
+    const adxStr = (adxVal !== null && adxVal !== undefined && adxVal !== '') ? `ADX ${adxVal}` : '';
+    const rsiStr = (rsiVal !== null && rsiVal !== undefined && rsiVal !== '') ? `RSI7 ${rsiVal}` : '';
+
     const metaTag = [rsiStr, adxStr, pairObj.status || ''].filter(Boolean).join(' · ') || 'Scan actif';
     const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume') || String(pairObj.status || '').toLowerCase().includes('stop');
 
+    const normalized = { ...pairObj, symbol: sym, price: priceVal };
     const existing = watchlistData.find(x => x.symbol.toUpperCase() === sym.toUpperCase());
     if (existing) {
       existing.indexVal = priceStr;
       existing.change = volStr;
       existing.tag = metaTag;
       existing.pos = !isLowVol;
-      existing.raw = { ...existing.raw, ...pairObj };
+      existing.raw = { ...existing.raw, ...normalized };
     } else {
       watchlistData.push({
         symbol: sym,
@@ -2784,7 +2861,7 @@
         tag: metaTag,
         pos: !isLowVol,
         neonClass: 'neon-default',
-        raw: { ...pairObj }
+        raw: normalized
       });
     }
   }
@@ -2803,8 +2880,8 @@
     const p = pair || {};
     const status = String(p.status || '').toLowerCase();
     const adx = Number(p.adx ?? 0);
-    const rsi = Number(p.rsi ?? 0);
-    const vol = Number(p.vol_ratio ?? 0);
+    const rsi = Number(p.rsi ?? p.rsi_7 ?? p.rsi7 ?? 0);
+    const vol = Number(p.vol_ratio ?? p.volume_ratio ?? p.vol ?? 0);
 
     const htfOk = !status.includes('hors') && !status.includes('htf');
     const emaOk = !status.includes('veille') && !status.includes('ema');
@@ -2834,12 +2911,14 @@
     const cardsHtml = items.map((item, idx) => {
       const p = item.raw || {};
       const fList = computePairFilters(p);
-      const px = (p.price !== undefined && p.price !== null) ? `${p.price}$` : item.indexVal;
+      const px = (p.price !== undefined && p.price !== null && p.price !== '') ? `${p.price}$` : item.indexVal;
       const st = p.status ? String(p.status) : 'en attente';
+      const rsiVal = p.rsi ?? p.rsi_7 ?? p.rsi7;
+      const volVal = p.vol_ratio ?? p.volume_ratio ?? p.vol;
       const extraInfo = [
-        p.rsi !== undefined && p.rsi !== null ? `RSI ${p.rsi}` : null,
-        p.adx !== undefined && p.adx !== null ? `ADX ${p.adx}` : null,
-        p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol ${p.vol_ratio}x` : null,
+        (rsiVal !== undefined && rsiVal !== null && rsiVal !== '') ? `RSI ${rsiVal}` : null,
+        (p.adx !== undefined && p.adx !== null && p.adx !== '') ? `ADX ${p.adx}` : null,
+        (volVal !== undefined && volVal !== null && volVal !== '') ? `Vol ${volVal}x` : null,
         p.reason ? `${p.reason}` : null
       ].filter(Boolean).join(' · ');
 
@@ -2984,7 +3063,9 @@
     if (equityPoints.length > 12) equityPoints.shift();
     document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`;
     if (equityPoints.length < 2) return;
-    const minVal = Math.min(...equityPoints); const maxVal = Math.max(...equityPoints); const span = maxVal - minVal || 1;
+    const minVal = Math.min(...equityPoints);
+    const maxVal = Math.max(...equityPoints);
+    const span = maxVal - minVal || 1;
     const coords = equityPoints.map((val, i) => {
       const x = 4 + (i / (equityPoints.length - 1)) * 232;
       const y = 62 - ((val - minVal) / span) * 52;
@@ -2996,7 +3077,10 @@
   }
 
   function appendAnalysisBlock(headerLeft, headerRight, detailLines, unlockScroll = false) {
-    if (isFirstReport) { reportBox.innerHTML = ''; isFirstReport = false; }
+    if (isFirstReport) {
+      reportBox.innerHTML = '';
+      isFirstReport = false;
+    }
 
     if (unlockScroll && !hasFirstAnalysis) {
       hasFirstAnalysis = true;
@@ -3026,13 +3110,17 @@
   }
 
   function formatPairAnalysisLine(p) {
-    const sym = escapeText(p.symbol || 'PAIRE');
-    const px = (p.price !== undefined && p.price !== null) ? `${escapeText(p.price)}$` : '—';
+    const sym = escapeText(p.symbol || p.pair || p.coin || 'PAIRE');
+    const pxRaw = p.price ?? p.last_price ?? p.prix;
+    const px = (pxRaw !== undefined && pxRaw !== null && pxRaw !== '') ? `${escapeText(pxRaw)}$` : '—';
     const st = escapeText(p.status || 'analysé');
+    const rsiVal = p.rsi ?? p.rsi_7 ?? p.rsi7;
+    const volVal = p.vol_ratio ?? p.volume_ratio ?? p.vol;
+
     const metrics = [
-      p.rsi !== undefined && p.rsi !== null ? `RSI7=${escapeText(p.rsi)}` : null,
-      p.adx !== undefined && p.adx !== null ? `ADX=${escapeText(p.adx)}` : null,
-      p.vol_ratio !== undefined && p.vol_ratio !== null ? `Vol=${escapeText(p.vol_ratio)}x` : null,
+      (rsiVal !== undefined && rsiVal !== null && rsiVal !== '') ? `RSI7=${escapeText(rsiVal)}` : null,
+      (p.adx !== undefined && p.adx !== null && p.adx !== '') ? `ADX=${escapeText(p.adx)}` : null,
+      (volVal !== undefined && volVal !== null && volVal !== '') ? `Vol=${escapeText(volVal)}x` : null,
       p.htf ? `HTF=${escapeText(p.htf)}` : null,
       p.ema ? `EMA=${escapeText(p.ema)}` : null,
       p.reason ? `Raison=${escapeText(p.reason)}` : null,
@@ -3042,24 +3130,37 @@
     return `<strong>${sym}</strong> · <b>${px}</b> · <span>${st}</span>${metrics ? `<br><span class="muted">${metrics}</span>` : ''}${extraLine}`;
   }
 
+  function unwrapCryptoPayload(raw) {
+    if (!raw || typeof raw !== 'object') return {};
+    if (raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) {
+      return { ...raw, ...raw.data };
+    }
+    if (raw.payload && typeof raw.payload === 'object' && !Array.isArray(raw.payload)) {
+      return { ...raw, ...raw.payload };
+    }
+    return raw;
+  }
+
   function applyCryptoEvent(rawData) {
-    if (rawData && rawData.bots_state) {
+    if (!rawData || typeof rawData !== 'object') return;
+
+    if (rawData.bots_state) {
       mergeBotsStateFromServer(rawData.bots_state);
     }
 
-    if (rawData && rawData.type === 'bots_sync' && Array.isArray(rawData.catalog)) {
+    if (rawData.type === 'bots_sync' && Array.isArray(rawData.catalog)) {
       if (typeof rebuildSolarPlanets === 'function') {
         rebuildSolarPlanets(rawData.catalog);
       }
       return;
     }
 
-    if (rawData && rawData.type === 'brain_bot_control' && rawData.bot) {
+    if (rawData.type === 'brain_bot_control' && rawData.bot) {
       brainManageBot(String(rawData.bot), true, Boolean(rawData.active));
       return;
     }
 
-    if (rawData && rawData.type === 'bot_event' && rawData.bot) {
+    if (rawData.type === 'bot_event' && rawData.bot) {
       const bKey = String(rawData.bot);
       if (bKey === 'betpulse') return;
       if (!rawData.bots_state && rawData.data) {
@@ -3077,29 +3178,56 @@
       }
     }
 
-    const data = (rawData && typeof rawData.data === 'object' && !rawData.type && !rawData.action) ? rawData.data : rawData;
-    const balRaw = data.balance ?? data.free_usdc ?? data.solde ?? data.usdc;
-    if (balRaw !== undefined && balRaw !== null && !isNaN(parseFloat(balRaw))) setBalanceDisplay(balRaw);
+    const data = unwrapCryptoPayload(rawData);
 
-    if (data.margin_used !== undefined) document.getElementById('radar-margin').textContent = `Marge ${Number(data.margin_used).toFixed(2)}$`;
+    const balRaw = data.balance ?? data.free_usdc ?? data.equity ?? data.solde ?? data.usdc;
+    if (balRaw !== undefined && balRaw !== null && balRaw !== '' && !isNaN(parseFloat(balRaw))) {
+      setBalanceDisplay(balRaw);
+    }
 
-    if (data.positions_open !== undefined && data.max_positions !== undefined) {
-      document.getElementById('risk-pos').textContent = `${data.positions_open}/${data.max_positions}`;
+    const marginRaw = data.margin_used ?? data.margin;
+    if (marginRaw !== undefined && marginRaw !== null && marginRaw !== '' && !isNaN(parseFloat(marginRaw))) {
+      document.getElementById('radar-margin').textContent = `Marge ${Number(marginRaw).toFixed(2)}$`;
     }
-    if (data.stake !== undefined) {
-      document.getElementById('risk-stake').textContent = `${Number(data.stake).toFixed(0)}$`;
+
+    const posOpen = data.positions_open ?? data.open_positions ?? data.positions_count;
+    const posMax = data.max_positions ?? data.positions_max ?? 3;
+    if (posOpen !== undefined && posOpen !== null && posOpen !== '') {
+      document.getElementById('risk-pos').textContent = `${posOpen}/${posMax}`;
     }
-    if (data.pnl_day !== undefined) {
-      const pnlNum = Number(data.pnl_day);
+
+    const stakeRaw = data.stake ?? data.mise ?? data.position_size;
+    if (stakeRaw !== undefined && stakeRaw !== null && stakeRaw !== '' && !isNaN(parseFloat(stakeRaw))) {
+      document.getElementById('risk-stake').textContent = `${Number(stakeRaw).toFixed(0)}$`;
+    }
+
+    const pnlRaw = data.pnl_day ?? data.daily_pnl ?? data.pnl;
+    if (pnlRaw !== undefined && pnlRaw !== null && pnlRaw !== '' && !isNaN(parseFloat(pnlRaw))) {
+      const pnlNum = Number(pnlRaw);
       const el = document.getElementById('risk-pnl');
       el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
       el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
     }
 
-    if (data.losses !== undefined) { lossCount = Number(data.losses) || 0; document.getElementById('losses').textContent = lossCount; }
-    if (data.trades !== undefined) { tradeCount = Number(data.trades) || 0; document.getElementById('trades-count').textContent = tradeCount; }
+    if (data.wins !== undefined && data.wins !== null && data.wins !== '') {
+      winCount = Number(data.wins) || 0;
+      document.getElementById('wins').textContent = winCount;
+    }
+    if (data.losses !== undefined && data.losses !== null && data.losses !== '') {
+      lossCount = Number(data.losses) || 0;
+      document.getElementById('losses').textContent = lossCount;
+    }
+    if (data.trades !== undefined && data.trades !== null && data.trades !== '') {
+      tradeCount = Number(data.trades) || 0;
+      document.getElementById('trades-count').textContent = tradeCount;
+    }
+    if (winCount + lossCount > 0) {
+      document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
+      document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / (winCount + lossCount)) * 100)}%`;
+    }
 
-    if (data.pairs) {
+    const rawPairs = data.pairs ?? data.watchlist ?? data.coins;
+    if (rawPairs) {
       if (!hasFirstAnalysis) {
         hasFirstAnalysis = true;
         reportScrollY = 0;
@@ -3108,17 +3236,22 @@
 
       checkedCount += 1;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
-      const list = Array.isArray(data.pairs) ? data.pairs : Object.values(data.pairs);
+      const list = Array.isArray(rawPairs) ? rawPairs : Object.values(rawPairs);
 
       list.forEach(p => updatePairInWatchlist(p));
       renderWatchlist();
+      rebuildDynamicFiltersByPair();
 
-      const timeStr = (data.time || '').split(' ')[1] || new Date().toTimeString().slice(0, 8);
-      const balTxt = balRaw !== undefined ? `${Number(balRaw).toFixed(2)} USDC` : 'n/a';
-      const posTxt = (data.positions_open !== undefined && data.max_positions !== undefined) ? `Pos ${data.positions_open}/${data.max_positions}` : '';
-      const pnlTxt = data.pnl_day !== undefined ? `PnL ${Number(data.pnl_day) >= 0 ? '+' : ''}${Number(data.pnl_day).toFixed(2)}` : '';
+      const timeStr = (data.time || data.timestamp || '').toString().split(' ').pop().slice(0, 8) || new Date().toTimeString().slice(0, 8);
+      const balTxt = (balRaw !== undefined && balRaw !== null && balRaw !== '' && !isNaN(parseFloat(balRaw)))
+        ? `${Number(balRaw).toFixed(2)} USDC`
+        : 'n/a';
+      const posTxt = (posOpen !== undefined && posOpen !== null && posOpen !== '') ? `Pos ${posOpen}/${posMax}` : '';
+      const pnlTxt = (pnlRaw !== undefined && pnlRaw !== null && pnlRaw !== '' && !isNaN(parseFloat(pnlRaw)))
+        ? `PnL ${Number(pnlRaw) >= 0 ? '+' : ''}${Number(pnlRaw).toFixed(2)}`
+        : '';
 
-      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt} | ${posTxt} | ${pnlTxt}`;
+      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt}${posTxt ? ` | ${posTxt}` : ''}${pnlTxt ? ` | ${pnlTxt}` : ''}`;
       document.getElementById('kpi-last-action').textContent = 'SCAN OK';
       document.getElementById('kpi-last-coin').textContent = `${list.length} paires · ${timeStr}`;
 
@@ -3130,7 +3263,8 @@
       appendAnalysisBlock(`SCAN #${checkedCount} · ${timeStr}`, `${list.length} paires`, lines, true);
     }
 
-    if (data.action && data.coin) {
+    const coinSym = data.coin ?? data.symbol ?? data.pair;
+    if (data.action && coinSym) {
       if (!hasFirstAnalysis) {
         hasFirstAnalysis = true;
         reportScrollY = 0;
@@ -3140,30 +3274,44 @@
       tradeCount += 1;
       document.getElementById('trades-count').textContent = tradeCount;
       document.getElementById('kpi-last-action').textContent = data.action;
-      document.getElementById('kpi-last-coin').textContent = data.coin;
-      document.getElementById('tr-pair').textContent = data.coin;
+      document.getElementById('kpi-last-coin').textContent = coinSym;
+      document.getElementById('tr-pair').textContent = coinSym;
       document.getElementById('tr-action').textContent = data.action;
       document.getElementById('tr-reason').textContent = data.reason || '-';
       document.getElementById('trade-status-badge').textContent = data.action;
 
-      if (data.action === 'SELL' || data.action === 'STOP') {
-        if (data.action === 'STOP' || String(data.reason || '').includes('-')) { lossCount += 1; document.getElementById('losses').textContent = lossCount; }
-        else { winCount += 1; document.getElementById('wins').textContent = winCount; }
+      if (data.action === 'SELL' || data.action === 'STOP' || data.action === 'CLOSE') {
+        if (data.action === 'STOP' || String(data.reason || '').includes('-')) {
+          lossCount += 1;
+          document.getElementById('losses').textContent = lossCount;
+        } else {
+          winCount += 1;
+          document.getElementById('wins').textContent = winCount;
+        }
       }
 
-      document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
       const totalWL = winCount + lossCount;
-      if (totalWL > 0) document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
+      document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
+      if (totalWL > 0) {
+        document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
+      }
 
-      updatePairInWatchlist({ symbol: data.coin, status: data.action, price: data.price, reason: data.reason });
+      updatePairInWatchlist({
+        symbol: coinSym,
+        status: data.action,
+        price: data.price ?? data.entry_price,
+        reason: data.reason
+      });
       renderWatchlist();
+      rebuildDynamicFiltersByPair();
 
-      const timeStr = data.time || new Date().toTimeString().slice(0, 8);
+      const timeStr = (data.time || '').toString().slice(0, 8) || new Date().toTimeString().slice(0, 8);
+      const pxVal = data.price ?? data.entry_price;
       appendAnalysisBlock(
         `SIGNAL ${data.action} · ${timeStr}`,
-        String(data.coin),
+        String(coinSym),
         [
-          `<strong>${escapeText(data.coin)}</strong> · <b>${escapeText(data.action)}</b>${data.price ? ` @ ${escapeText(data.price)}$` : ''}`,
+          `<strong>${escapeText(coinSym)}</strong> · <b>${escapeText(data.action)}</b>${pxVal ? ` @ ${escapeText(pxVal)}$` : ''}`,
           `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
         ],
         true
@@ -3174,7 +3322,6 @@
   // --- WEBSOCKET ---
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${wsProtocol}//${window.location.host}/ws/crypto`;
-  let ws;
 
   function connectCryptoWs() {
     ws = new WebSocket(wsUrl);
@@ -3184,7 +3331,12 @@
       appendAnalysisBlock('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/crypto · en attente de la 1re analyse'], false);
     };
     ws.onmessage = (event) => {
-      try { const data = JSON.parse(event.data); applyCryptoEvent(data); } catch (e) { console.error("Message WS non-JSON:", event.data); }
+      try {
+        const data = JSON.parse(event.data);
+        applyCryptoEvent(data);
+      } catch (e) {
+        console.error("Message WS non-JSON:", event.data);
+      }
     };
     ws.onclose = () => {
       document.getElementById('ws-badge').textContent = '● reconnect...';
