@@ -133,7 +133,7 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.84);
+    background: rgba(0, 0, 0, 0.86);
     backdrop-filter: blur(8px);
     z-index: 100;
     align-items: center;
@@ -144,26 +144,28 @@
 
   .modal-panel {
     width: 100%;
-    max-width: 720px;
-    max-height: 90vh;
+    max-width: 900px;
+    max-height: 92vh;
     overflow-y: auto;
     background: #07130e;
     border: 1px solid var(--grok-border-bright);
     border-radius: 18px;
     padding: 16px;
     color: var(--grok-text);
-    box-shadow: 0 0 40px rgba(0, 255, 102, 0.22);
+    box-shadow: 0 0 44px rgba(0, 255, 102, 0.24);
   }
 
   .modal-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     margin-bottom: 12px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--grok-border);
   }
   .modal-title { font-size: 14px; font-weight: 700; color: #fff; }
+  .modal-sub { font-size: 8.5px; color: var(--grok-muted); margin-top: 2px; }
   .modal-close {
     background: rgba(15, 36, 27, 0.9);
     border: 1px solid var(--grok-border);
@@ -175,9 +177,28 @@
     font-size: 10px;
   }
 
-  .api-section { margin-bottom: 14px; }
-  .api-section h3 { font-size: 10px; color: var(--grok-green-bright); text-transform: uppercase; margin-bottom: 8px; }
-  .api-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .keys-layout-grid {
+    display: grid;
+    grid-template-columns: 290px 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    .keys-layout-grid { grid-template-columns: 1fr; }
+  }
+
+  .keys-sidebar-card,
+  .keys-main-card {
+    background: #05100b;
+    border: 1px solid rgba(34, 197, 94, 0.2);
+    border-radius: 14px;
+    padding: 12px;
+  }
+
+  .api-section { margin-bottom: 12px; }
+  .api-section:last-child { margin-bottom: 0; }
+  .api-section h3 { font-size: 9.5px; color: var(--grok-green-bright); text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.6px; }
+  .api-form-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
   .api-input, .api-select {
     background: #040b08;
     border: 1px solid var(--grok-border);
@@ -225,7 +246,7 @@
   }
 
   .keys-scroll-area {
-    max-height: 360px;
+    max-height: 430px;
     overflow-y: auto;
     padding-right: 4px;
     display: flex;
@@ -1072,60 +1093,74 @@
     </div>
   </div>
 
-  <!-- MODAL CLÉS API -->
+  <!-- MODAL CLÉS API (OPTIMISÉ 40+ CLÉS) -->
   <div id="api-keys-modal" class="modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
     <div class="modal-panel">
       <div class="modal-head">
-        <div class="modal-title">Gestion des Clés API</div>
+        <div>
+          <div class="modal-title">☀️ Coffre des Clés API (Cerveau &amp; Satellites)</div>
+          <div class="modal-sub">Clés chiffrées disponibles pour le Chat et les bots satellites via /api/bots/request-key</div>
+        </div>
         <button class="modal-close" onclick="closeApiKeysModal()">✕ Fermer</button>
       </div>
       <div id="auth-box" class="api-section">
         <h3 id="auth-title">Authentification</h3>
         <div class="api-form-row">
-          <input id="auth-password" class="api-input" type="password" placeholder="Mot de passe maître..." />
+          <input id="auth-password" class="api-input" type="password" placeholder="Mot de passe maître..." onkeydown="if(event.key==='Enter')submitAuth()" />
           <button class="api-btn" id="auth-submit-btn" onclick="submitAuth()">Valider</button>
         </div>
         <div id="auth-feedback" class="api-err"></div>
       </div>
       <div id="keys-manager-box" style="display:none;">
-        <div class="api-section">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <h3 style="margin:0;">Ajouter une clé API</h3>
-            <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
-          </div>
-          <div class="provider-quick-chips" id="add-provider-chips">
-            <button type="button" class="chip-btn" onclick="selectProviderChip('groq')">groq</button>
-            <button type="button" class="chip-btn" onclick="selectProviderChip('gemini')">gemini</button>
-            <button type="button" class="chip-btn" onclick="selectProviderChip('openrouter')">openrouter</button>
-            <button type="button" class="chip-btn" onclick="selectProviderChip('mistral')">mistral</button>
-            <button type="button" class="chip-btn" onclick="selectProviderChip('openai')">openai</button>
-            <button type="button" class="chip-btn" onclick="selectProviderChip('deepseek')">deepseek</button>
-            <button type="button" class="chip-btn" onclick="selectProviderChip('ollama')">ollama</button>
-          </div>
-          <div class="api-form-row">
-            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: groq, gemini, openrouter)" />
-            <input id="key-label" class="api-input" type="text" placeholder="Libellé (ex: perso, actu, bot2)" />
-          </div>
-          <div class="api-form-row">
-            <input id="key-value" class="api-input" type="password" placeholder="Clé API secrète..." />
-            <button class="api-btn" onclick="addApiKey()">Enregistrer</button>
-          </div>
-          <div id="keys-feedback" class="api-msg"></div>
-          <div id="keys-error" class="api-err"></div>
-        </div>
-        <div class="api-section">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <h3 style="margin:0;">Clés enregistrées (<span id="keys-total-count">0</span>)</h3>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(false)">Tout déplier</button>
-              <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(true)">Tout replier</button>
+        <div class="keys-layout-grid">
+          <div class="keys-sidebar-card">
+            <div class="api-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <h3 style="margin:0;">Ajouter une clé</h3>
+                <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
+              </div>
+              <div class="provider-quick-chips" id="add-provider-chips">
+                <button type="button" class="chip-btn" onclick="selectProviderChip('groq')">groq</button>
+                <button type="button" class="chip-btn" onclick="selectProviderChip('gemini')">gemini</button>
+                <button type="button" class="chip-btn" onclick="selectProviderChip('openrouter')">openrouter</button>
+                <button type="button" class="chip-btn" onclick="selectProviderChip('mistral')">mistral</button>
+                <button type="button" class="chip-btn" onclick="selectProviderChip('openai')">openai</button>
+                <button type="button" class="chip-btn" onclick="selectProviderChip('deepseek')">deepseek</button>
+                <button type="button" class="chip-btn" onclick="selectProviderChip('ollama')">ollama</button>
+              </div>
+              <div class="api-form-row">
+                <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: groq, openrouter)" />
+              </div>
+              <div class="api-form-row">
+                <input id="key-label" class="api-input" type="text" placeholder="Libellé (ex: actu-1, bmed-2, perso)" />
+              </div>
+              <div class="api-form-row">
+                <input id="key-value" class="api-input" type="password" placeholder="Clé API secrète..." onkeydown="if(event.key==='Enter')addApiKey()" />
+              </div>
+              <div class="api-form-row" style="margin-bottom:0;">
+                <button class="api-btn" style="width:100%;" onclick="addApiKey()">+ Enregistrer la clé</button>
+              </div>
+              <div id="keys-feedback" class="api-msg"></div>
+              <div id="keys-error" class="api-err"></div>
             </div>
           </div>
-          <div class="keys-toolbar">
-            <input id="keys-search" class="api-input" type="text" placeholder="Rechercher (fournisseur ou libellé)..." oninput="renderFilteredKeys()" />
+
+          <div class="keys-main-card">
+            <div class="api-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <h3 style="margin:0;">Clés enregistrées (<span id="keys-total-count">0</span>)</h3>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(false)">Tout déplier</button>
+                  <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(true)">Tout replier</button>
+                </div>
+              </div>
+              <div class="keys-toolbar">
+                <input id="keys-search" class="api-input" type="text" placeholder="Filtrer par fournisseur, libellé ou ID..." oninput="renderFilteredKeys()" />
+              </div>
+              <div class="provider-quick-chips" id="filter-provider-chips"></div>
+              <div id="keys-list" class="keys-scroll-area">Chargement...</div>
+            </div>
           </div>
-          <div class="provider-quick-chips" id="filter-provider-chips"></div>
-          <div id="keys-list" class="keys-scroll-area">Chargement...</div>
         </div>
       </div>
     </div>
