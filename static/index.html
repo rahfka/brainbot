@@ -302,10 +302,10 @@
     border: 1px solid var(--vault-accent);
     color: #e0f2fe;
     border-radius: 9px;
-    padding: 7px 12px;
+    padding: 7px 11px;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
   }
   .api-btn:hover { background: rgba(56, 189, 248, 0.26); }
@@ -326,11 +326,11 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     background: var(--vault-card);
     border: 1px solid var(--vault-border);
     border-radius: 10px;
-    padding: 8px 11px;
+    padding: 8px 10px;
     font-size: 10.5px;
   }
   .api-msg { font-size: 10.5px; color: var(--vault-ok); margin-top: 8px; white-space: pre-wrap; }
@@ -1505,7 +1505,6 @@
   let currentSelectedPlanetKey = null;
   let ws = null;
 
-  // Paires actives autorisées par défaut (mis à jour dynamiquement si le scan fournit une liste explicite)
   let ALLOWED_ACTIVE_PAIRS = new Set([
     'BTC/USDC:USDC',
     'SOL/USDC:USDC',
@@ -2630,8 +2629,9 @@
                   <span style="color:var(--vault-muted);">· ${escapeText(k.provider)}</span>
                   <div id="revealed-key-${k.id}" style="color:var(--vault-muted); margin-top:3px; word-break:break-all;">••••••••••••••••</div>
                 </div>
-                <div style="display:flex; gap:6px; flex-shrink:0;">
+                <div style="display:flex; gap:5px; flex-shrink:0;">
                   <button class="api-btn subtle" onclick="revealApiKey(${k.id})">Voir</button>
+                  <button class="api-btn subtle" id="copy-btn-${k.id}" onclick="copyApiKey(${k.id})">Copier</button>
                   <button class="api-btn danger" onclick="deleteApiKey(${k.id})">Suppr</button>
                 </div>
               </div>
@@ -2770,6 +2770,26 @@
       if (res.ok && data.key) {
         target.textContent = data.key;
         target.style.color = 'var(--vault-ok)';
+      }
+    } catch (_) {}
+  }
+
+  async function copyApiKey(id) {
+    const btn = document.getElementById(`copy-btn-${id}`);
+    try {
+      const res = await fetch(`/api/keys/${id}/reveal`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (res.ok && data.key) {
+        await navigator.clipboard.writeText(data.key);
+        if (btn) {
+          const prev = btn.textContent;
+          btn.textContent = 'Copié ✓';
+          btn.style.color = 'var(--vault-ok)';
+          setTimeout(() => {
+            btn.textContent = prev;
+            btn.style.color = '';
+          }, 1500);
+        }
       }
     } catch (_) {}
   }
