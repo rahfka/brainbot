@@ -414,7 +414,10 @@ class ConnectionManager:
         )
         state["active"] = bool(active)
         state["status"] = "géré" if active else "en veille"
-        if not active:
+        if active:
+            if state.get("health") == "en veille":
+                state["health"] = "ok (en attente de télémétrie)"
+        else:
             state["health"] = "en veille"
         state["updated_at"] = self._now_utc_str()
         self.bots_state[key] = state
