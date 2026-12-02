@@ -127,25 +127,25 @@
   }
 
   /* =========================================
-     MODAL CLÉS API
+     MODAL CLÉS API (OPTIMISÉ 40+ CLÉS)
      ========================================= */
   .modal-backdrop {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.82);
+    background: rgba(0, 0, 0, 0.84);
     backdrop-filter: blur(8px);
     z-index: 100;
     align-items: center;
     justify-content: center;
-    padding: 14px;
+    padding: 12px;
   }
   .modal-backdrop.open { display: flex; }
 
   .modal-panel {
     width: 100%;
-    max-width: 600px;
-    max-height: 88vh;
+    max-width: 720px;
+    max-height: 90vh;
     overflow-y: auto;
     background: #07130e;
     border: 1px solid var(--grok-border-bright);
@@ -189,15 +189,86 @@
     flex: 1;
     min-width: 110px;
   }
+  .api-input:focus { outline: none; border-color: var(--grok-green-bright); }
+
+  .provider-quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .chip-btn {
+    background: rgba(12, 29, 23, 0.9);
+    border: 1px solid rgba(34, 197, 94, 0.25);
+    color: var(--grok-muted);
+    border-radius: var(--radius-pill);
+    padding: 3px 9px;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .chip-btn:hover, .chip-btn.active {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: var(--grok-green-bright);
+    color: var(--grok-green-bright);
+    font-weight: 700;
+  }
+
+  .keys-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .keys-scroll-area {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .provider-group {
+    background: #06110c;
+    border: 1px solid rgba(34, 197, 94, 0.22);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .provider-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 11px;
+    background: rgba(14, 34, 25, 0.9);
+    cursor: pointer;
+    user-select: none;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .provider-group-head:hover { background: rgba(18, 44, 32, 0.95); }
+  .provider-group-body {
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .provider-group.collapsed .provider-group-body { display: none; }
+
   .api-btn {
     background: rgba(34, 197, 94, 0.18);
     border: 1px solid var(--grok-green-bright);
     color: var(--grok-green-bright);
     border-radius: 8px;
-    padding: 7px 12px;
+    padding: 6px 11px;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
   }
   .api-btn:hover { background: rgba(34, 197, 94, 0.28); }
@@ -217,11 +288,10 @@
     align-items: center;
     gap: 8px;
     background: #0b1a14;
-    border: 1px solid rgba(34, 197, 94, 0.18);
-    border-radius: 10px;
-    padding: 8px 10px;
-    margin-bottom: 6px;
-    font-size: 9.5px;
+    border: 1px solid rgba(34, 197, 94, 0.16);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 9px;
   }
   .api-msg { font-size: 9.5px; color: var(--grok-green-bright); margin-top: 6px; white-space: pre-wrap; }
   .api-err { font-size: 9.5px; color: #fca5a5; margin-top: 6px; white-space: pre-wrap; }
@@ -1023,9 +1093,18 @@
             <h3 style="margin:0;">Ajouter une clé API</h3>
             <button class="api-btn subtle" onclick="logoutAuth()">Déconnexion</button>
           </div>
+          <div class="provider-quick-chips" id="add-provider-chips">
+            <button type="button" class="chip-btn" onclick="selectProviderChip('groq')">groq</button>
+            <button type="button" class="chip-btn" onclick="selectProviderChip('gemini')">gemini</button>
+            <button type="button" class="chip-btn" onclick="selectProviderChip('openrouter')">openrouter</button>
+            <button type="button" class="chip-btn" onclick="selectProviderChip('mistral')">mistral</button>
+            <button type="button" class="chip-btn" onclick="selectProviderChip('openai')">openai</button>
+            <button type="button" class="chip-btn" onclick="selectProviderChip('deepseek')">deepseek</button>
+            <button type="button" class="chip-btn" onclick="selectProviderChip('ollama')">ollama</button>
+          </div>
           <div class="api-form-row">
-            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: openai, groq, openrouter, gemini)" />
-            <input id="key-label" class="api-input" type="text" placeholder="Libellé (optionnel)" />
+            <input id="key-provider" class="api-input" type="text" placeholder="Fournisseur (ex: groq, gemini, openrouter)" />
+            <input id="key-label" class="api-input" type="text" placeholder="Libellé (ex: perso, actu, bot2)" />
           </div>
           <div class="api-form-row">
             <input id="key-value" class="api-input" type="password" placeholder="Clé API secrète..." />
@@ -1035,8 +1114,18 @@
           <div id="keys-error" class="api-err"></div>
         </div>
         <div class="api-section">
-          <h3>Clés enregistrées</h3>
-          <div id="keys-list">Chargement...</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <h3 style="margin:0;">Clés enregistrées (<span id="keys-total-count">0</span>)</h3>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(false)">Tout déplier</button>
+              <button type="button" class="chip-btn" onclick="setAllGroupsCollapsed(true)">Tout replier</button>
+            </div>
+          </div>
+          <div class="keys-toolbar">
+            <input id="keys-search" class="api-input" type="text" placeholder="Rechercher (fournisseur ou libellé)..." oninput="renderFilteredKeys()" />
+          </div>
+          <div class="provider-quick-chips" id="filter-provider-chips"></div>
+          <div id="keys-list" class="keys-scroll-area">Chargement...</div>
         </div>
       </div>
     </div>
@@ -1462,21 +1551,6 @@
       imgUrl: 'https://cdn.mos.cms.futurecdn.net/RTWbvW3UaZopswvH8LkYG9.jpg'
     },
     {
-      key: 'betpulse',
-      name: 'BetPulse',
-      role: 'App web de pronostic foot et tennis',
-      repo: 'rahfka/betpulse-pro',
-      accent: '#a855f7',
-      halo_color: 0xa855f7,
-      orbit_speed: 0.11,
-      spin_speed: 0.90,
-      size: 0.72,
-      active: false,
-      status: 'en attente',
-      view: 'planet',
-      imgUrl: 'https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg'
-    },
-    {
       key: 'assistant_perso',
       name: 'AssistantPerso',
       role: 'Aide aux devoirs collège (4ème)',
@@ -1515,7 +1589,7 @@
   function mergeBotsStateFromServer(botsStateObj) {
     if (!botsStateObj || typeof botsStateObj !== 'object') return;
     Object.entries(botsStateObj).forEach(([k, st]) => {
-      if (!st || typeof st !== 'object') return;
+      if (k === 'betpulse' || !st || typeof st !== 'object') return;
       const prev = brainBotState[k] || {
         key: k,
         name: st.name || k,
@@ -1842,6 +1916,7 @@
   }
 
   function brainManageBot(botKey, fromRemote = false, remoteActive = null) {
+    if (botKey === 'betpulse') return;
     const info = brainBotState[botKey] || { active: false, name: botKey, role: '' };
 
     if (botKey === 'crypto' && !fromRemote) {
@@ -2022,7 +2097,6 @@
         });
       }
 
-      // Aucune ligne d'orbite ni traînée : les planètes avancent sur leur trajectoire sans laisser de trace
       function createRealisticOrbitSystem() {
         const orbitSysGroup = new THREE.Group();
         return { group: orbitSysGroup, trailMesh: null, dustPoints: null };
@@ -2104,7 +2178,8 @@
         clickableMeshes.push(sunMesh);
         planetRegistry = {};
 
-        const list = Array.isArray(catalogList) && catalogList.length ? catalogList : INITIAL_BOTS_CATALOG;
+        const rawList = Array.isArray(catalogList) && catalogList.length ? catalogList : INITIAL_BOTS_CATALOG;
+        const list = rawList.filter(b => (b.key || '').toLowerCase() !== 'betpulse');
         const count = list.length;
 
         list.forEach((bot, idx) => {
@@ -2356,11 +2431,130 @@
     }
   })();
 
-  // --- MODAL CLÉS API ---
+  // --- MODAL CLÉS API (OPTIMISÉ 40+ CLÉS) ---
   let authNeedsSetup = false;
+  let allLoadedKeys = [];
+  let activeProviderFilter = 'ALL';
+  const collapsedProviders = new Set();
+
   function openApiKeysModal() { document.getElementById('api-keys-modal').classList.add('open'); checkAuthAndLoadKeys(); }
   function closeApiKeysModal() { document.getElementById('api-keys-modal').classList.remove('open'); }
   function escapeText(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function selectProviderChip(providerName) {
+    const input = document.getElementById('key-provider');
+    if (input) {
+      input.value = providerName;
+      input.focus();
+    }
+  }
+
+  function setProviderFilter(prov) {
+    activeProviderFilter = prov;
+    renderProviderFilterChips();
+    renderFilteredKeys();
+  }
+
+  function toggleProviderGroup(provKey) {
+    if (collapsedProviders.has(provKey)) {
+      collapsedProviders.delete(provKey);
+    } else {
+      collapsedProviders.add(provKey);
+    }
+    renderFilteredKeys();
+  }
+
+  function setAllGroupsCollapsed(collapsed) {
+    const groups = [...new Set(allLoadedKeys.map(k => String(k.provider || 'autre').trim().toLowerCase()))];
+    collapsedProviders.clear();
+    if (collapsed) {
+      groups.forEach(g => collapsedProviders.add(g));
+    }
+    renderFilteredKeys();
+  }
+
+  function renderProviderFilterChips() {
+    const container = document.getElementById('filter-provider-chips');
+    if (!container) return;
+
+    const counts = {};
+    allLoadedKeys.forEach(k => {
+      const p = String(k.provider || 'autre').trim().toLowerCase() || 'autre';
+      counts[p] = (counts[p] || 0) + 1;
+    });
+
+    const sortedProviders = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+    const chips = [
+      `<button type="button" class="chip-btn ${activeProviderFilter === 'ALL' ? 'active' : ''}" onclick="setProviderFilter('ALL')">Toutes (${allLoadedKeys.length})</button>`,
+      ...sortedProviders.map(p =>
+        `<button type="button" class="chip-btn ${activeProviderFilter === p ? 'active' : ''}" onclick="setProviderFilter('${escapeAttr(p)}')">${escapeText(p)} (${counts[p]})</button>`
+      )
+    ];
+    container.innerHTML = chips.join('');
+  }
+
+  function renderFilteredKeys() {
+    const listEl = document.getElementById('keys-list');
+    const totalEl = document.getElementById('keys-total-count');
+    if (!listEl) return;
+
+    const query = (document.getElementById('keys-search')?.value || '').trim().toLowerCase();
+    const filtered = allLoadedKeys.filter(k => {
+      const prov = String(k.provider || 'autre').trim().toLowerCase() || 'autre';
+      const lbl = String(k.label || '').toLowerCase();
+      if (activeProviderFilter !== 'ALL' && prov !== activeProviderFilter) return false;
+      if (query && !prov.includes(query) && !lbl.includes(query) && !String(k.id).includes(query)) return false;
+      return true;
+    });
+
+    if (totalEl) {
+      totalEl.textContent = filtered.length === allLoadedKeys.length
+        ? `${allLoadedKeys.length}`
+        : `${filtered.length}/${allLoadedKeys.length}`;
+    }
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div style="color:var(--grok-muted); padding:8px;">Aucune clé ne correspond au filtre.</div>';
+      return;
+    }
+
+    const grouped = {};
+    filtered.forEach(k => {
+      const prov = String(k.provider || 'autre').trim().toLowerCase() || 'autre';
+      if (!grouped[prov]) grouped[prov] = [];
+      grouped[prov].push(k);
+    });
+
+    const sortedProvKeys = Object.keys(grouped).sort((a, b) => grouped[b].length - grouped[a].length || a.localeCompare(b));
+
+    listEl.innerHTML = sortedProvKeys.map(prov => {
+      const items = grouped[prov];
+      const isCollapsed = !query && collapsedProviders.has(prov);
+      return `
+        <div class="provider-group ${isCollapsed ? 'collapsed' : ''}">
+          <div class="provider-group-head" onclick="toggleProviderGroup('${escapeAttr(prov)}')">
+            <span>${escapeText(prov)} <span style="color:var(--grok-green-bright);">(${items.length})</span></span>
+            <span style="color:var(--grok-muted); font-size:9px;">${isCollapsed ? '▸ Déplier' : '▾ Réduire'}</span>
+          </div>
+          <div class="provider-group-body">
+            ${items.map(k => `
+              <div class="api-list-item">
+                <div style="min-width:0; flex:1;">
+                  <b>${escapeText(k.label || `Clé #${k.id}`)}</b>
+                  <span style="color:var(--grok-muted);">· ${escapeText(k.provider)}</span>
+                  <div id="revealed-key-${k.id}" style="color:var(--grok-muted); margin-top:2px; word-break:break-all;">••••••••••••••••</div>
+                </div>
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                  <button class="api-btn subtle" onclick="revealApiKey(${k.id})">Voir</button>
+                  <button class="api-btn danger" onclick="deleteApiKey(${k.id})">Suppr</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 
   async function checkAuthAndLoadKeys() {
     const authBox = document.getElementById('auth-box');
@@ -2411,20 +2605,19 @@
       const res = await fetch('/api/keys', { credentials: 'same-origin' });
       if (res.status === 401) { await checkAuthAndLoadKeys(); return; }
       const keys = await res.json();
-      if (!Array.isArray(keys) || keys.length === 0) { listEl.innerHTML = '<div style="color:var(--grok-muted);">Aucune clé API enregistrée.</div>'; return; }
-      listEl.innerHTML = keys.map(k => `
-        <div class="api-list-item">
-          <div>
-            <b>${escapeText(k.provider)}</b>
-            ${k.label ? `<span> — ${escapeText(k.label)}</span>` : ''}
-            <div id="revealed-key-${k.id}" style="color:var(--grok-muted); margin-top:2px;">••••••••••••••••</div>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button class="api-btn subtle" onclick="revealApiKey(${k.id})">Voir</button>
-            <button class="api-btn danger" onclick="deleteApiKey(${k.id})">Suppr</button>
-          </div>
-        </div>
-      `).join('');
+      if (!Array.isArray(keys) || keys.length === 0) {
+        allLoadedKeys = [];
+        renderProviderFilterChips();
+        document.getElementById('keys-total-count').textContent = '0';
+        listEl.innerHTML = '<div style="color:var(--grok-muted);">Aucune clé API enregistrée.</div>';
+        return;
+      }
+      allLoadedKeys = keys;
+      if (activeProviderFilter !== 'ALL' && !keys.some(k => String(k.provider || '').trim().toLowerCase() === activeProviderFilter)) {
+        activeProviderFilter = 'ALL';
+      }
+      renderProviderFilterChips();
+      renderFilteredKeys();
     } catch (e) { errEl.textContent = 'Impossible de charger les clés API.'; }
   }
 
@@ -2833,6 +3026,7 @@
 
     if (rawData && rawData.type === 'bot_event' && rawData.bot) {
       const bKey = String(rawData.bot);
+      if (bKey === 'betpulse') return;
       if (!rawData.bots_state && rawData.data) {
         const prev = brainBotState[bKey] || { key: bKey, name: bKey, history: [], predictions: [], articles: [], resources: {} };
         prev.raw_payload = rawData.data;
