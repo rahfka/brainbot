@@ -704,6 +704,46 @@ async def request_key_post(
     return await _resolve_requested_key(eff_provider, eff_bot)
 
 
+# ---------- Réception des pronostics BMED ----------
+
+BMED_PREDICTIONS_FILE = "bmed_predictions.json"
+
+
+@app.post("/api/predictions")
+async def receive_bmed_predictions(
+    request: Request,
+    _=Depends(_verify_orchestrator_secret),
+):
+    raw_body = await request.json()
+    payload = raw_body if isinstance(raw_body, dict) else {"predictions": raw_body}
+    predictions = payload.get("predictions", [])
+    count = payload.get("count", len(predictions) if isinstance(predictions, list) else 0)
+
+    with open(BMED_PREDICTIONS_FILE, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+
+    event_payload = {
+        "bot": "bmed",
+        "status": "ok",
+        "type": "predictions_update",
+        "summary": f"{count} pronostic(s) reçu(s) depuis BMED",
+        "message": f"{count} pronostic(s) reçu(s) depuis BMED",
+        "count": count,
+        "generated_at": payload.get("generated_at"),
+    }
+    await _ingest_bot_report("bmed", event_payload)
+    return {"status": "ok", "bot": "bmed", "received": count}
+
+
+@app.get("/api/predictions")
+async def get_bmed_predictions():
+    try:
+        with open(BMED_PREDICTIONS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {"source": "BMED", "count": 0, "predictions": []}
+
+
 # ---------- Réception des rapports satellite ----------
 
 class BotReportBody(BaseModel):
