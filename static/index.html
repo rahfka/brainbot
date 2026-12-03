@@ -731,6 +731,127 @@
   .feed-item-meta { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
   .feed-item-body { font-size: 9px; color: #dcefe5; margin-top: 5px; white-space: pre-wrap; }
 
+  /* --- CARTE PARIEUR PRO POUR BMED --- */
+  .bmed-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed rgba(34, 197, 94, 0.2);
+  }
+  .bmed-filter-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bmed-match-card {
+    background: linear-gradient(145deg, rgba(10, 26, 20, 0.95), rgba(6, 15, 11, 0.96));
+    border: 1px solid rgba(34, 197, 94, 0.24);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    transition: border-color 0.2s ease, transform 0.15s ease;
+  }
+  .bmed-match-card:last-child { margin-bottom: 0; }
+  .bmed-match-card:hover {
+    border-color: rgba(74, 222, 128, 0.55);
+    transform: translateY(-1px);
+  }
+  .bmed-match-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 8.5px;
+    color: var(--grok-muted);
+    margin-bottom: 4px;
+  }
+  .bmed-match-teams {
+    font-size: 11px;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 7px;
+  }
+  .bmed-pick-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(5, 12, 9, 0.75);
+    border: 1px solid rgba(34, 197, 94, 0.16);
+    border-radius: 9px;
+    padding: 6px 9px;
+  }
+  .bmed-pick-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--grok-green-bright);
+  }
+  .bmed-pick-label.draw {
+    color: #fcd34d;
+  }
+  .bmed-pick-label.weak {
+    color: #cbd5e1;
+  }
+  .bmed-conf-badge {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+  }
+  .bmed-conf-badge.high {
+    background: rgba(34, 197, 94, 0.18);
+    border: 1px solid rgba(74, 222, 128, 0.5);
+    color: #4ade80;
+  }
+  .bmed-conf-badge.mid {
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+  }
+  .bmed-conf-badge.low {
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+  }
+  .bmed-conf-bar {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .bmed-conf-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #22c55e, #4ade80);
+  }
+  .bmed-conf-fill.mid {
+    background: linear-gradient(90deg, #d97706, #fbbf24);
+  }
+  .bmed-conf-fill.low {
+    background: #64748b;
+  }
+  .bmed-match-sub {
+    font-size: 8px;
+    color: var(--grok-muted);
+    margin-top: 6px;
+    line-height: 1.35;
+  }
+  .bmed-verdict-line {
+    font-size: 8.5px;
+    color: #e2f8ec;
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px dashed rgba(34, 197, 94, 0.15);
+  }
+
   @property --neon-angle {
     syntax: '<angle>';
     initial-value: 0deg;
@@ -1504,6 +1625,7 @@
 <script>
   let currentSelectedPlanetKey = null;
   let ws = null;
+  let bmedSportFilter = 'ALL';
 
   let ALLOWED_ACTIVE_PAIRS = new Set([
     'BTC/USDC:USDC',
@@ -1556,6 +1678,9 @@
       requestAnimationFrame(resizeSolar3D);
     }
     if (viewName === 'planet' && currentSelectedPlanetKey) {
+      if (currentSelectedPlanetKey === 'bmed') {
+        fetchLatestBmedPredictions();
+      }
       renderPlanetPage(currentSelectedPlanetKey);
     }
   }
@@ -1594,7 +1719,7 @@
     {
       key: 'bmed',
       name: 'BMED',
-      role: 'Bot de pronostic foot et tennis',
+      role: 'Analyste pronostics foot & tennis (1N2 & fiabilité)',
       repo: 'rahfka/BMED',
       accent: '#4ade80',
       halo_color: 0x4ade80,
@@ -1657,6 +1782,135 @@
     };
   });
 
+  function setBmedSportFilter(sportKey) {
+    bmedSportFilter = sportKey;
+    if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === 'bmed') {
+      renderPlanetPage('bmed');
+    }
+  }
+
+  function extractPredictionsArray(sourceObj) {
+    if (!sourceObj) return [];
+    if (Array.isArray(sourceObj)) return sourceObj;
+    if (typeof sourceObj === 'object') {
+      if (Array.isArray(sourceObj.predictions)) return sourceObj.predictions;
+      if (Array.isArray(sourceObj.pronostics)) return sourceObj.pronostics;
+      if (sourceObj.data && Array.isArray(sourceObj.data.predictions)) return sourceObj.data.predictions;
+      if (sourceObj.details && Array.isArray(sourceObj.details.predictions)) return sourceObj.details.predictions;
+    }
+    return [];
+  }
+
+  async function fetchLatestBmedPredictions() {
+    try {
+      const res = await fetch('/api/predictions', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      const list = extractPredictionsArray(data);
+      if (list.length) {
+        if (!brainBotState.bmed) {
+          brainBotState.bmed = {
+            key: 'bmed', name: 'BMED', role: 'Analyste pronostics foot & tennis',
+            repo: 'rahfka/BMED', status: 'actif', active: true, health: 'ok',
+            resources_ok: null, resources: {}, raw_payload: {}, history: [], predictions: [], articles: []
+          };
+        }
+        brainBotState.bmed.predictions = list;
+        if (data && data.generated_at) {
+          brainBotState.bmed.predictions_generated_at = data.generated_at;
+        }
+        if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === 'bmed') {
+          renderPlanetPage('bmed');
+        }
+      }
+    } catch (_) {}
+  }
+
+  function formatProBettorMatchCard(p, idx) {
+    const item = p && typeof p === 'object' ? p : {};
+    const sportRaw = String(item.sport || item.discipline || (item.home || item.away ? 'football' : (item.player1 || item.player2 ? 'tennis' : 'sport'))).toLowerCase();
+    const isTennis = sportRaw.includes('tennis') || Boolean(item.player1 || item.player2);
+    const sportBadge = isTennis ? '🎾 TENNIS' : '⚽ FOOT';
+
+    const matchTitle = item.match
+      || item.event
+      || ((item.home && item.away) ? `${item.home} vs ${item.away}` : '')
+      || ((item.player1 && item.player2) ? `${item.player1} vs ${item.player2}` : '')
+      || item.title
+      || item.name
+      || `Match #${idx + 1}`;
+
+    const competition = item.competition || item.league || item.tournament || '';
+    const relNum = parseFloat(item.reliability ?? item.confidence ?? item.fiabilite ?? item.prob ?? 0);
+    const hasRel = !isNaN(relNum) && relNum > 0;
+    const relClamped = hasRel ? Math.max(0, Math.min(99.9, relNum)) : 0;
+
+    let pickText = String(item.prediction || item.pronostic || item.pick || item.selection || 'À analyser').trim();
+    const isDraw = /nul|draw|x\b/i.test(pickText);
+    const isInsufficient = /insuffisant|indéterminé|indetermine/i.test(pickText);
+
+    let confTier = 'low';
+    let proVerdict = 'Prudence · Éviter ou petite mise de contrôle si le marché valide la tendance.';
+    if (isInsufficient || !hasRel) {
+      confTier = 'low';
+      proVerdict = 'Donnée incomplète · Ne pas engager de mise tant que l\'Elo ou les stats ne sont pas confirmés.';
+    } else if (relClamped >= 62) {
+      confTier = 'high';
+      proVerdict = `Position solide (${relClamped.toFixed(1)}%) · Valeur claire sur l'issue principale, gestion de mise disciplinée.`;
+    } else if (relClamped >= 48) {
+      confTier = 'mid';
+      proVerdict = `Match disputé (${relClamped.toFixed(1)}%) · Fiabilité modérée, privilégier une mise prudente ou un marché sécurisé.`;
+    } else {
+      confTier = 'low';
+      proVerdict = `Écart serré (${relClamped.toFixed(1)}%) · Faible marge statistique, risque d'imprévu élevé.`;
+    }
+
+    const details = item.details && typeof item.details === 'object' ? item.details : {};
+    const metricBits = [];
+    if (!isTennis) {
+      if (details.home_win !== undefined) metricBits.push(`1: ${details.home_win}%`);
+      if (details.draw !== undefined) metricBits.push(`N: ${details.draw}%`);
+      if (details.away_win !== undefined) metricBits.push(`2: ${details.away_win}%`);
+      if (details.xg_home !== undefined && details.xg_away !== undefined) {
+        metricBits.push(`xG: ${details.xg_home} - ${details.xg_away}`);
+      }
+      if (item.goals_prediction) {
+        const gRel = item.goals_reliability !== undefined ? ` (${item.goals_reliability}%)` : '';
+        metricBits.push(`Buts: ${item.goals_prediction}${gRel}`);
+      }
+    } else {
+      if (details.elo_p1 !== undefined && details.elo_p2 !== undefined) {
+        metricBits.push(`Elo: ${details.elo_p1} vs ${details.elo_p2}`);
+      }
+      if (item.sets_prediction && !/indéterminé/i.test(String(item.sets_prediction))) {
+        const sRel = item.sets_reliability !== undefined ? ` (${parseFloat(item.sets_reliability).toFixed(0)}%)` : '';
+        metricBits.push(`Sets: ${item.sets_prediction}${sRel}`);
+      }
+    }
+
+    const pickClass = isInsufficient ? 'weak' : (isDraw ? 'draw' : '');
+    const confLabel = hasRel ? `Fiabilité ${relClamped.toFixed(1)}%` : 'Fiabilité N/A';
+
+    return `
+      <div class="bmed-match-card">
+        <div class="bmed-match-top">
+          <span>${escapeText(sportBadge)}${competition ? ` · ${escapeText(competition)}` : ''}</span>
+          <span>#${idx + 1}</span>
+        </div>
+        <div class="bmed-match-teams">${escapeText(matchTitle)}</div>
+        <div class="bmed-pick-row">
+          <span class="bmed-pick-label ${pickClass}">🎯 Pronostic : ${escapeText(pickText)}</span>
+          <span class="bmed-conf-badge ${confTier}">${escapeText(confLabel)}</span>
+        </div>
+        <div class="bmed-conf-bar">
+          <div class="bmed-conf-fill ${confTier}" style="width:${hasRel ? relClamped : 0}%"></div>
+        </div>
+        ${metricBits.length ? `<div class="bmed-match-sub">${escapeText(metricBits.join(' · '))}</div>` : ''}
+        <div class="bmed-verdict-line">💼 Avis Parieur Pro : ${escapeText(proVerdict)}</div>
+      </div>
+    `;
+  }
+
   function mergeBotsStateFromServer(botsStateObj) {
     if (!botsStateObj || typeof botsStateObj !== 'object') return;
     Object.entries(botsStateObj).forEach(([k, st]) => {
@@ -1676,13 +1930,16 @@
         predictions: [],
         articles: []
       };
+      const mergedPreds = Array.isArray(st.predictions) && st.predictions.length
+        ? st.predictions
+        : extractPredictionsArray(st.raw_payload);
       brainBotState[k] = {
         ...prev,
         ...st,
         resources: { ...(prev.resources || {}), ...(st.resources || {}) },
         raw_payload: st.raw_payload && Object.keys(st.raw_payload).length ? st.raw_payload : (prev.raw_payload || {}),
         history: Array.isArray(st.history) && st.history.length ? st.history : (prev.history || []),
-        predictions: Array.isArray(st.predictions) && st.predictions.length ? st.predictions : (prev.predictions || []),
+        predictions: mergedPreds.length ? mergedPreds : (prev.predictions || []),
         articles: Array.isArray(st.articles) && st.articles.length ? st.articles : (prev.articles || [])
       };
       applyPlanetActiveVisual(k, Boolean(brainBotState[k].active));
@@ -1719,6 +1976,9 @@
         body: JSON.stringify({ command, params }),
       });
     } catch (_) {}
+    if (botKey === 'bmed') {
+      setTimeout(fetchLatestBmedPredictions, 800);
+    }
   }
 
   function renderPlanetPage(botKey) {
@@ -1829,7 +2089,9 @@
     const customValEl = document.getElementById('planet-kpi-custom-val');
     const customSubEl = document.getElementById('planet-kpi-custom-sub');
 
-    const preds = Array.isArray(info.predictions) ? info.predictions : [];
+    const preds = Array.isArray(info.predictions) && info.predictions.length
+      ? info.predictions
+      : extractPredictionsArray(latestPayload);
     const detailArticles = (latestPayload && latestPayload.details && Array.isArray(latestPayload.details.articles))
       ? latestPayload.details.articles.map((label, idx) => ({
           id: `report_art_${idx}`,
@@ -1843,34 +2105,48 @@
     const hist = Array.isArray(info.history) ? info.history : [];
 
     if (botKey === 'bmed') {
-      feedTitleEl.textContent = 'PRONOSTICS GÉNÉRÉS (FOOT & TENNIS)';
+      feedTitleEl.textContent = 'TABLEAU DE BORD PARIEUR PRO · MATCHS & FIABILITÉ';
       customLblEl.textContent = 'PRONOSTICS';
-      customValEl.textContent = String(preds.length);
-      customSubEl.textContent = 'générés par le bot';
+      const reportedCount = Number(latestPayload.count ?? latestPayload.received ?? 0);
+      const displayTotal = preds.length || reportedCount || 0;
+      customValEl.textContent = String(displayTotal);
+      customSubEl.textContent = preds.length ? 'matchs analysés' : (reportedCount ? 'signalés par BMED' : 'générés par le bot');
       feedCountEl.textContent = `${preds.length}`;
 
-      const predBar = `
-        <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="api-btn" onclick="triggerPlanetCommand('${escapeAttr(botKey)}', 'search_predictions', { trigger: 'manual_refresh' })">↻ Relancer une recherche de pronostics</button>
+      const filteredPreds = preds.filter(p => {
+        if (bmedSportFilter === 'ALL') return true;
+        const sp = String((p && (p.sport || p.discipline)) || (p && (p.player1 || p.player2) ? 'tennis' : 'football')).toLowerCase();
+        if (bmedSportFilter === 'FOOTBALL') return sp.includes('foot') || sp.includes('soccer') || Boolean(p && (p.home || p.away));
+        if (bmedSportFilter === 'TENNIS') return sp.includes('tennis') || Boolean(p && (p.player1 || p.player2));
+        return true;
+      });
+
+      const highConfCount = preds.filter(p => {
+        const r = parseFloat(p && (p.reliability ?? p.confidence ?? p.fiabilite ?? 0));
+        return !isNaN(r) && r >= 62;
+      }).length;
+
+      const toolbarHtml = `
+        <div class="bmed-toolbar">
+          <div class="bmed-filter-group">
+            <button type="button" class="chip-btn ${bmedSportFilter === 'ALL' ? 'active' : ''}" onclick="setBmedSportFilter('ALL')">Tous (${preds.length})</button>
+            <button type="button" class="chip-btn ${bmedSportFilter === 'FOOTBALL' ? 'active' : ''}" onclick="setBmedSportFilter('FOOTBALL')">⚽ Foot</button>
+            <button type="button" class="chip-btn ${bmedSportFilter === 'TENNIS' ? 'active' : ''}" onclick="setBmedSportFilter('TENNIS')">🎾 Tennis</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="grok-pill-count">Solides ≥62% : ${highConfCount}</span>
+            <button class="api-btn" onclick="triggerPlanetCommand('bmed', 'search_predictions', { trigger: 'manual_refresh' })">↻ Actualiser</button>
+          </div>
         </div>
       `;
 
-      if (!preds.length) {
-        feedListEl.innerHTML = predBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun pronostic reçu pour le moment</div><div class="feed-item-body">Recherche déclenchée à l'ouverture de ${escapeText(info.name)}. Dès qu'il publie un pronostic (champ "predictions" ou "pronostics"), il s'affichera ici en temps réel.</div></div>`;
+      if (!filteredPreds.length) {
+        const hintMsg = reportedCount > 0 && !preds.length
+          ? `Le rapport BMED indique ${reportedCount} pronostic(s), mais le détail des matchs n'a pas encore été synchronisé. Clique sur "↻ Actualiser" ou relance le workflow BMED.`
+          : `Aucun pronostic reçu pour le filtre sélectionné. Dès que BMED envoie ses matchs vers /api/predictions, chaque rencontre apparaîtra ici avec le pronostic gagnant/nul, sa fiabilité (%) et l'avis parieur pro.`;
+        feedListEl.innerHTML = toolbarHtml + `<div class="feed-item-card"><div class="feed-item-title">En attente des matchs pronostiqués</div><div class="feed-item-body">${escapeText(hintMsg)}</div></div>`;
       } else {
-        feedListEl.innerHTML = predBar + preds.map((p, idx) => {
-          const matchTitle = p.match || p.event || p.title || p.name || `Pronostic #${idx + 1}`;
-          const pickTxt = p.pronostic || p.prediction || p.pick || p.selection || '';
-          const sportTxt = p.sport ? `${p.sport} · ` : '';
-          const coteTxt = p.cote || p.odds ? ` · Cote ${p.cote || p.odds}` : '';
-          return `
-            <div class="feed-item-card">
-              <div class="feed-item-title">${escapeText(sportTxt + matchTitle)}</div>
-              <div class="feed-item-meta">${escapeText((p.timestamp || '') + coteTxt)}</div>
-              <div class="feed-item-body">${escapeText(pickTxt || JSON.stringify(p))}</div>
-            </div>
-          `;
-        }).join('');
+        feedListEl.innerHTML = toolbarHtml + filteredPreds.map((p, idx) => formatProBettorMatchCard(p, idx)).join('');
       }
     } else if (botKey === 'actu') {
       feedTitleEl.textContent = 'RAPPORTS & ARTICLES GÉNÉRÉS (WORDPRESS)';
@@ -1947,6 +2223,7 @@
       health: info.health,
       resources_ok: info.resources_ok,
       resources: info.resources || {},
+      predictions_count: preds.length,
       last_seen: info.last_seen || info.updated_at || null,
       last_payload: latestPayload
     };
@@ -2390,6 +2667,8 @@
         })
         .catch(() => {});
 
+      fetchLatestBmedPredictions();
+
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
       let isDragging = false;
@@ -2449,6 +2728,7 @@
             currentSelectedPlanetKey = hit.botKey;
             if (hit.botKey === 'bmed') {
               triggerPlanetCommand(hit.botKey, 'search_predictions', { trigger: 'open_planet' });
+              fetchLatestBmedPredictions();
             }
             if (hit.botKey === 'crypto') {
               switchView('crypto');
@@ -3242,6 +3522,12 @@
         brainBotState[bKey].last_seen = rawData.data.timestamp || rawData.data._received_at || new Date().toISOString();
         if (!Array.isArray(brainBotState[bKey].history) || brainBotState[bKey].history[0] !== rawData.data) {
           brainBotState[bKey].history = [rawData.data, ...(prev.history || [])].slice(0, 25);
+        }
+        const incomingPreds = extractPredictionsArray(rawData.data);
+        if (incomingPreds.length) {
+          brainBotState[bKey].predictions = incomingPreds;
+        } else if (bKey === 'bmed' && rawData.data.type === 'predictions_update') {
+          fetchLatestBmedPredictions();
         }
       }
       applyPlanetActiveVisual(bKey, Boolean(brainBotState[bKey].active));
