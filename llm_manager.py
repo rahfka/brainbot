@@ -30,7 +30,6 @@ DEFAULT_MODELS = {
     "ollama": "llama3.2",
 }
 
-# Ordre de priorité en mode "auto" : meilleurs modèles gratuits/raisonnement en premier
 AUTO_PROVIDER_PRIORITY = [
     "openrouter",
     "gemini",
@@ -42,9 +41,61 @@ AUTO_PROVIDER_PRIORITY = [
 
 MEMORY_DIR = Path(__file__).resolve().parent / "bots" / "memory"
 
-# Mémoire courte des derniers échanges du Chat (en RAM)
 _CHAT_CONVERSATION_HISTORY: list[dict[str, str]] = []
 MAX_CHAT_HISTORY_TURNS = 10
+
+_ECOSYSTEM_KEYWORDS = (
+    "bot",
+    "bots",
+    "cerveau",
+    "crypto",
+    "hyperliquid",
+    "actu",
+    "actutv",
+    "bmed",
+    "pronostic",
+    "nailsbypam",
+    "rendez-vous",
+    "assistant_perso",
+    "assistantperso",
+    "devoirs",
+    "statut",
+    "état",
+    "etat",
+    "rapport",
+    "erreur",
+    "alerte",
+    "commande",
+    "supprimer",
+    "annul",
+)
+
+
+def _as_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, list):
+        parts: list[str] = []
+        for item in value:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                txt = item.get("text") or item.get("content") or ""
+                if txt:
+                    parts.append(str(txt))
+        return "".join(parts)
+    return str(value)
+
+
+def _needs_ecosystem_context(prompt: str, context: dict[str, Any] | None) -> bool:
+    if context and isinstance(context, dict) and context.get("bot"):
+        return True
+    low = _as_text(prompt).lower()
+    return any(kw in low for kw in _ECOSYSTEM_KEYWORDS)
 
 
 def _get_orchestrator_secret() -> str:
@@ -67,7 +118,7 @@ def _load_file_memories() -> str:
         if file_path.suffix.lower() not in {".txt", ".md"}:
             continue
         try:
-            content = file_path.read_text(encoding="utf-8").strip()
+            content = _as_text(file_path.read_text(encoding="utf-8")).strip()
         except Exception:
             continue
         if not content:
@@ -82,23 +133,28 @@ def _load_file_memories() -> str:
 
 def _extract_bot_live_url(bot_key: str, memoire_bots: str, memoire_fichiers: str) -> str | None:
     """Cherche une URL HTTP/HTTPS associée à un bot dans sa mémoire ou les variables d'env."""
-    env_key = f"BOT_{bot_key.upper()}_URL"
+    safe_key = _as_text(bot_key).strip()
+    if not safe_key:
+        return None
+    env_key = f"BOT_{safe_key.upper()}_URL"
     env_url = os.environ.get(env_key, "").strip()
     if env_url.startswith(("http://", "https://")):
         return env_url
 
-    combined = f"{memoire_fichiers}\n{memoire_bots}"
-    pattern = rf"(?:{re.escape(bot_key)}|bot-actutv09|actutv)[^\n]{{0,120}}(https?://[^\s\)\]\">]+)"
+    combined = f"{_as_text(memoire_fichiers)}\n{_as_text(memoire_bots)}"
+    if not combined.strip():
+        return None
+    pattern = rf"(?:{re.escape(safe_key)}|bot-actutv09|actutv)[^\n]{{0,120}}(https?://[^\s\)\]\">]+)"
     m = re.search(pattern, combined, flags=re.IGNORECASE)
     if m:
-        return m.group(1).rstrip(".,;")
+        return _as_text(m.group(1)).rstrip(".,;")
     return None
 
 
 async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
-    """Interroge directement un bot satellite (ou compile son état live) à la demande du Patron."""
-    resolved = manager._resolve_key(bot_key)
-    memoire_bots = await db.get_all_bots_memory()
+    """Interroge directement un bot satellite (ou compile son état live) à la demande."""
+    resolved = manager._resolve_key(_as_text(bot_key))
+    memoire_bots = _as_text(await db.get_all_bots_memory())
     memoire_fichiers = _load_file_memories()
     live_url = _extract_bot_live_url(resolved, memoire_bots, memoire_fichiers)
 
@@ -131,7 +187,7 @@ async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
             try:
                 body = resp.json()
             except Exception:
-                body = resp.text[:1500]
+                body = _as_text(resp.text)[:1500]
 
             result["pull_status"] = "ok" if resp.status_code < 400 else f"http_{resp.status_code}"
             result["http_status"] = resp.status_code
@@ -170,15 +226,20 @@ async def get_keys_for_provider(provider: str) -> list[str]:
     pool = db.get_pool()
     if pool is None:
         return []
+    prov_clean = _as_text(provider).strip().lower()
+    if not prov_clean:
+        return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1",
-            provider.strip().lower(),
+            prov_clean,
         )
     keys: list[str] = []
     for r in rows:
         try:
-            keys.append(security.decrypt(r["encrypted_key"]))
+            dec = security.decrypt(_as_text(r["encrypted_key"]))
+            if dec:
+                keys.append(dec)
         except Exception:
             continue
     return keys
@@ -196,10 +257,13 @@ async def get_all_provider_keys() -> list[tuple[str, str]]:
 
     grouped: dict[str, list[str]] = {}
     for r in rows:
-        p = (r["provider"] or "").strip().lower()
-        if p in PROVIDER_URLS and r["encrypted_key"]:
+        p = _as_text(r["provider"]).strip().lower()
+        enc = _as_text(r["encrypted_key"])
+        if p in PROVIDER_URLS and enc:
             try:
-                grouped.setdefault(p, []).append(security.decrypt(r["encrypted_key"]))
+                dec = security.decrypt(enc)
+                if dec:
+                    grouped.setdefault(p, []).append(dec)
             except Exception:
                 continue
 
@@ -219,38 +283,38 @@ async def get_all_provider_keys() -> list[tuple[str, str]]:
     return ordered
 
 
-async def _build_system_prompt(context: dict[str, Any] | None) -> str:
-    memoire_bots = await db.get_all_bots_memory()
+async def _build_system_prompt(
+    prompt: str,
+    context: dict[str, Any] | None,
+    force_full_context: bool = False,
+) -> str:
+    if not force_full_context and not _needs_ecosystem_context(prompt, context):
+        return (
+            "Tu es un assistant IA clair, naturel, concis et utile. "
+            "Réponds directement à la question de l'utilisateur en français, "
+            "sans réciter de tableaux d'état ni de listes de suggestions sauf si on te le demande."
+        )
+
+    memoire_bots = _as_text(await db.get_all_bots_memory())
     memoire_fichiers = _load_file_memories()
     heartbeats = await db.get_all_heartbeats_db()
 
     base = (
-        "Tu es le Cerveau central et le Patron de l'écosystème BrainBot (Crypto, ActuTV, BMED, "
-        "Nailsbypam, AssistantPerso). "
-        "Tu raisonnes avec rigueur, clarté et esprit d'initiative : tu analyses les faits réels, "
-        "repères les anomalies, proposes des décisions concrètes et ne te contentes jamais de réponses vagues. "
-        "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte.\n\n"
-        "OUTILS AUTONOMES DU PATRON (balises exécutées automatiquement et masquées à l'utilisateur) :\n"
-        "1. INSPECTION EN DIRECT D'UN BOT :\n"
-        "   Quand l'utilisateur demande d'aller vérifier, récupérer ou contrôler l'état actuel d'un bot "
-        "(ex: ActuTV09 / BMED / Crypto / Nailsbypam / AssistantPerso), "
-        "utilise : [FETCH_BOT: bot_key]\n"
-        "2. LECTURE DE L'HISTORIQUE EN BASE :\n"
-        "   Pour consulter les derniers événements enregistrés d'un bot : [READ_EVENTS: bot_key]\n"
-        "3. MÉMOIRE LONGUE DURÉE :\n"
-        "   Quand tu apprends une nouvelle info durable sur un bot (URL de statut, rôle, règle, config), "
-        "sauvegarde-la à la fin de ta réponse avec : "
-        "[SAVE_BOT: NomDuBot | Rôle court | Détails complets dont status_url si connue]\n"
-        "4. ORDRES AUX BOTS SATELLITES :\n"
-        "   Pour envoyer un ordre d'exécution à un bot (ex: generate_drafts, publish_article pour actu ; "
-        "search_predictions pour bmed), ajoute à la fin : "
-        '[CMD_BOT: bot_key | nom_commande | {"param": "valeur"}]'
+        "Tu es l'assistant du projet BrainBot (Crypto, ActuTV, BMED, Nailsbypam, AssistantPerso). "
+        "Réponds de façon claire, directe et proportionnée à la demande, sans bavardage inutile. "
+        "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte. "
+        "Si une action sur un bot satellite n'a pas d'endpoint direct configuré, dis-le clairement au lieu d'inventer une exécution.\n\n"
+        "BALISES INTERNES OPTIONNELLES (uniquement si explicitement nécessaire) :\n"
+        "- Inspection live : [FETCH_BOT: bot_key]\n"
+        "- Historique base : [READ_EVENTS: bot_key]\n"
+        "- Mémoire durable : [SAVE_BOT: NomDuBot | Rôle court | Détails complets]\n"
+        '- Commande satellite : [CMD_BOT: bot_key | nom_commande | {"param": "valeur"}]'
     )
 
     parties = [base]
     if heartbeats:
         hb_text = json.dumps(heartbeats, ensure_ascii=False, default=str)
-        parties.append(f"[TÉLÉMÉTRIE HEARTBEAT DES BOTS]\n{hb_text}")
+        parties.append(f"[TÉLÉMÉTRIE HEARTBEAT]\n{hb_text}")
     if memoire_fichiers:
         parties.append(memoire_fichiers)
     if memoire_bots:
@@ -258,31 +322,35 @@ async def _build_system_prompt(context: dict[str, Any] | None) -> str:
 
     if context:
         compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
-        if len(compact_ctx) > 10000:
-            compact_ctx = compact_ctx[:10000] + "..."
-        parties.append(f"[CONTEXTE TEMPS RÉEL DES BOTS]\n{compact_ctx}")
+        if len(compact_ctx) > 8000:
+            compact_ctx = compact_ctx[:8000] + "..."
+        parties.append(f"[CONTEXTE]\n{compact_ctx}")
 
     return "\n\n".join(parties)
 
 
 def _extract_and_strip_cmd_bot_tags(text: str) -> tuple[str, list[tuple[str, str, dict[str, Any]]]]:
     """Extrait proprement les balises [CMD_BOT: bot | cmd | {...}] même avec JSON imbriqué."""
+    safe_text = _as_text(text)
+    if not safe_text:
+        return "", []
+
     decoder = json.JSONDecoder()
     commands: list[tuple[str, str, dict[str, Any]]] = []
     spans_to_remove: list[tuple[int, int]] = []
 
     prefix_pattern = re.compile(r"\[CMD_BOT:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*", flags=re.DOTALL)
-    for m in prefix_pattern.finditer(text):
-        bot_key = m.group(1).strip()
-        cmd_name = m.group(2).strip()
+    for m in prefix_pattern.finditer(safe_text):
+        bot_key = _as_text(m.group(1)).strip()
+        cmd_name = _as_text(m.group(2)).strip()
         json_start = m.end()
-        while json_start < len(text) and text[json_start].isspace():
+        while json_start < len(safe_text) and safe_text[json_start].isspace():
             json_start += 1
-        if json_start >= len(text) or text[json_start] != "{":
+        if json_start >= len(safe_text) or safe_text[json_start] != "{":
             continue
         try:
-            params, json_end = decoder.raw_decode(text[json_start:])
-            close_idx = text.find("]", json_start + json_end)
+            params, json_end = decoder.raw_decode(safe_text[json_start:])
+            close_idx = safe_text.find("]", json_start + json_end)
             if close_idx != -1:
                 if not isinstance(params, dict):
                     params = {"value": params}
@@ -292,29 +360,34 @@ def _extract_and_strip_cmd_bot_tags(text: str) -> tuple[str, list[tuple[str, str
             continue
 
     if not spans_to_remove:
-        return text.strip(), commands
+        return safe_text.strip(), commands
 
     parts: list[str] = []
     cursor = 0
     for start, end in sorted(spans_to_remove):
         if start > cursor:
-            parts.append(text[cursor:start])
+            parts.append(safe_text[cursor:start])
         cursor = max(cursor, end)
-    if cursor < len(text):
-        parts.append(text[cursor:])
+    if cursor < len(safe_text):
+        parts.append(safe_text[cursor:])
 
     return "".join(parts).strip(), commands
 
 
-async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
+async def _traiter_et_sauvegarder_memoire(reponse_ia: Any) -> str:
     """Détecte [SAVE_BOT: ...] et [CMD_BOT: ...], exécute les actions et nettoie la réponse."""
-    save_pattern = r"\[SAVE_BOT:\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\]"
-    for match in re.finditer(save_pattern, reponse_ia, flags=re.DOTALL):
-        nom, role, details = (g.strip() for g in match.groups())
-        await db.upsert_bot_memory(nom, role, details)
-    reponse_ia = re.sub(save_pattern, "", reponse_ia, flags=re.DOTALL).strip()
+    clean_rep = _as_text(reponse_ia)
+    if not clean_rep:
+        return ""
 
-    reponse_ia, commands = _extract_and_strip_cmd_bot_tags(reponse_ia)
+    save_pattern = r"\[SAVE_BOT:\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\]"
+    for match in re.finditer(save_pattern, clean_rep, flags=re.DOTALL):
+        nom, role, details = (_as_text(g).strip() for g in match.groups())
+        if nom:
+            await db.upsert_bot_memory(nom, role, details)
+    clean_rep = re.sub(save_pattern, "", clean_rep, flags=re.DOTALL).strip()
+
+    clean_rep, commands = _extract_and_strip_cmd_bot_tags(clean_rep)
     for bot_key, command_name, params in commands:
         cmd_obj = manager.enqueue_command(bot_key, command_name, params, source="cerveau_llm")
         await manager.broadcast({
@@ -323,19 +396,18 @@ async def _traiter_et_sauvegarder_memoire(reponse_ia: str) -> str:
             "command": cmd_obj,
         })
 
-    return reponse_ia
+    return clean_rep
 
 
 async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) -> str | None:
     """Analyse autonome d'un événement reçu (Crypto, AssistantPerso, Nailsbypam, ActuTV ou BMED)."""
-    resolved = manager._resolve_key(bot_key)
+    resolved = manager._resolve_key(_as_text(bot_key))
     if resolved not in {"crypto", "assistant_perso", "nailsbypam", "actu", "bmed"}:
         return None
 
     prompt = (
         f"Un événement vient d'être reçu du bot '{resolved}'. "
-        "Applique strictement les consignes de sa fiche mémoire : "
-        "vérifie si tout est conforme ou s'il y a une anomalie / alerte à signaler. "
+        "Vérifie s'il y a une anomalie ou une alerte à signaler. "
         "Réponds en 2 phrases maximum en commençant par 'OK :' ou 'ALERTE :'."
     )
     context = {
@@ -361,7 +433,7 @@ async def _call_single_model(
     history_messages: list[dict[str, str]] | None = None,
     failed_keys: set[str] | None = None,
 ) -> str:
-    provider = (provider or "auto").strip().lower()
+    provider = _as_text(provider).strip().lower() or "auto"
     erreurs: list[str] = []
     tried = failed_keys if failed_keys is not None else set()
 
@@ -424,20 +496,29 @@ async def generate_response(
     context: dict[str, Any] | None = None,
     use_chat_history: bool = True,
 ) -> str:
-    provider = (provider or "auto").strip().lower()
+    clean_prompt = _as_text(prompt).strip()
+    if not clean_prompt:
+        return ""
+
+    provider = _as_text(provider).strip().lower() or "auto"
     working_ctx: dict[str, Any] = dict(context or {})
-    current_prompt = prompt
+    current_prompt = clean_prompt
     read_pattern = r"\[READ_EVENTS:\s*(.*?)\s*\]"
     fetch_pattern = r"\[FETCH_BOT:\s*(.*?)\s*\]"
     max_rounds = 3
     failed_keys: set[str] = set()
+    force_full = False
 
     history_snapshot = list(_CHAT_CONVERSATION_HISTORY) if use_chat_history else []
 
     for _ in range(max_rounds):
-        system_prompt = await _build_system_prompt(working_ctx)
-        raw_rep = await _call_single_model(
-            current_prompt, provider, model, system_prompt, history_snapshot, failed_keys
+        system_prompt = await _build_system_prompt(
+            clean_prompt, working_ctx, force_full_context=force_full
+        )
+        raw_rep = _as_text(
+            await _call_single_model(
+                current_prompt, provider, model, system_prompt, history_snapshot, failed_keys
+            )
         )
 
         read_matches = list(re.finditer(read_pattern, raw_rep, flags=re.IGNORECASE))
@@ -445,17 +526,19 @@ async def generate_response(
 
         if not read_matches and not fetch_matches:
             final_clean = await _traiter_et_sauvegarder_memoire(raw_rep)
-            if use_chat_history:
-                _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": prompt})
+            if use_chat_history and final_clean:
+                _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": clean_prompt})
                 _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": final_clean})
                 if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
                     del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
             return final_clean
 
+        force_full = True
+
         if read_matches:
             fetched_events: dict[str, list[dict]] = {}
             for m in read_matches:
-                target_bot = manager._resolve_key(m.group(1).strip())
+                target_bot = manager._resolve_key(_as_text(m.group(1)).strip())
                 fetched_events[target_bot] = await db.get_recent_events_for_bot(target_bot, limit=10)
             existing_fetched = working_ctx.get("fetched_events", {})
             existing_fetched.update(fetched_events)
@@ -464,7 +547,7 @@ async def generate_response(
         if fetch_matches:
             live_pulls: dict[str, Any] = {}
             for m in fetch_matches:
-                target_bot = manager._resolve_key(m.group(1).strip())
+                target_bot = manager._resolve_key(_as_text(m.group(1)).strip())
                 live_pulls[target_bot] = await fetch_live_bot_status(target_bot)
             existing_pulls = working_ctx.get("live_bot_pulls", {})
             existing_pulls.update(live_pulls)
@@ -473,22 +556,26 @@ async def generate_response(
         cleaned_partial = re.sub(read_pattern, "", raw_rep, flags=re.IGNORECASE)
         cleaned_partial = re.sub(fetch_pattern, "", cleaned_partial, flags=re.IGNORECASE).strip()
         current_prompt = (
-            f"Question initiale : {prompt}\n"
+            f"Question initiale : {clean_prompt}\n"
             f"Ébauche précédente : {cleaned_partial}\n"
             "Les données demandées ont été ajoutées au contexte sous 'fetched_events' et/ou 'live_bot_pulls'. "
-            "Rédige maintenant la réponse finale complète et structurée sans balise [READ_EVENTS] ni [FETCH_BOT]."
+            "Rédige maintenant la réponse finale complète et concise sans balise [READ_EVENTS] ni [FETCH_BOT]."
         )
 
-    final_prompt = await _build_system_prompt(working_ctx)
-    final_raw = await _call_single_model(
-        current_prompt, provider, model, final_prompt, history_snapshot, failed_keys
+    final_prompt = await _build_system_prompt(
+        clean_prompt, working_ctx, force_full_context=True
+    )
+    final_raw = _as_text(
+        await _call_single_model(
+            current_prompt, provider, model, final_prompt, history_snapshot, failed_keys
+        )
     )
     cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE)
     cleaned_final = re.sub(fetch_pattern, "", cleaned_final, flags=re.IGNORECASE).strip()
     final_clean = await _traiter_et_sauvegarder_memoire(cleaned_final)
 
-    if use_chat_history:
-        _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": prompt})
+    if use_chat_history and final_clean:
+        _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": clean_prompt})
         _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": final_clean})
         if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
             del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
@@ -501,10 +588,14 @@ def _assemble_messages(
     prompt: str,
     history_messages: list[dict[str, str]] | None = None,
 ) -> list[dict[str, str]]:
-    messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    messages: list[dict[str, str]] = [{"role": "system", "content": _as_text(system_prompt)}]
     if history_messages:
-        messages.extend(history_messages[-MAX_CHAT_HISTORY_TURNS * 2 :])
-    messages.append({"role": "user", "content": prompt})
+        for h in history_messages[-MAX_CHAT_HISTORY_TURNS * 2 :]:
+            role = _as_text(h.get("role")).strip()
+            content = _as_text(h.get("content"))
+            if role in {"user", "assistant"} and content:
+                messages.append({"role": role, "content": content})
+    messages.append({"role": "user", "content": _as_text(prompt)})
     return messages
 
 
@@ -531,18 +622,27 @@ async def _call_openai_format(
             headers=headers,
             json={
                 "model": model,
-                "temperature": 0.35,
-                "max_tokens": 1800,
+                "temperature": 0.6,
+                "max_tokens": 1200,
                 "messages": _assemble_messages(system_prompt, prompt, history_messages),
             },
             timeout=35.0,
         )
 
         if response.status_code != 200:
-            raise Exception(f"Erreur API ({response.status_code}): {response.text}")
+            raise Exception(f"Erreur API ({response.status_code}): {_as_text(response.text)}")
 
         data = response.json()
-        return data["choices"][0]["message"]["content"]
+        try:
+            msg = data["choices"][0]["message"] or {}
+            content = _as_text(msg.get("content"))
+            if not content:
+                tool_calls = msg.get("tool_calls")
+                if tool_calls:
+                    return json.dumps(tool_calls, ensure_ascii=False)
+            return content
+        except (KeyError, IndexError, TypeError) as e:
+            raise Exception(f"Format de réponse invalide : {e}")
 
 
 async def _call_ollama(
@@ -552,7 +652,7 @@ async def _call_ollama(
     history_messages: list[dict[str, str]] | None = None,
 ) -> str:
     url, default_model = _get_ollama_config()
-    resolved_model = (model or default_model).strip() or default_model
+    resolved_model = (_as_text(model).strip() or default_model)
 
     async with httpx.AsyncClient() as client:
         response = await client.post(
@@ -565,9 +665,10 @@ async def _call_ollama(
             timeout=120.0,
         )
         if response.status_code != 200:
-            raise Exception(f"Erreur Ollama ({response.status_code}): {response.text}")
+            raise Exception(f"Erreur Ollama ({response.status_code}): {_as_text(response.text)}")
         data = response.json()
         try:
-            return data["choices"][0]["message"]["content"]
+            msg = data["choices"][0]["message"] or {}
+            return _as_text(msg.get("content"))
         except (KeyError, IndexError, TypeError) as e:
             raise Exception(f"Format de réponse Ollama invalide : {e}")
