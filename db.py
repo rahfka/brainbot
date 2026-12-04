@@ -72,11 +72,112 @@ async def init_db():
             );
             CREATE INDEX IF NOT EXISTS idx_bot_capabilities_bot
                 ON bot_capabilities (bot_key);
+            CREATE TABLE IF NOT EXISTS bmed_predictions (
+                id INTEGER PRIMARY KEY,
+                payload JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            CREATE TABLE IF NOT EXISTS chat_history (
+                id SERIAL PRIMARY KEY,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_chat_history_id
+                ON chat_history (id DESC);
         """)
 
 
 def get_pool() -> Optional[asyncpg.Pool]:
     return _pool
+
+
+async def save_bmed_predictions_db(payload: dict[str, Any]):
+    if _pool is None:
+        return
+    clean_payload = dict(payload or {})
+    if "updated_at" not in clean_payload:
+        clean_payload["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO bmed_predictions (id, payload, updated_at)
+            VALUES (1, $1::jsonb, NOW())
+            ON CONFLICT (id) DO UPDATE
+            SET payload = EXCLUDED.payload,
+                updated_at = NOW()
+            """,
+            json.dumps(clean_payload, ensure_ascii=False, default=str),
+        )
+
+
+async def get_bmed_predictions_db() -> Optional[dict[str, Any]]:
+    if _pool is None:
+        return None
+    async with _pool.acquire() as conn:
+        row = await conn.fetchrow("SELECT payload, updated_at FROM bmed_predictions WHERE id = 1")
+    if not row or row["payload"] is None:
+        return None
+    raw = row["payload"]
+    if isinstance(raw, str):
+        try:
+            data = json.loads(raw)
+        except Exception:
+            return None
+    elif isinstance(raw, dict):
+        data = dict(raw)
+    else:
+        return None
+    if row["updated_at"] and "updated_at" not in data:
+        data["updated_at"] = row["updated_at"].strftime("%Y-%m-%d %H:%M:%S UTC")
+    return data
+
+
+async def append_chat_message_db(role: str, content: str, keep_last: int = 24):
+    if _pool is None:
+        return
+    r = (role or "").strip().lower()
+    txt = (content or "").strip()
+    if r not in {"user", "assistant"} or not txt:
+        return
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO chat_history (role, content) VALUES ($1, $2)",
+            r,
+            txt,
+        )
+        await conn.execute(
+            """
+            DELETE FROM chat_history
+            WHERE id NOT IN (
+                SELECT id FROM chat_history
+                ORDER BY id DESC
+                LIMIT $1
+            )
+            """,
+            keep_last,
+        )
+
+
+async def get_recent_chat_history_db(limit: int = 20) -> list[dict[str, str]]:
+    if _pool is None:
+        return []
+    async with _pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT role, content
+            FROM chat_history
+            ORDER BY id DESC
+            LIMIT $1
+            """,
+            limit,
+        )
+    ordered = list(reversed(rows))
+    return [
+        {"role": str(r["role"]), "content": str(r["content"])}
+        for r in ordered
+        if r["role"] in {"user", "assistant"} and r["content"]
+    ]
 
 
 async def upsert_bot_memory(bot_name: str, role: str, details: str):
