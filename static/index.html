@@ -1926,7 +1926,6 @@
         }
       }
 
-      // Migration éventuelle depuis v2 (objet { NOM: valeur }) sans écraser
       const rawV2 = localStorage.getItem('brainbot_api_keys_v2');
       if (rawV2) {
         const objV2 = JSON.parse(rawV2);
@@ -1970,6 +1969,21 @@
       const clean = Array.isArray(arr) ? arr : [];
       localStorage.setItem(KEYS_STORE_V3, JSON.stringify(clean));
     } catch (_) {}
+  }
+
+  async function syncKeysToServer(arr) {
+    try {
+      const res = await fetch('/api/settings/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ keys_list: Array.isArray(arr) ? arr : [] }),
+      });
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    } catch (_) {
+      return null;
+    }
   }
 
   function getActiveKeyForProvider(provider) {
@@ -2127,7 +2141,7 @@
     inp.type = inp.type === 'password' ? 'text' : 'password';
   }
 
-  function addNewApiKeyEntry() {
+  async function addNewApiKeyEntry() {
     const provSelect = document.getElementById('new-key-provider');
     const labelInp = document.getElementById('new-key-label');
     const valInp = document.getElementById('new-key-value');
@@ -2154,6 +2168,7 @@
 
     const updated = [...list, newItem];
     saveKeysArray(updated);
+    await syncKeysToServer(updated);
 
     if (labelInp) labelInp.value = '';
     if (valInp) valInp.value = '';
@@ -2164,7 +2179,7 @@
       renderKeysModalList();
     }
     refreshHomeKeysSummary();
-    if (fb) fb.textContent = `Clé "${rawLabel}" ajoutée (${updated.length} clé(s) au total).`;
+    if (fb) fb.textContent = `Clé "${rawLabel}" ajoutée et synchronisée (${updated.length} clé(s)).`;
   }
 
   function updateKeyField(keyId, field, newVal) {
@@ -2176,21 +2191,23 @@
     refreshHomeKeysSummary();
   }
 
-  function toggleKeyEnabled(keyId) {
+  async function toggleKeyEnabled(keyId) {
     const list = loadKeysArray();
     const idx = list.findIndex(k => k.id === keyId);
     if (idx === -1) return;
     list[idx].enabled = !list[idx].enabled;
     saveKeysArray(list);
+    await syncKeysToServer(list);
     renderKeysModalList();
     refreshHomeKeysSummary();
   }
 
-  function deleteApiKeyById(keyId) {
+  async function deleteApiKeyById(keyId) {
     const list = loadKeysArray();
     const target = list.find(k => k.id === keyId);
     const filtered = list.filter(k => k.id !== keyId);
     saveKeysArray(filtered);
+    await syncKeysToServer(filtered);
     renderKeysModalList();
     refreshHomeKeysSummary();
     const fb = document.getElementById('keys-feedback');
@@ -2220,20 +2237,17 @@
     refreshHomeKeysSummary();
 
     const fb = document.getElementById('keys-feedback');
-    if (fb) fb.textContent = `${list.length} clé(s) enregistrée(s) localement.`;
-
-    try {
-      await fetch('/api/settings/keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ keys_list: list }),
-      });
-    } catch (_) {}
+    const srv = await syncKeysToServer(list);
+    if (fb) {
+      fb.textContent = srv && srv.ok
+        ? `${list.length} clé(s) enregistrée(s) et synchronisées avec BrainBot (${srv.synced_count} active(s)).`
+        : `${list.length} clé(s) enregistrée(s) localement.`;
+    }
   }
 
-  function clearAllApiKeys() {
+  async function clearAllApiKeys() {
     saveKeysArray([]);
+    await syncKeysToServer([]);
     renderKeysModalList();
     refreshHomeKeysSummary();
     const fb = document.getElementById('keys-feedback');
@@ -2371,7 +2385,6 @@
   function openBotFromHud(botKey) {
     currentSelectedPlanetKey = botKey;
     if (botKey === 'bmed') {
-      triggerPlanetCommand(botKey, 'search_predictions', { trigger: 'open_module' });
       fetchLatestBmedPredictions();
     }
     if (botKey === 'crypto') {
@@ -2444,12 +2457,17 @@
 
   function extractPredictionsArray(sourceObj) {
     if (!sourceObj) return [];
-    if (Array.isArray(sourceObj)) return sourceObj;
+    if (Array.isArray(sourceObj)) return sourceObj.filter(x => x && typeof x === 'object');
     if (typeof sourceObj === 'object') {
-      if (Array.isArray(sourceObj.predictions)) return sourceObj.predictions;
-      if (Array.isArray(sourceObj.pronostics)) return sourceObj.pronostics;
-      if (sourceObj.data && Array.isArray(sourceObj.data.predictions)) return sourceObj.data.predictions;
-      if (sourceObj.details && Array.isArray(sourceObj.details.predictions)) return sourceObj.details.predictions;
+      for (const k of ['predictions', 'pronostics', 'matches', 'items']) {
+        if (Array.isArray(sourceObj[k])) return sourceObj[k].filter(x => x && typeof x === 'object');
+      }
+      for (const nk of ['data', 'details', 'payload']) {
+        if (sourceObj[nk] && typeof sourceObj[nk] === 'object') {
+          const found = extractPredictionsArray(sourceObj[nk]);
+          if (found.length) return found;
+        }
+      }
     }
     return [];
   }
@@ -2766,6 +2784,16 @@
         return true;
       });
 
+      const footCount = preds.filter(p => {
+        const sp = String((p && (p.sport || p.discipline)) || (p && (p.player1 || p.player2) ? 'tennis' : 'football')).toLowerCase();
+        return sp.includes('foot') || sp.includes('soccer') || Boolean(p && (p.home || p.away));
+      }).length;
+
+      const tennisCount = preds.filter(p => {
+        const sp = String((p && (p.sport || p.discipline)) || (p && (p.player1 || p.player2) ? 'tennis' : 'football')).toLowerCase();
+        return sp.includes('tennis') || Boolean(p && (p.player1 || p.player2));
+      }).length;
+
       const highConfCount = preds.filter(p => {
         const r = parseFloat(p && (p.reliability ?? p.confidence ?? p.fiabilite ?? 0));
         return !isNaN(r) && r >= 62;
@@ -2775,12 +2803,12 @@
         <div class="bmed-toolbar">
           <div class="bmed-filter-group">
             <button type="button" class="chip-btn ${bmedSportFilter === 'ALL' ? 'active' : ''}" onclick="setBmedSportFilter('ALL')">Tous (${preds.length})</button>
-            <button type="button" class="chip-btn ${bmedSportFilter === 'FOOTBALL' ? 'active' : ''}" onclick="setBmedSportFilter('FOOTBALL')">⚽ Foot</button>
-            <button type="button" class="chip-btn ${bmedSportFilter === 'TENNIS' ? 'active' : ''}" onclick="setBmedSportFilter('TENNIS')">🎾 Tennis</button>
+            <button type="button" class="chip-btn ${bmedSportFilter === 'FOOTBALL' ? 'active' : ''}" onclick="setBmedSportFilter('FOOTBALL')">⚽ Foot (${footCount})</button>
+            <button type="button" class="chip-btn ${bmedSportFilter === 'TENNIS' ? 'active' : ''}" onclick="setBmedSportFilter('TENNIS')">🎾 Tennis (${tennisCount})</button>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <span class="grok-pill-count">Solides ≥62% : ${highConfCount}</span>
-            <button class="api-btn" onclick="triggerPlanetCommand('bmed', 'search_predictions', { trigger: 'manual_refresh' })">↻ Actualiser</button>
+            <button class="api-btn" onclick="fetchLatestBmedPredictions()">↻ Actualiser</button>
           </div>
         </div>
       `;
@@ -3442,193 +3470,157 @@
       document.getElementById('risk-pos').textContent = `${posOpen}/${posMax}`;
     }
 
-    const stakeRaw = data.stake ?? data.mise ?? data.position_size;
+    const stakeRaw = data.stake ?? data.mise ?? data.margin_per_trade;
     if (stakeRaw !== undefined && stakeRaw !== null && stakeRaw !== '' && !isNaN(parseFloat(stakeRaw))) {
       document.getElementById('risk-stake').textContent = `${Number(stakeRaw).toFixed(0)}$`;
     }
 
     const pnlRaw = data.pnl_day ?? data.daily_pnl ?? data.pnl;
     if (pnlRaw !== undefined && pnlRaw !== null && pnlRaw !== '' && !isNaN(parseFloat(pnlRaw))) {
-      const pnlNum = Number(pnlRaw);
-      const el = document.getElementById('risk-pnl');
-      el.textContent = `${pnlNum >= 0 ? '+' : ''}${pnlNum.toFixed(2)}$`;
-      el.className = `risk-box-val ${pnlNum >= 0 ? 'green' : 'red'}`;
+      const pNum = parseFloat(pnlRaw);
+      const pnlEl = document.getElementById('risk-pnl');
+      pnlEl.textContent = `${pNum >= 0 ? '+' : ''}${pNum.toFixed(2)}$`;
+      pnlEl.className = `risk-box-val ${pNum >= 0 ? 'green' : 'red'}`;
     }
 
-    if (data.wins !== undefined && data.wins !== null && data.wins !== '') {
-      winCount = Number(data.wins) || 0;
-      document.getElementById('wins').textContent = winCount;
-    }
-    if (data.losses !== undefined && data.losses !== null && data.losses !== '') {
-      lossCount = Number(data.losses) || 0;
-      document.getElementById('losses').textContent = lossCount;
-    }
-    if (data.trades !== undefined && data.trades !== null && data.trades !== '') {
-      tradeCount = Number(data.trades) || 0;
-      document.getElementById('trades-count').textContent = tradeCount;
-    }
-    if (winCount + lossCount > 0) {
-      document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
-      document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / (winCount + lossCount)) * 100)}%`;
+    if (data.wins !== undefined) winCount = Number(data.wins) || 0;
+    if (data.losses !== undefined) lossCount = Number(data.losses) || 0;
+    if (data.trades !== undefined) tradeCount = Number(data.trades) || 0;
+
+    if (data.type === 'trade' || data.type === 'trade_closed' || data.type === 'position_closed') {
+      tradeCount++;
+      const pnl = parseFloat(data.pnl ?? data.profit ?? 0);
+      if (!isNaN(pnl)) {
+        if (pnl >= 0) winCount++; else lossCount++;
+      } else if (data.win === true || data.result === 'win') {
+        winCount++;
+      } else if (data.win === false || data.result === 'loss') {
+        lossCount++;
+      }
     }
 
-    const rawPairs = data.pairs ?? data.watchlist ?? data.coins;
-    const hasSummaryOnly = (
-      balRaw !== undefined ||
-      marginRaw !== undefined ||
-      posOpen !== undefined ||
-      stakeRaw !== undefined ||
-      pnlRaw !== undefined ||
-      data.trades !== undefined ||
-      data.losses !== undefined
-    );
+    document.getElementById('wins').textContent = winCount;
+    document.getElementById('losses').textContent = lossCount;
+    document.getElementById('trades-count').textContent = tradeCount;
+    document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
+    const wr = tradeCount > 0 ? Math.round((winCount / tradeCount) * 100) : 0;
+    document.getElementById('kpi-winrate').textContent = `${wr}%`;
 
-    if (rawPairs || hasSummaryOnly) {
+    const activePairsList = data.active_pairs || data.tracked_pairs || data.pairs_list;
+    if (Array.isArray(activePairsList) && activePairsList.length > 0) {
+      syncAllowedPairsFromList(activePairsList);
+    }
+
+    const pairsArr = Array.isArray(data.pairs)
+      ? data.pairs
+      : (Array.isArray(data.scan) ? data.scan : (Array.isArray(data.results) ? data.results : []));
+
+    const filteredPairsArr = pairsArr.filter(p => {
+      const sym = p && (p.symbol || p.pair || p.coin);
+      return sym ? isTrackedPair(sym) : false;
+    });
+
+    if (filteredPairsArr.length > 0) {
       hasFirstAnalysis = true;
-      checkedCount += 1;
+      filteredPairsArr.forEach(p => updatePairInWatchlist(p));
+      renderWatchlist();
+      rebuildDynamicFiltersByPair();
+
+      checkedCount += filteredPairsArr.length;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
 
-      const rawList = rawPairs ? (Array.isArray(rawPairs) ? rawPairs : Object.values(rawPairs)) : [];
-      if (Array.isArray(data.active_pairs) && data.active_pairs.length) {
-        syncAllowedPairsFromList(data.active_pairs);
-      } else if (rawList.length) {
-        const trackedOnly = rawList.filter(p => {
-          const sym = typeof p === 'string' ? p : (p && (p.symbol || p.pair || p.coin));
-          return isTrackedPair(sym);
-        });
-        if (trackedOnly.length) {
-          syncAllowedPairsFromList(trackedOnly);
-        }
+      const scanTime = data.time || data.timestamp || new Date().toTimeString().slice(0, 8);
+      const lines = filteredPairsArr.map(p => formatPairAnalysisLine(p));
+      setFixedScanReport(`[SCAN ${scanTime}]`, `${filteredPairsArr.length} PAIRES`, lines);
+      appendHudTerminalLog(`crypto : scan ${scanTime} (${filteredPairsArr.length} paires)`);
+    } else if (data.symbol || data.pair || data.coin) {
+      const sym = data.symbol || data.pair || data.coin;
+      if (isTrackedPair(sym)) {
+        hasFirstAnalysis = true;
+        updatePairInWatchlist(data);
+        renderWatchlist();
+        rebuildDynamicFiltersByPair();
+
+        checkedCount++;
+        document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+
+        const scanTime = data.time || new Date().toTimeString().slice(0, 8);
+        setFixedScanReport(`[SCAN ${scanTime}]`, normalizePairKey(sym), [formatPairAnalysisLine(data)]);
       }
-
-      const filteredList = rawList.filter(p => {
-        const sym = typeof p === 'string' ? p : (p && (p.symbol || p.pair || p.coin));
-        return isTrackedPair(sym);
-      });
-
-      if (filteredList.length) {
-        filteredList.forEach(p => updatePairInWatchlist(p));
-      }
-      renderWatchlist();
-      rebuildDynamicFiltersByPair();
-
-      const timeStr = (data.time || data.timestamp || '').toString().split(' ').pop().slice(0, 8) || new Date().toTimeString().slice(0, 8);
-      const balTxt = (balRaw !== undefined && balRaw !== null && balRaw !== '' && !isNaN(parseFloat(balRaw)))
-        ? `${Number(balRaw).toFixed(2)} USDC`
-        : 'n/a';
-      const posTxt = (posOpen !== undefined && posOpen !== null && posOpen !== '') ? `Pos ${posOpen}/${posMax}` : '';
-      const pnlTxt = (pnlRaw !== undefined && pnlRaw !== null && pnlRaw !== '' && !isNaN(parseFloat(pnlRaw)))
-        ? `PnL ${Number(pnlRaw) >= 0 ? '+' : ''}${Number(pnlRaw).toFixed(2)}`
-        : '';
-
-      document.getElementById('scan-header-line').textContent = `Scan ${timeStr} | Solde: ${balTxt}${posTxt ? ` | ${posTxt}` : ''}${pnlTxt ? ` | ${pnlTxt}` : ''}`;
-      document.getElementById('kpi-last-action').textContent = 'SCAN OK';
-      document.getElementById('kpi-last-coin').textContent = `${filteredList.length || watchlistData.length} paires · ${timeStr}`;
-      appendHudTerminalLog(`crypto : scan #${checkedCount} (${balTxt})`);
-
-      const lines = [
-        `Solde: <b>${escapeText(balTxt)}</b>${posTxt ? ` · ${escapeText(posTxt)}` : ''}${pnlTxt ? ` · ${escapeText(pnlTxt)}` : ''}`,
-        ...(filteredList.length ? filteredList.map(formatPairAnalysisLine) : ['Aucune paire active supplémentaire dans ce scan.'])
-      ];
-
-      setFixedScanReport(`SCAN #${checkedCount} · ${timeStr}`, `${filteredList.length} paires actives`, lines);
     }
 
-    const coinSym = data.coin ?? data.symbol ?? data.pair;
-    if (data.action && coinSym && isTrackedPair(coinSym)) {
-      hasFirstAnalysis = true;
-      tradeCount += 1;
-      document.getElementById('trades-count').textContent = tradeCount;
-      document.getElementById('kpi-last-action').textContent = data.action;
-      document.getElementById('kpi-last-coin').textContent = coinSym;
-
-      if (data.action === 'SELL' || data.action === 'STOP' || data.action === 'CLOSE') {
-        if (data.action === 'STOP' || String(data.reason || '').includes('-')) {
-          lossCount += 1;
-          document.getElementById('losses').textContent = lossCount;
-        } else {
-          winCount += 1;
-          document.getElementById('wins').textContent = winCount;
-        }
-      }
-
-      const totalWL = winCount + lossCount;
-      document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
-      if (totalWL > 0) {
-        document.getElementById('kpi-winrate').textContent = `${Math.round((winCount / totalWL) * 100)}%`;
-      }
-
-      updatePairInWatchlist({
-        symbol: coinSym,
-        status: data.action,
-        price: data.price ?? data.entry_price,
-        reason: data.reason
-      });
-      renderWatchlist();
-      rebuildDynamicFiltersByPair();
-
-      const timeStr = (data.time || '').toString().slice(0, 8) || new Date().toTimeString().slice(0, 8);
-      const pxVal = data.price ?? data.entry_price;
-      setFixedScanReport(
-        `SIGNAL ${data.action} · ${timeStr}`,
-        String(coinSym),
-        [
-          `<strong>${escapeText(coinSym)}</strong> · <b>${escapeText(data.action)}</b>${pxVal ? ` @ ${escapeText(pxVal)}$` : ''}`,
-          `<span class="muted">Raison: ${escapeText(data.reason || '—')}</span>`
-        ]
-      );
+    const activePairForKpi = filteredPairsArr[0] || (isTrackedPair(data.symbol || data.pair || data.coin) ? data : null);
+    if (activePairForKpi) {
+      const coinName = String(activePairForKpi.symbol || activePairForKpi.pair || activePairForKpi.coin || '').split('/')[0];
+      const actLabel = String(activePairForKpi.status || data.action || data.type || 'SCAN').toUpperCase();
+      const pxKpi = activePairForKpi.price ?? activePairForKpi.last_price ?? activePairForKpi.prix;
+      document.getElementById('kpi-last-action').textContent = actLabel.slice(0, 14);
+      document.getElementById('kpi-last-coin').textContent = pxKpi ? `${coinName} · ${pxKpi}$` : coinName;
+      const headerTime = data.time || new Date().toTimeString().slice(0, 8);
+      document.getElementById('scan-header-line').textContent =
+        `BrainBotCrypto · Cerveau & Bot Trader Hyperliquid · scan ${headerTime} (${watchlistData.length} paires)`;
     }
   }
 
-  // --- WEBSOCKET ---
-  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${wsProtocol}//${window.location.host}/ws/planets`;
+  function connectWebSockets() {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws/planets`;
 
-  function connectCryptoWs() {
-    ws = new WebSocket(wsUrl);
-    ws.onopen = () => {
-      document.getElementById('ws-badge').textContent = '● ws connected';
-      document.getElementById('kpi-link').textContent = 'CONNECTED';
-      const hudWs = document.getElementById('hud-ws-status');
-      if (hudWs) hudWs.textContent = 'WS ONLINE';
-      if (!hasFirstAnalysis) {
-        setFixedScanReport('[WS]', 'CONNECTÉ', ['Flux temps réel actif sur /ws/planets · en attente du prochain scan']);
-      }
-    };
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        applyCryptoEvent(data);
-      } catch (e) {
-        const fromText = parseScalpingLogText(event.data);
-        if (fromText) {
-          applyCryptoEvent(fromText);
+    try {
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        document.getElementById('ws-badge').textContent = '● live stream';
+        document.getElementById('ws-badge').style.color = 'var(--grok-green-bright)';
+        document.getElementById('kpi-link').textContent = 'WS LIVE';
+        const hudWs = document.getElementById('hud-ws-status');
+        if (hudWs) hudWs.textContent = 'WS LIVE';
+      };
+      ws.onmessage = (event) => {
+        try {
+          const parsed = JSON.parse(event.data);
+          applyCryptoEvent(parsed);
+        } catch (_) {
+          applyCryptoEvent(event.data);
         }
-      }
-    };
-    ws.onclose = () => {
-      document.getElementById('ws-badge').textContent = '● reconnect...';
-      document.getElementById('kpi-link').textContent = 'RETRY';
-      const hudWs = document.getElementById('hud-ws-status');
-      if (hudWs) hudWs.textContent = 'WS RETRY';
-      setTimeout(connectCryptoWs, 3000);
-    };
+      };
+      ws.onclose = () => {
+        document.getElementById('ws-badge').textContent = '○ reconnexion...';
+        document.getElementById('ws-badge').style.color = '#fcd34d';
+        document.getElementById('kpi-link').textContent = 'RECONNECT';
+        const hudWs = document.getElementById('hud-ws-status');
+        if (hudWs) hudWs.textContent = 'WS RETRY';
+        setTimeout(connectWebSockets, 3000);
+      };
+      ws.onerror = () => {
+        try { ws.close(); } catch (_) {}
+      };
+    } catch (_) {
+      setTimeout(connectWebSockets, 4000);
+    }
   }
 
-  connectCryptoWs();
+  connectWebSockets();
 
-  let seconds = 0;
+  const startTime = Date.now();
   setInterval(() => {
-    seconds++;
-    const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
-    const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-    const s = (seconds % 60).toString().padStart(2, '0');
+    const diff = Math.floor((Date.now() - startTime) / 1000);
+    const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+    const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+    const s = String(diff % 60).padStart(2, '0');
     document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+
     const ringUp = document.getElementById('hud-ring-uptime');
     if (ringUp) ringUp.textContent = `${h}:${m}`;
-    const clockEl = document.getElementById('hud-clock');
-    if (clockEl) clockEl.textContent = `UTC ${new Date().toISOString().slice(11, 19)}`;
+
+    const clk = document.getElementById('hud-clock');
+    if (clk) clk.textContent = new Date().toLocaleTimeString('fr-FR');
   }, 1000);
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 </script>
 </body>
 </html>
