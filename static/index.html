@@ -38,8 +38,8 @@
     --radius-pill: 999px;
 
     --hud-bg: #020912;
-    --hud-panel: rgba(4, 18, 34, 0.82);
-    --hud-panel-2: rgba(6, 26, 48, 0.9);
+    --hud-panel: rgba(4, 18, 34, 0.84);
+    --hud-panel-2: rgba(6, 26, 48, 0.92);
     --hud-cyan: #00e5ff;
     --hud-cyan-soft: rgba(0, 229, 255, 0.34);
     --hud-blue: #0284c7;
@@ -63,7 +63,7 @@
   }
 
   .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow-y: auto; }
-  .view.active { display: flex; animation: fadeIn 0.3s ease; }
+  .view.active { display: flex; animation: fadeIn 0.25s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* --- ACCUEIL FUTURISTE HUD --- */
@@ -92,7 +92,7 @@
       var(--hud-bg);
     color: var(--hud-text);
     overflow-y: auto;
-    padding: 12px 12px 76px;
+    padding: 12px 12px 78px;
   }
 
   .hud-shell {
@@ -130,7 +130,7 @@
   .hud-sys-meta {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
     font-size: 9.5px;
     color: var(--hud-cyan);
@@ -147,7 +147,7 @@
   }
 
   .hud-keys-btn {
-    background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(2, 132, 199, 0.25));
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(2, 132, 199, 0.28));
     border: 1px solid var(--hud-cyan);
     color: #ffffff;
     border-radius: 999px;
@@ -159,12 +159,12 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    box-shadow: 0 0 14px rgba(0, 229, 255, 0.22);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.24);
     transition: all 0.15s ease;
   }
   .hud-keys-btn:hover {
-    background: rgba(0, 229, 255, 0.34);
-    box-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+    background: rgba(0, 229, 255, 0.36);
+    box-shadow: 0 0 20px rgba(0, 229, 255, 0.42);
   }
 
   .hud-grid-main {
@@ -266,8 +266,43 @@
 
   .hud-wave-svg {
     width: 100%;
-    height: 74px;
+    height: 68px;
     display: block;
+  }
+
+  .hud-keys-summary-strip {
+    margin-top: 10px;
+    background: rgba(2, 12, 24, 0.88);
+    border: 1px solid rgba(0, 229, 255, 0.26);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hud-keys-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .hud-key-chip {
+    font-size: 8.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    background: rgba(34, 197, 94, 0.12);
+    color: #86efac;
+  }
+
+  .hud-key-chip.off {
+    border-color: rgba(103, 163, 196, 0.35);
+    background: rgba(103, 163, 196, 0.08);
+    color: var(--hud-muted);
   }
 
   .hud-term-box {
@@ -280,7 +315,7 @@
     color: #9ae6ff;
     white-space: pre-wrap;
     word-break: break-word;
-    min-height: 92px;
+    min-height: 120px;
   }
 
   .hud-bots-grid {
@@ -351,17 +386,17 @@
     text-overflow: ellipsis;
   }
 
-  /* --- MODAL CLÉS API ILLIMITÉES --- */
+  /* --- MODAL CLÉS API COMPLET (PLUSIEURS CLÉS PAR FOURNISSEUR SUPPORTÉES) --- */
   .keys-modal-backdrop {
     display: none;
     position: fixed;
     inset: 0;
     z-index: 120;
-    background: rgba(1, 8, 16, 0.84);
+    background: rgba(1, 8, 16, 0.86);
     backdrop-filter: blur(5px);
     align-items: center;
     justify-content: center;
-    padding: 14px;
+    padding: 12px;
   }
   .keys-modal-backdrop.open {
     display: flex;
@@ -370,15 +405,15 @@
 
   .keys-modal-card {
     width: 100%;
-    max-width: 620px;
-    max-height: 90dvh;
+    max-width: 720px;
+    max-height: 92dvh;
     overflow-y: auto;
     background: #031322;
     border: 1.5px solid var(--hud-cyan);
     border-radius: 16px;
     padding: 16px;
     color: var(--hud-text);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.9), 0 0 28px rgba(0, 229, 255, 0.25);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.92), 0 0 30px rgba(0, 229, 255, 0.25);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -387,33 +422,54 @@
   .keys-modal-head {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
     padding-bottom: 10px;
     border-bottom: 1px solid rgba(0, 229, 255, 0.24);
   }
 
   .keys-modal-title {
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 800;
     color: #ffffff;
     letter-spacing: 0.5px;
   }
 
   .keys-modal-desc {
-    font-size: 9.5px;
+    font-size: 9px;
     color: var(--hud-muted);
     line-height: 1.45;
+    margin-top: 3px;
+  }
+
+  .keys-stats-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: rgba(6, 26, 48, 0.72);
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 9px;
   }
 
   .add-key-box {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    background: rgba(6, 26, 48, 0.85);
-    border: 1px dashed rgba(0, 229, 255, 0.4);
-    border-radius: 10px;
-    padding: 8px 10px;
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr auto;
+    gap: 7px;
+    background: rgba(6, 26, 48, 0.88);
+    border: 1px dashed rgba(0, 229, 255, 0.45);
+    border-radius: 12px;
+    padding: 10px;
+    align-items: center;
+  }
+
+  @media (max-width: 680px) {
+    .add-key-box {
+      grid-template-columns: 1fr;
+    }
   }
 
   .keys-list {
@@ -425,40 +481,62 @@
   .key-field-row {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    background: rgba(2, 12, 24, 0.85);
-    border: 1px solid rgba(0, 229, 255, 0.22);
-    border-radius: 10px;
-    padding: 8px 10px;
+    gap: 6px;
+    background: rgba(2, 12, 24, 0.9);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    border-radius: 12px;
+    padding: 9px 11px;
+  }
+
+  .key-field-row.disabled-key {
+    opacity: 0.65;
+    border-style: dashed;
   }
 
   .key-field-top {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 700;
     color: var(--hud-cyan);
   }
 
-  .key-field-state {
+  .key-provider-tag {
     font-size: 8px;
     padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    background: rgba(0, 229, 255, 0.1);
+    color: #bae6fd;
+    text-transform: uppercase;
+  }
+
+  .key-field-state {
+    font-size: 8px;
+    padding: 2px 8px;
     border-radius: 999px;
     border: 1px solid rgba(103, 163, 196, 0.35);
     color: var(--hud-muted);
   }
   .key-field-state.saved {
-    border-color: rgba(74, 222, 128, 0.5);
+    border-color: rgba(74, 222, 128, 0.55);
     color: #4ade80;
-    background: rgba(34, 197, 94, 0.12);
+    background: rgba(34, 197, 94, 0.14);
+  }
+  .key-field-state.paused {
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.14);
   }
 
   .key-input-wrap {
     display: flex;
     gap: 6px;
     align-items: center;
+    flex-wrap: wrap;
   }
 
   .key-input {
@@ -474,6 +552,22 @@
     outline: none;
   }
   .key-input:focus {
+    border-color: var(--hud-cyan);
+  }
+
+  .key-label-input {
+    max-width: 190px;
+    min-width: 120px;
+    background: #010913;
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    border-radius: 8px;
+    color: #bae6fd;
+    padding: 6px 8px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    outline: none;
+  }
+  .key-label-input:focus {
     border-color: var(--hud-cyan);
   }
 
@@ -628,6 +722,7 @@
     font-family: var(--font-mono);
     font-size: 9.5px;
     font-weight: 700;
+    white-space: nowrap;
   }
   .api-btn:hover { background: rgba(0, 229, 255, 0.28); }
   .api-btn.danger {
@@ -646,6 +741,7 @@
     font-family: var(--font-mono);
     font-size: 10px;
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .chip-btn {
@@ -655,7 +751,7 @@
     border-radius: var(--radius-pill);
     padding: 4px 10px;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 9px;
     cursor: pointer;
     transition: all 0.15s ease;
   }
@@ -1360,14 +1456,21 @@
           </div>
 
           <div class="hud-wave-box" style="margin-top: 8px;">
-            <svg class="hud-wave-svg" viewBox="0 0 300 74" preserveAspectRatio="none">
+            <svg class="hud-wave-svg" viewBox="0 0 300 68" preserveAspectRatio="none">
               <polyline
                 fill="none"
                 stroke="#00e5ff"
                 stroke-width="2"
-                points="0,37 22,37 34,12 46,62 58,24 70,48 82,37 118,37 132,16 146,56 160,28 174,44 188,37 224,37 238,18 252,54 266,30 280,42 300,37"
+                points="0,34 22,34 34,10 46,58 58,22 70,44 82,34 118,34 132,14 146,52 160,26 174,40 188,34 224,34 238,16 252,50 266,28 280,38 300,34"
               />
             </svg>
+          </div>
+
+          <div class="hud-keys-summary-strip">
+            <div class="hud-keys-chips" id="hud-keys-chips">
+              <span class="hud-key-chip off">Aucune clé enregistrée</span>
+            </div>
+            <button type="button" class="chip-btn active" onclick="openApiKeysModal()">+ Gérer les clés</button>
           </div>
         </div>
 
@@ -1397,21 +1500,45 @@
     </div>
   </div>
 
-  <!-- MODAL CLÉS API ILLIMITÉES -->
+  <!-- MODAL CLÉS API COMPLET (PLUSIEURS CLÉS PAR FOURNISSEUR) -->
   <div id="api-keys-modal" class="keys-modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
     <div class="keys-modal-card" role="dialog" aria-modal="true" aria-labelledby="keys-modal-title">
       <div class="keys-modal-head">
         <div>
-          <div class="keys-modal-title" id="keys-modal-title">🔑 Clés API (Ajout illimité)</div>
-          <div class="keys-modal-desc">Ajoute autant de clés que tu veux (ex. HYPERLIQUID_KEY, OPENAI_KEY, GROQ_KEY...). Elles sont sauvées localement et envoyées au backend si /api/settings/keys répond.</div>
+          <div class="keys-modal-title" id="keys-modal-title">🔑 Gestionnaire Complet des Clés API</div>
+          <div class="keys-modal-desc">
+            Ajoute autant de clés que tu veux — y compris <b>plusieurs clés pour le même fournisseur</b> (ex. 2 ou 3 clés OpenRouter). Chaque clé garde son propre identifiant, son label, sa valeur et son état actif/pause.
+          </div>
         </div>
         <button type="button" class="modal-close" onclick="closeApiKeysModal()">✕</button>
       </div>
 
+      <div class="keys-stats-bar">
+        <div id="keys-stats-summary">0 clé(s) enregistrée(s)</div>
+        <div style="display:flex; flex-wrap:wrap; gap:5px;" id="keys-filter-chips">
+          <button type="button" class="chip-btn active" data-filter="ALL" onclick="setKeyFilter('ALL')">Toutes</button>
+          <button type="button" class="chip-btn" data-filter="openrouter" onclick="setKeyFilter('openrouter')">OpenRouter</button>
+          <button type="button" class="chip-btn" data-filter="openai" onclick="setKeyFilter('openai')">OpenAI</button>
+          <button type="button" class="chip-btn" data-filter="groq" onclick="setKeyFilter('groq')">Groq</button>
+          <button type="button" class="chip-btn" data-filter="deepseek" onclick="setKeyFilter('deepseek')">DeepSeek</button>
+          <button type="button" class="chip-btn" data-filter="custom" onclick="setKeyFilter('custom')">Autre</button>
+        </div>
+      </div>
+
       <div class="add-key-box">
-        <input id="new-key-name" class="key-input" type="text" placeholder="Nom de la clé (ex. HYPERLIQUID_API_KEY)" onkeydown="if(event.key==='Enter')addCustomApiKey()" />
-        <input id="new-key-value" class="key-input" type="password" placeholder="Valeur de la clé..." onkeydown="if(event.key==='Enter')addCustomApiKey()" />
-        <button type="button" class="api-btn" onclick="addCustomApiKey()">+ Ajouter</button>
+        <select id="new-key-provider" class="key-input" title="Fournisseur">
+          <option value="openrouter">OpenRouter</option>
+          <option value="openai">OpenAI</option>
+          <option value="groq">Groq</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="mistral">Mistral</option>
+          <option value="gemini">Gemini</option>
+          <option value="hyperliquid">Hyperliquid</option>
+          <option value="custom">Autre / Custom</option>
+        </select>
+        <input id="new-key-label" class="key-input" type="text" placeholder="Label (ex. OpenRouter #1, Backup...)" onkeydown="if(event.key==='Enter')addNewApiKeyEntry()" />
+        <input id="new-key-value" class="key-input" type="password" placeholder="Valeur de la clé (sk-or-...)" onkeydown="if(event.key==='Enter')addNewApiKeyEntry()" />
+        <button type="button" class="api-btn" onclick="addNewApiKeyEntry()">+ Ajouter</button>
       </div>
 
       <div id="keys-list" class="keys-list"></div>
@@ -1420,9 +1547,9 @@
 
       <div class="keys-modal-actions">
         <button type="button" class="api-btn danger" onclick="clearAllApiKeys()">Tout effacer</button>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="modal-close" onclick="closeApiKeysModal()">Fermer</button>
-          <button type="button" class="api-btn" onclick="saveApiKeysFromModal()">Enregistrer tout</button>
+          <button type="button" class="api-btn" onclick="saveAllApiKeys()">💾 Enregistrer tout</button>
         </div>
       </div>
     </div>
@@ -1442,9 +1569,9 @@
       <div style="display:flex; align-items:center; gap:6px;">
         <select id="chat-provider" class="chat-provider-select" title="Fournisseur">
           <option value="auto">auto</option>
+          <option value="openrouter">openrouter</option>
           <option value="openai">openai</option>
           <option value="groq">groq</option>
-          <option value="openrouter">openrouter</option>
           <option value="deepseek">deepseek</option>
           <option value="mistral">mistral</option>
           <option value="gemini">gemini</option>
@@ -1767,102 +1894,222 @@
   let bmedSportFilter = 'ALL';
   let botsCatalogList = null;
 
-  // --- GESTION CLÉS API ILLIMITÉES ---
-  const DEFAULT_KEY_SLOTS = ['OPENAI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'DEEPSEEK_API_KEY', 'MISTRAL_API_KEY', 'GEMINI_API_KEY'];
-  const API_KEYS_STORAGE_KEY = 'brainbot_api_keys_v2';
+  // --- GESTION COMPLÈTE DES CLÉS API (PLUSIEURS CLÉS PAR FOURNISSEUR) ---
+  const KEYS_STORE_V3 = 'brainbot_api_keys_v3';
+  let currentKeyFilter = 'ALL';
 
-  function loadStoredApiKeys() {
+  function createKeyId() {
+    return 'key_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function normalizeProviderName(raw) {
+    const p = String(raw || 'custom').trim().toLowerCase();
+    const known = ['openrouter', 'openai', 'groq', 'deepseek', 'mistral', 'gemini', 'hyperliquid'];
+    return known.includes(p) ? p : 'custom';
+  }
+
+  function loadKeysArray() {
     try {
-      const raw = localStorage.getItem(API_KEYS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') return parsed;
-      }
-      // Migration éventuelle depuis v1 si présente
-      const v1 = localStorage.getItem('brainbot_api_keys_v1');
-      if (v1) {
-        const p1 = JSON.parse(v1);
-        const migrated = {};
-        if (p1 && typeof p1 === 'object') {
-          Object.entries(p1).forEach(([k, v]) => {
-            if (v) migrated[`${k.toUpperCase()}_API_KEY`] = String(v);
-          });
+      const rawV3 = localStorage.getItem(KEYS_STORE_V3);
+      if (rawV3) {
+        const parsed = JSON.parse(rawV3);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter(item => item && typeof item === 'object')
+            .map((item, idx) => ({
+              id: String(item.id || createKeyId() + '_' + idx),
+              provider: normalizeProviderName(item.provider),
+              label: String(item.label || `Clé #${idx + 1}`).trim(),
+              value: String(item.value || '').trim(),
+              enabled: item.enabled !== false
+            }));
         }
-        return migrated;
       }
-      return {};
+
+      // Migration éventuelle depuis v2 (objet { NOM: valeur }) sans écraser
+      const rawV2 = localStorage.getItem('brainbot_api_keys_v2');
+      if (rawV2) {
+        const objV2 = JSON.parse(rawV2);
+        if (objV2 && typeof objV2 === 'object' && !Array.isArray(objV2)) {
+          const migrated = [];
+          Object.entries(objV2).forEach(([kName, kVal], idx) => {
+            const val = String(kVal || '').trim();
+            if (!val) return;
+            const low = String(kName).toLowerCase();
+            let prov = 'custom';
+            if (low.includes('openrouter')) prov = 'openrouter';
+            else if (low.includes('openai')) prov = 'openai';
+            else if (low.includes('groq')) prov = 'groq';
+            else if (low.includes('deepseek')) prov = 'deepseek';
+            else if (low.includes('mistral')) prov = 'mistral';
+            else if (low.includes('gemini')) prov = 'gemini';
+            else if (low.includes('hyperliquid')) prov = 'hyperliquid';
+
+            migrated.push({
+              id: `mig_${idx}_${Date.now().toString(36)}`,
+              provider: prov,
+              label: String(kName).trim(),
+              value: val,
+              enabled: true
+            });
+          });
+          if (migrated.length) {
+            saveKeysArray(migrated);
+            return migrated;
+          }
+        }
+      }
+      return [];
     } catch (_) {
-      return {};
+      return [];
     }
   }
 
-  function saveStoredApiKeys(keysObj) {
+  function saveKeysArray(arr) {
     try {
-      localStorage.setItem(API_KEYS_STORAGE_KEY, JSON.stringify(keysObj));
+      const clean = Array.isArray(arr) ? arr : [];
+      localStorage.setItem(KEYS_STORE_V3, JSON.stringify(clean));
     } catch (_) {}
   }
 
-  function getAllKeyEntries() {
-    const stored = loadStoredApiKeys();
-    const map = new Map();
-    DEFAULT_KEY_SLOTS.forEach(name => map.set(name, stored[name] || ''));
-    Object.entries(stored).forEach(([name, val]) => {
-      if (name && String(name).trim()) {
-        map.set(String(name).trim(), String(val ?? ''));
-      }
+  function getActiveKeyForProvider(provider) {
+    const prov = normalizeProviderName(provider);
+    const list = loadKeysArray();
+    const match = list.find(k => k.enabled && k.value && k.value.trim() && k.provider === prov);
+    if (match) return match.value.trim();
+    const fallback = list.find(k => k.enabled && k.value && k.value.trim() && String(k.label).toLowerCase().includes(prov));
+    return fallback ? fallback.value.trim() : '';
+  }
+
+  function refreshHomeKeysSummary() {
+    const list = loadKeysArray();
+    const activeKeys = list.filter(k => k.enabled && k.value && k.value.trim());
+
+    const badgeEl = document.getElementById('hud-keys-badge');
+    if (badgeEl) {
+      badgeEl.textContent = `${activeKeys.length}/${list.length}`;
+    }
+
+    const chipsBox = document.getElementById('hud-keys-chips');
+    if (!chipsBox) return;
+
+    if (!list.length) {
+      chipsBox.innerHTML = `<span class="hud-key-chip off">Aucune clé enregistrée</span>`;
+      return;
+    }
+
+    const byProv = {};
+    list.forEach(k => {
+      const p = k.provider || 'custom';
+      if (!byProv[p]) byProv[p] = { total: 0, active: 0 };
+      byProv[p].total += 1;
+      if (k.enabled && k.value) byProv[p].active += 1;
     });
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
+
+    chipsBox.innerHTML = Object.entries(byProv).map(([prov, counts]) => {
+      const isOk = counts.active > 0;
+      const label = counts.total > 1
+        ? `${prov.toUpperCase()} (${counts.active}/${counts.total})`
+        : `${prov.toUpperCase()} (${counts.active})`;
+      return `<span class="hud-key-chip ${isOk ? '' : 'off'}">${escapeText(label)}</span>`;
+    }).join('');
   }
 
-  function refreshApiKeysBadges() {
-    const entries = getAllKeyEntries();
-    const filledCount = entries.filter(e => e.value && e.value.trim()).length;
-    const hudBadge = document.getElementById('hud-keys-badge');
-    if (hudBadge) hudBadge.textContent = `${filledCount}/${entries.length}`;
+  function setKeyFilter(filterKey) {
+    currentKeyFilter = filterKey;
+    document.querySelectorAll('#keys-filter-chips .chip-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-filter') === filterKey);
+    });
+    renderKeysModalList();
   }
 
-  function renderApiKeysList(entriesOverride = null) {
+  function renderKeysModalList() {
     const listEl = document.getElementById('keys-list');
+    const statsEl = document.getElementById('keys-stats-summary');
     if (!listEl) return;
-    const entries = entriesOverride || getAllKeyEntries();
 
-    listEl.innerHTML = entries.map((entry, idx) => {
-      const hasVal = Boolean(entry.value && entry.value.trim());
-      const inputId = `dyn-key-input-${idx}`;
+    const allKeys = loadKeysArray();
+    const activeCount = allKeys.filter(k => k.enabled && k.value && k.value.trim()).length;
+    const orCount = allKeys.filter(k => k.provider === 'openrouter').length;
+
+    if (statsEl) {
+      statsEl.textContent = `${allKeys.length} clé(s) au total · ${activeCount} active(s) · ${orCount} OpenRouter`;
+    }
+
+    const filtered = currentKeyFilter === 'ALL'
+      ? allKeys
+      : allKeys.filter(k => k.provider === currentKeyFilter);
+
+    if (!filtered.length) {
+      listEl.innerHTML = `
+        <div class="key-field-row">
+          <div class="keys-modal-desc">
+            ${allKeys.length === 0
+              ? 'Aucune clé enregistrée pour l’instant. Utilise le formulaire ci-dessus pour ajouter autant de clés que tu veux (ex. 2 clés OpenRouter).'
+              : 'Aucune clé ne correspond à ce filtre.'}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((item, idx) => {
+      const hasVal = Boolean(item.value && item.value.trim());
+      const stateClass = !hasVal ? '' : (item.enabled ? 'saved' : 'paused');
+      const stateText = !hasVal ? 'Vide' : (item.enabled ? 'Active' : 'En pause');
+      const valInputId = `key-val-${item.id}`;
+
       return `
-        <div class="key-field-row" data-key-name="${escapeAttr(entry.name)}">
+        <div class="key-field-row ${item.enabled ? '' : 'disabled-key'}" data-key-id="${escapeAttr(item.id)}">
           <div class="key-field-top">
-            <span>${escapeText(entry.name)}</span>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span class="key-field-state ${hasVal ? 'saved' : ''}">${hasVal ? 'Active' : 'Vide'}</span>
-              <button type="button" class="api-btn danger" style="padding:2px 7px; font-size:8.5px;" onclick="removeApiKeyEntry('${escapeAttr(entry.name)}')">Suppr</button>
+            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+              <span>#${idx + 1}</span>
+              <span class="key-provider-tag">${escapeText(item.provider)}</span>
+              <input
+                class="key-label-input"
+                type="text"
+                value="${escapeAttr(item.label)}"
+                placeholder="Label de la clé"
+                onchange="updateKeyField('${escapeAttr(item.id)}', 'label', this.value)"
+              />
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="key-field-state ${stateClass}">${stateText}</span>
+              <button
+                type="button"
+                class="modal-close"
+                style="padding:3px 8px; font-size:8.5px;"
+                onclick="toggleKeyEnabled('${escapeAttr(item.id)}')"
+              >${item.enabled ? 'Pause' : 'Activer'}</button>
+              <button
+                type="button"
+                class="api-btn danger"
+                style="padding:3px 8px; font-size:8.5px;"
+                onclick="deleteApiKeyById('${escapeAttr(item.id)}')"
+              >Suppr</button>
             </div>
           </div>
           <div class="key-input-wrap">
-            <input id="${inputId}" class="key-input dyn-key-val" type="password" value="${escapeAttr(entry.value || '')}" placeholder="Coller la clé..." autocomplete="off" />
-            <button type="button" class="modal-close" onclick="toggleKeyVisibility('${inputId}')">👁</button>
+            <input
+              id="${valInputId}"
+              class="key-input"
+              type="password"
+              value="${escapeAttr(item.value)}"
+              placeholder="Coller la clé API..."
+              autocomplete="off"
+              oninput="updateKeyField('${escapeAttr(item.id)}', 'value', this.value)"
+            />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('${valInputId}')" title="Afficher / Masquer">👁</button>
+            <button type="button" class="modal-close" onclick="copyKeyValueById('${escapeAttr(item.id)}')" title="Copier">Copier</button>
           </div>
         </div>
       `;
     }).join('');
   }
 
-  function collectCurrentModalKeys() {
-    const result = {};
-    const rows = document.querySelectorAll('#keys-list .key-field-row');
-    rows.forEach(row => {
-      const kName = row.getAttribute('data-key-name');
-      const inp = row.querySelector('.dyn-key-val');
-      if (kName) {
-        result[kName] = inp ? inp.value.trim() : '';
-      }
-    });
-    return result;
-  }
-
   function openApiKeysModal() {
-    renderApiKeysList();
-    refreshApiKeysBadges();
+    renderKeysModalList();
+    refreshHomeKeysSummary();
     const fb = document.getElementById('keys-feedback');
     if (fb) fb.textContent = '';
     const modal = document.getElementById('api-keys-modal');
@@ -1880,71 +2127,120 @@
     inp.type = inp.type === 'password' ? 'text' : 'password';
   }
 
-  function addCustomApiKey() {
-    const nameInp = document.getElementById('new-key-name');
+  function addNewApiKeyEntry() {
+    const provSelect = document.getElementById('new-key-provider');
+    const labelInp = document.getElementById('new-key-label');
     const valInp = document.getElementById('new-key-value');
     const fb = document.getElementById('keys-feedback');
-    const rawName = (nameInp ? nameInp.value : '').trim();
-    const rawVal = (valInp ? valInp.value : '').trim();
 
-    if (!rawName) {
-      if (fb) fb.textContent = 'Donne un nom à la clé avant de cliquer sur Ajouter.';
+    const provider = normalizeProviderName(provSelect ? provSelect.value : 'openrouter');
+    const rawValue = (valInp ? valInp.value : '').trim();
+    const list = loadKeysArray();
+    const sameProvCount = list.filter(k => k.provider === provider).length + 1;
+    const rawLabel = (labelInp ? labelInp.value : '').trim() || `${provider.toUpperCase()} #${sameProvCount}`;
+
+    if (!rawValue) {
+      if (fb) fb.textContent = 'Entre la valeur de la clé API avant de cliquer sur Ajouter.';
       return;
     }
 
-    const current = collectCurrentModalKeys();
-    current[rawName] = rawVal;
-    saveStoredApiKeys(current);
+    const newItem = {
+      id: createKeyId(),
+      provider,
+      label: rawLabel,
+      value: rawValue,
+      enabled: true
+    };
 
-    if (nameInp) nameInp.value = '';
+    const updated = [...list, newItem];
+    saveKeysArray(updated);
+
+    if (labelInp) labelInp.value = '';
     if (valInp) valInp.value = '';
-    renderApiKeysList();
-    refreshApiKeysBadges();
-    if (fb) fb.textContent = `Clé "${rawName}" ajoutée. Pense à cliquer sur "Enregistrer tout".`;
+
+    if (currentKeyFilter !== 'ALL' && currentKeyFilter !== provider) {
+      setKeyFilter('ALL');
+    } else {
+      renderKeysModalList();
+    }
+    refreshHomeKeysSummary();
+    if (fb) fb.textContent = `Clé "${rawLabel}" ajoutée (${updated.length} clé(s) au total).`;
   }
 
-  function removeApiKeyEntry(keyName) {
-    const current = collectCurrentModalKeys();
-    delete current[keyName];
-    saveStoredApiKeys(current);
-    renderApiKeysList();
-    refreshApiKeysBadges();
-    const fb = document.getElementById('keys-feedback');
-    if (fb) fb.textContent = `Clé "${keyName}" supprimée.`;
+  function updateKeyField(keyId, field, newVal) {
+    const list = loadKeysArray();
+    const idx = list.findIndex(k => k.id === keyId);
+    if (idx === -1) return;
+    list[idx][field] = field === 'value' ? String(newVal || '').trim() : String(newVal || '');
+    saveKeysArray(list);
+    refreshHomeKeysSummary();
   }
 
-  async function saveApiKeysFromModal() {
-    const collected = collectCurrentModalKeys();
-    const cleaned = {};
-    Object.entries(collected).forEach(([k, v]) => {
-      if (v && v.trim()) cleaned[k] = v.trim();
-    });
-    saveStoredApiKeys(cleaned);
-    renderApiKeysList();
-    refreshApiKeysBadges();
+  function toggleKeyEnabled(keyId) {
+    const list = loadKeysArray();
+    const idx = list.findIndex(k => k.id === keyId);
+    if (idx === -1) return;
+    list[idx].enabled = !list[idx].enabled;
+    saveKeysArray(list);
+    renderKeysModalList();
+    refreshHomeKeysSummary();
+  }
+
+  function deleteApiKeyById(keyId) {
+    const list = loadKeysArray();
+    const target = list.find(k => k.id === keyId);
+    const filtered = list.filter(k => k.id !== keyId);
+    saveKeysArray(filtered);
+    renderKeysModalList();
+    refreshHomeKeysSummary();
+    const fb = document.getElementById('keys-feedback');
+    if (fb) fb.textContent = `Clé "${target ? target.label : keyId}" supprimée.`;
+  }
+
+  async function copyKeyValueById(keyId) {
+    const list = loadKeysArray();
+    const item = list.find(k => k.id === keyId);
+    const fb = document.getElementById('keys-feedback');
+    if (!item || !item.value) {
+      if (fb) fb.textContent = 'Aucune valeur à copier pour cette clé.';
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(item.value);
+      if (fb) fb.textContent = `Clé "${item.label}" copiée dans le presse-papiers.`;
+    } catch (_) {
+      if (fb) fb.textContent = 'Copie non autorisée par le navigateur.';
+    }
+  }
+
+  async function saveAllApiKeys() {
+    const list = loadKeysArray();
+    saveKeysArray(list);
+    renderKeysModalList();
+    refreshHomeKeysSummary();
 
     const fb = document.getElementById('keys-feedback');
-    if (fb) fb.textContent = 'Clés enregistrées.';
+    if (fb) fb.textContent = `${list.length} clé(s) enregistrée(s) localement.`;
 
     try {
       await fetch('/api/settings/keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ keys: cleaned }),
+        body: JSON.stringify({ keys_list: list }),
       });
     } catch (_) {}
   }
 
   function clearAllApiKeys() {
-    saveStoredApiKeys({});
-    renderApiKeysList(DEFAULT_KEY_SLOTS.map(name => ({ name, value: '' })));
-    refreshApiKeysBadges();
+    saveKeysArray([]);
+    renderKeysModalList();
+    refreshHomeKeysSummary();
     const fb = document.getElementById('keys-feedback');
     if (fb) fb.textContent = 'Toutes les clés locales ont été effacées.';
   }
 
-  refreshApiKeysBadges();
+  refreshHomeKeysSummary();
 
   let ALLOWED_ACTIVE_PAIRS = new Set([
     'BTC/USDC:USDC',
@@ -1995,7 +2291,7 @@
     if (targetView) targetView.classList.add('active');
     if (viewName === 'home') {
       renderHudHome();
-      refreshApiKeysBadges();
+      refreshHomeKeysSummary();
     }
     if (viewName === 'planet' && currentSelectedPlanetKey) {
       if (currentSelectedPlanetKey === 'bmed') {
@@ -2427,7 +2723,7 @@
       `).join('') + `</div>`;
     }
     if (!meters.length && !extraResEntries.length) {
-      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant (envoi possible via POST /api/report ou POST /api/bots/${escapeText(botKey)}/event).</div>`;
+      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant.</div>`;
     }
     resContainer.innerHTML = resHtml;
 
@@ -2491,8 +2787,8 @@
 
       if (!filteredPreds.length) {
         const hintMsg = reportedCount > 0 && !preds.length
-          ? `Le rapport BMED indique ${reportedCount} pronostic(s), mais le détail des matchs n'a pas encore été synchronisé. Clique sur "↻ Actualiser" ou relance le workflow BMED.`
-          : `Aucun pronostic reçu pour le filtre sélectionné. Dès que BMED envoie ses matchs vers /api/predictions, chaque rencontre apparaîtra ici avec le pronostic gagnant/nul, sa fiabilité (%) et l'avis parieur pro.`;
+          ? `Le rapport BMED indique ${reportedCount} pronostic(s), mais le détail des matchs n'a pas encore été synchronisé.`
+          : `Aucun pronostic reçu pour le filtre sélectionné.`;
         feedListEl.innerHTML = toolbarHtml + `<div class="feed-item-card"><div class="feed-item-title">En attente des matchs pronostiqués</div><div class="feed-item-body">${escapeText(hintMsg)}</div></div>`;
       } else {
         feedListEl.innerHTML = toolbarHtml + filteredPreds.map((p, idx) => formatProBettorMatchCard(p, idx)).join('');
@@ -2515,7 +2811,7 @@
       `;
 
       if (!arts.length) {
-        feedListEl.innerHTML = reportBanner + draftBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun article listé pour le moment</div><div class="feed-item-body">Les rapports de bot-actutv09 remontent ici automatiquement dès qu'une exécution GitHub Actions termine.</div></div>`;
+        feedListEl.innerHTML = reportBanner + draftBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun article listé pour le moment</div><div class="feed-item-body">Les rapports de bot-actutv09 remontent ici automatiquement.</div></div>`;
       } else {
         feedListEl.innerHTML = reportBanner + draftBar + arts.map((a, idx) => {
           const artId = String(a.id || `art_${idx}`);
@@ -2703,8 +2999,7 @@
     const prompt = input.value.trim();
     if (!prompt) return;
 
-    const storedKeys = loadStoredApiKeys();
-    const matchedKey = storedKeys[`${provider.toUpperCase()}_API_KEY`] || storedKeys[provider];
+    const matchedKey = provider !== 'auto' ? getActiveKeyForProvider(provider) : '';
 
     appendChatBubbleMsg(prompt, 'user');
     input.value = '';
@@ -2827,7 +3122,6 @@
   renderWatchlist();
 
   let hasFirstAnalysis = false;
-
   const dynFiltersTrack = document.getElementById('dyn-filters-track');
 
   function computePairFilters(pair) {
