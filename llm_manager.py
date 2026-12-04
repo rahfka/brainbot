@@ -42,7 +42,7 @@ AUTO_PROVIDER_PRIORITY = [
 MEMORY_DIR = Path(__file__).resolve().parent / "bots" / "memory"
 
 _CHAT_CONVERSATION_HISTORY: list[dict[str, str]] = []
-MAX_CHAT_HISTORY_TURNS = 10
+MAX_CHAT_HISTORY_TURNS = 12
 
 _ECOSYSTEM_KEYWORDS = (
     "bot",
@@ -54,6 +54,10 @@ _ECOSYSTEM_KEYWORDS = (
     "actutv",
     "bmed",
     "pronostic",
+    "pronostics",
+    "tennis",
+    "foot",
+    "football",
     "nailsbypam",
     "rendez-vous",
     "assistant_perso",
@@ -231,7 +235,7 @@ async def get_keys_for_provider(provider: str) -> list[str]:
         return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1",
+            "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY id DESC",
             prov_clean,
         )
     keys: list[str] = []
@@ -252,7 +256,7 @@ async def get_all_provider_keys() -> list[tuple[str, str]]:
         return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT TRIM(LOWER(provider)) AS provider, encrypted_key FROM api_keys"
+            "SELECT TRIM(LOWER(provider)) AS provider, encrypted_key FROM api_keys ORDER BY id DESC"
         )
 
     grouped: dict[str, list[str]] = {}
@@ -283,6 +287,28 @@ async def get_all_provider_keys() -> list[tuple[str, str]]:
     return ordered
 
 
+async def _load_persistent_history() -> list[dict[str, str]]:
+    global _CHAT_CONVERSATION_HISTORY
+    if _CHAT_CONVERSATION_HISTORY:
+        return list(_CHAT_CONVERSATION_HISTORY)[-MAX_CHAT_HISTORY_TURNS * 2 :]
+    persisted = await db.get_recent_chat_history_db(limit=MAX_CHAT_HISTORY_TURNS * 2)
+    if persisted:
+        _CHAT_CONVERSATION_HISTORY = persisted[-MAX_CHAT_HISTORY_TURNS * 2 :]
+    return list(_CHAT_CONVERSATION_HISTORY)
+
+
+async def _record_turn_history(user_prompt: str, assistant_reply: str) -> None:
+    global _CHAT_CONVERSATION_HISTORY
+    if not user_prompt or not assistant_reply:
+        return
+    _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": user_prompt})
+    _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": assistant_reply})
+    if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
+        del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
+    await db.append_chat_message_db("user", user_prompt, keep_last=MAX_CHAT_HISTORY_TURNS * 2)
+    await db.append_chat_message_db("assistant", assistant_reply, keep_last=MAX_CHAT_HISTORY_TURNS * 2)
+
+
 async def _build_system_prompt(
     prompt: str,
     context: dict[str, Any] | None,
@@ -292,7 +318,7 @@ async def _build_system_prompt(
         return (
             "Tu es un assistant IA clair, naturel, concis et utile. "
             "Réponds directement à la question de l'utilisateur en français, "
-            "sans réciter de tableaux d'état ni de listes de suggestions sauf si on te le demande."
+            "en tenant compte du fil de la conversation."
         )
 
     memoire_bots = _as_text(await db.get_all_bots_memory())
@@ -300,7 +326,7 @@ async def _build_system_prompt(
     heartbeats = await db.get_all_heartbeats_db()
 
     base = (
-        "Tu es l'assistant du projet BrainBot (Crypto, ActuTV, BMED, Nailsbypam, AssistantPerso). "
+        "Tu es l'assistant central du projet BrainBot (Crypto, ActuTV, BMED, Nailsbypam, AssistantPerso). "
         "Réponds de façon claire, directe et proportionnée à la demande, sans bavardage inutile. "
         "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte. "
         "Si une action sur un bot satellite n'a pas d'endpoint direct configuré, dis-le clairement au lieu d'inventer une exécution.\n\n"
@@ -314,6 +340,8 @@ async def _build_system_prompt(
     parties = [base]
     if heartbeats:
         hb_text = json.dumps(heartbeats, ensure_ascii=False, default=str)
+        if len(hb_text) > 3500:
+            hb_text = hb_text[:3500] + "..."
         parties.append(f"[TÉLÉMÉTRIE HEARTBEAT]\n{hb_text}")
     if memoire_fichiers:
         parties.append(memoire_fichiers)
@@ -509,7 +537,7 @@ async def generate_response(
     failed_keys: set[str] = set()
     force_full = False
 
-    history_snapshot = list(_CHAT_CONVERSATION_HISTORY) if use_chat_history else []
+    history_snapshot = await _load_persistent_history() if use_chat_history else []
 
     for _ in range(max_rounds):
         system_prompt = await _build_system_prompt(
@@ -527,10 +555,7 @@ async def generate_response(
         if not read_matches and not fetch_matches:
             final_clean = await _traiter_et_sauvegarder_memoire(raw_rep)
             if use_chat_history and final_clean:
-                _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": clean_prompt})
-                _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": final_clean})
-                if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
-                    del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
+                await _record_turn_history(clean_prompt, final_clean)
             return final_clean
 
         force_full = True
@@ -575,10 +600,7 @@ async def generate_response(
     final_clean = await _traiter_et_sauvegarder_memoire(cleaned_final)
 
     if use_chat_history and final_clean:
-        _CHAT_CONVERSATION_HISTORY.append({"role": "user", "content": clean_prompt})
-        _CHAT_CONVERSATION_HISTORY.append({"role": "assistant", "content": final_clean})
-        if len(_CHAT_CONVERSATION_HISTORY) > MAX_CHAT_HISTORY_TURNS * 2:
-            del _CHAT_CONVERSATION_HISTORY[: -MAX_CHAT_HISTORY_TURNS * 2]
+        await _record_turn_history(clean_prompt, final_clean)
 
     return final_clean
 
