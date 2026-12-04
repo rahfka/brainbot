@@ -4,7 +4,7 @@ import json
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +27,7 @@ ORCHESTRATOR_SECRET = (
 
 WATCHED_BOTS = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
 LLM_ANALYZED_BOTS = {"assistant_perso", "nailsbypam", "actu", "bmed", "crypto"}
+BMED_PREDICTIONS_FILE = "bmed_predictions.json"
 
 
 def _should_use_secure_cookie(request: Request) -> bool:
@@ -83,6 +84,51 @@ def _verify_orchestrator_secret(
     )
     if not provided or not hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
+
+
+def _extract_predictions_list(raw: Any) -> list[dict[str, Any]]:
+    if isinstance(raw, list):
+        return [x for x in raw if isinstance(x, dict)]
+    if isinstance(raw, dict):
+        for key in ("predictions", "pronostics", "matches", "items"):
+            val = raw.get(key)
+            if isinstance(val, list):
+                return [x for x in val if isinstance(x, dict)]
+        for nested_key in ("data", "details", "payload"):
+            nested = raw.get(nested_key)
+            if isinstance(nested, dict):
+                found = _extract_predictions_list(nested)
+                if found:
+                    return found
+    return []
+
+
+async def _load_stored_bmed_predictions() -> dict[str, Any]:
+    db_data = await db.get_bmed_predictions_db()
+    if isinstance(db_data, dict):
+        preds = _extract_predictions_list(db_data)
+        return {
+            **db_data,
+            "source": db_data.get("source") or "BMED",
+            "predictions": preds,
+            "count": int(db_data.get("count") or len(preds)),
+        }
+    try:
+        with open(BMED_PREDICTIONS_FILE, "r", encoding="utf-8") as f:
+            file_data = json.load(f)
+        if isinstance(file_data, dict):
+            preds = _extract_predictions_list(file_data)
+            return {
+                **file_data,
+                "source": file_data.get("source") or "BMED",
+                "predictions": preds,
+                "count": int(file_data.get("count") or len(preds)),
+            }
+    except FileNotFoundError:
+        pass
+    except Exception:
+        pass
+    return {"source": "BMED", "count": 0, "predictions": []}
 
 
 async def _autonomous_watchdog_loop():
@@ -146,6 +192,9 @@ async def lifespan(app):
     security.init_serializer()
     recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
     manager.hydrate_from_history(recent_events)
+    stored_bmed = await _load_stored_bmed_predictions()
+    if stored_bmed.get("predictions") and "bmed" in manager.bots_state:
+        manager.bots_state["bmed"]["predictions"] = stored_bmed["predictions"]
     for bot_key, events in recent_events.items():
         if events:
             latest = events[0]
@@ -297,6 +346,10 @@ class KeyBody(BaseModel):
     key: str
 
 
+class SettingsKeysSyncBody(BaseModel):
+    keys_list: list[dict[str, Any]] = []
+
+
 def _serialize_key(row):
     return {
         "id": row["id"],
@@ -363,6 +416,61 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
     return {"key": security.decrypt(row["encrypted_key"])}
 
 
+@app.post("/api/settings/keys")
+async def sync_settings_keys(body: SettingsKeysSyncBody, _=Depends(require_auth)):
+    """Synchronise les clés actives du modal frontend vers la table api_keys chiffrée."""
+    pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
+
+    valid_items: list[tuple[str, str, str]] = []
+    for item in body.keys_list or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("enabled") is False:
+            continue
+        prov = str(item.get("provider") or "").strip().lower()
+        lbl = str(item.get("label") or "").strip()
+        raw_val = str(item.get("value") or "").strip()
+        if prov and raw_val:
+            valid_items.append((prov, lbl, raw_val))
+
+    async with pool.acquire() as conn:
+        existing_rows = await conn.fetch("SELECT id, provider, label, encrypted_key FROM api_keys")
+        existing_by_secret: dict[str, int] = {}
+        for r in existing_rows:
+            try:
+                dec = security.decrypt(r["encrypted_key"])
+                if dec:
+                    existing_by_secret[dec] = r["id"]
+            except Exception:
+                continue
+
+        synced_ids: list[int] = []
+        for prov, lbl, raw_val in valid_items:
+            if raw_val in existing_by_secret:
+                kid = existing_by_secret[raw_val]
+                await conn.execute(
+                    "UPDATE api_keys SET provider = $1, label = $2 WHERE id = $3",
+                    prov,
+                    lbl,
+                    kid,
+                )
+                synced_ids.append(kid)
+            else:
+                encrypted = security.encrypt(raw_val)
+                row = await conn.fetchrow(
+                    "INSERT INTO api_keys (provider, label, encrypted_key) VALUES ($1, $2, $3) RETURNING id",
+                    prov,
+                    lbl,
+                    encrypted,
+                )
+                if row:
+                    synced_ids.append(row["id"])
+
+    return {"ok": True, "synced_count": len(synced_ids), "ids": synced_ids}
+
+
 # ---------- Capabilities (droits bot -> provider) ----------
 
 class CapabilityBody(BaseModel):
@@ -427,21 +535,21 @@ async def delegate_key(
     }
 
 
-class ProxyCallBody(BaseModel):
-    provider: str
-    url: str
-    method: str = "GET"
-    headers: dict = {}
-    json_body: Optional[dict] = None
-
-
 # ---------- Bots & Contrôle Cerveau ----------
 
 @app.get("/api/bots")
 async def list_bots():
+    enriched_state = {}
+    for k, st in manager.bots_state.items():
+        copy_st = dict(st) if isinstance(st, dict) else {}
+        if k == "bmed" and not copy_st.get("predictions"):
+            stored = await _load_stored_bmed_predictions()
+            if stored.get("predictions"):
+                copy_st["predictions"] = stored["predictions"]
+        enriched_state[k] = copy_st
     return {
         "catalog": manager.bots_catalog,
-        "bots_state": manager.bots_state,
+        "bots_state": enriched_state,
     }
 
 
@@ -460,14 +568,18 @@ async def get_bots_telemetry():
 async def get_bot_detail(bot_name: str):
     key = manager._resolve_key(bot_name)
     spec = next((b for b in manager.bots_catalog if b["key"] == key), None)
-    state = manager.bots_state.get(key)
+    state = dict(manager.bots_state.get(key) or {})
+    if key == "bmed" and not state.get("predictions"):
+        stored = await _load_stored_bmed_predictions()
+        if stored.get("predictions"):
+            state["predictions"] = stored["predictions"]
     if not spec and not state:
         raise HTTPException(404, "Bot introuvable")
     caps = await db.get_bot_capabilities_db(key)
     return {
         "key": key,
         "catalog": spec or {},
-        "state": state or {},
+        "state": state,
         "capabilities": caps,
     }
 
@@ -527,11 +639,17 @@ class PromptBody(BaseModel):
 
 async def _build_runtime_context() -> dict:
     recent_events = await db.get_recent_bot_events_db(limit_per_bot=5)
+    stored_bmed = await _load_stored_bmed_predictions()
+    bmed_preds = stored_bmed.get("predictions") or []
     return {
         "bots_state": manager.bots_state,
         "last_crypto_scan": manager.last_scan,
         "last_crypto_balance": manager.last_balance,
         "recent_events": recent_events,
+        "bmed_predictions_summary": {
+            "count": len(bmed_preds),
+            "sample": bmed_preds[:12],
+        },
     }
 
 
@@ -706,9 +824,6 @@ async def request_key_post(
 
 # ---------- Réception des pronostics BMED ----------
 
-BMED_PREDICTIONS_FILE = "bmed_predictions.json"
-
-
 @app.post("/api/predictions")
 async def receive_bmed_predictions(
     request: Request,
@@ -716,11 +831,25 @@ async def receive_bmed_predictions(
 ):
     raw_body = await request.json()
     payload = raw_body if isinstance(raw_body, dict) else {"predictions": raw_body}
-    predictions = payload.get("predictions", [])
-    count = payload.get("count", len(predictions) if isinstance(predictions, list) else 0)
+    predictions = _extract_predictions_list(payload)
+    count = int(payload.get("count") or len(predictions))
+    normalized_payload = {
+        **payload,
+        "source": payload.get("source") or "BMED",
+        "predictions": predictions,
+        "count": count,
+        "generated_at": payload.get("generated_at") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
 
-    with open(BMED_PREDICTIONS_FILE, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, ensure_ascii=False)
+    await db.save_bmed_predictions_db(normalized_payload)
+    try:
+        with open(BMED_PREDICTIONS_FILE, "w", encoding="utf-8") as f:
+            json.dump(normalized_payload, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+    if "bmed" in manager.bots_state:
+        manager.bots_state["bmed"]["predictions"] = predictions
 
     event_payload = {
         "bot": "bmed",
@@ -729,7 +858,8 @@ async def receive_bmed_predictions(
         "summary": f"{count} pronostic(s) reçu(s) depuis BMED",
         "message": f"{count} pronostic(s) reçu(s) depuis BMED",
         "count": count,
-        "generated_at": payload.get("generated_at"),
+        "predictions": predictions,
+        "generated_at": normalized_payload.get("generated_at"),
     }
     await _ingest_bot_report("bmed", event_payload)
     return {"status": "ok", "bot": "bmed", "received": count}
@@ -737,11 +867,7 @@ async def receive_bmed_predictions(
 
 @app.get("/api/predictions")
 async def get_bmed_predictions():
-    try:
-        with open(BMED_PREDICTIONS_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {"source": "BMED", "count": 0, "predictions": []}
+    return await _load_stored_bmed_predictions()
 
 
 # ---------- Réception des rapports satellite ----------
@@ -762,6 +888,14 @@ async def _ingest_bot_report(bot_name: str, payload: dict) -> str:
         normalized_payload["summary"] = normalized_payload["message"]
     if str(normalized_payload.get("status", "")).lower() == "error" and not normalized_payload.get("error"):
         normalized_payload["error"] = normalized_payload.get("message") or "Erreur signalée par le bot"
+
+    preds_in_report = _extract_predictions_list(normalized_payload)
+    if resolved_key == "bmed" and preds_in_report:
+        normalized_payload["predictions"] = preds_in_report
+        normalized_payload["count"] = int(normalized_payload.get("count") or len(preds_in_report))
+        await db.save_bmed_predictions_db(normalized_payload)
+        if "bmed" in manager.bots_state:
+            manager.bots_state["bmed"]["predictions"] = preds_in_report
 
     manager.record_bot_event(resolved_key, normalized_payload)
     await db.record_bot_event_db(resolved_key, normalized_payload)
