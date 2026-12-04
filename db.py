@@ -7,7 +7,6 @@ import asyncpg
 
 _pool: Optional[asyncpg.Pool] = None
 
-# Seuils d'alerte "silence" par bot (en minutes)
 SILENCE_THRESHOLDS_MIN: dict[str, int] = {
     "crypto": 10,
     "actu": 60,
@@ -411,8 +410,6 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
     return report
 
 
-# ---------- Capabilities (droits par bot sur les providers) ----------
-
 async def get_all_bot_capabilities_db() -> dict[str, list[str]]:
     if _pool is None:
         return {}
@@ -467,11 +464,6 @@ async def delete_bot_capability_db(bot_key: str, provider: str):
 
 
 async def is_bot_capable_db(bot_key: str, provider: str) -> bool:
-    """
-    Rétro-compat : si le bot n'a AUCUNE capability déclarée en base,
-    on considère qu'il est en mode "legacy" et on autorise tout.
-    Dès qu'au moins une ligne existe pour ce bot, on devient strict.
-    """
     if _pool is None:
         return True
     clean_bot = bot_key.strip().lower()
