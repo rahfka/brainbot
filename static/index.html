@@ -37,7 +37,7 @@
     --radius-sub: 12px;
     --radius-pill: 999px;
 
-    /* Palette HUD futuriste inspirée de l'image de référence */
+    /* Palette HUD futuriste */
     --hud-bg: #020912;
     --hud-panel: rgba(4, 18, 34, 0.82);
     --hud-panel-2: rgba(6, 26, 48, 0.9);
@@ -67,7 +67,7 @@
   .view.active { display: flex; animation: fadeIn 0.3s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-  /* --- ACCUEIL FUTURISTE HUD (SANS PLANÈTES, SOLEIL NI MODAL CLÉS API) --- */
+  /* --- ACCUEIL FUTURISTE HUD --- */
   #view-home {
     flex-direction: column;
     position: relative;
@@ -145,6 +145,27 @@
     padding: 3px 10px;
     font-size: 9px;
     font-weight: 700;
+  }
+
+  .hud-keys-btn {
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(2, 132, 199, 0.25));
+    border: 1px solid var(--hud-cyan);
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.22);
+    transition: all 0.15s ease;
+  }
+  .hud-keys-btn:hover {
+    background: rgba(0, 229, 255, 0.34);
+    box-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
   }
 
   .hud-grid-main {
@@ -331,6 +352,130 @@
     text-overflow: ellipsis;
   }
 
+  /* --- MODAL CLÉS API --- */
+  .keys-modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(1, 8, 16, 0.82);
+    backdrop-filter: blur(5px);
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .keys-modal-backdrop.open {
+    display: flex;
+    animation: fadeIn 0.18s ease;
+  }
+
+  .keys-modal-card {
+    width: 100%;
+    max-width: 560px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    background: #031322;
+    border: 1.5px solid var(--hud-cyan);
+    border-radius: 16px;
+    padding: 16px;
+    color: var(--hud-text);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.9), 0 0 28px rgba(0, 229, 255, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .keys-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.24);
+  }
+
+  .keys-modal-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.5px;
+  }
+
+  .keys-modal-desc {
+    font-size: 9.5px;
+    color: var(--hud-muted);
+    line-height: 1.45;
+  }
+
+  .key-field-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: rgba(2, 12, 24, 0.85);
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  .key-field-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--hud-cyan);
+  }
+
+  .key-field-state {
+    font-size: 8px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(103, 163, 196, 0.35);
+    color: var(--hud-muted);
+  }
+  .key-field-state.saved {
+    border-color: rgba(74, 222, 128, 0.5);
+    color: #4ade80;
+    background: rgba(34, 197, 94, 0.12);
+  }
+
+  .key-input-wrap {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .key-input {
+    flex: 1;
+    background: #010913;
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    border-radius: 8px;
+    color: #ffffff;
+    padding: 6px 9px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    outline: none;
+  }
+  .key-input:focus {
+    border-color: var(--hud-cyan);
+  }
+
+  .keys-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(0, 229, 255, 0.2);
+  }
+
+  .keys-feedback {
+    font-size: 9px;
+    color: #4ade80;
+    min-height: 14px;
+  }
+
   /* --- BULLE CHAT --- */
   .brain-chat-fab {
     position: fixed;
@@ -461,13 +606,18 @@
     border: 1px solid var(--hud-cyan);
     color: #e0f9ff;
     border-radius: 9px;
-    padding: 7px 11px;
+    padding: 6px 10px;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
   }
   .api-btn:hover { background: rgba(0, 229, 255, 0.28); }
+  .api-btn.danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #fecaca;
+  }
 
   .modal-close {
     background: #0a2640;
@@ -499,7 +649,7 @@
     font-weight: 700;
   }
 
-  /* --- VUES CRYPTO & PLANÈTE (CONSERVÉES INTACTES) --- */
+  /* --- VUES CRYPTO & PLANÈTE --- */
   #view-crypto,
   #view-planet {
     background:
@@ -1149,13 +1299,17 @@
 </head>
 <body>
 
-  <!-- ACCUEIL FUTURISTE HUD (REMPLACE PLANÈTES, SOLEIL & MODAL CLÉS API) -->
+  <!-- ACCUEIL FUTURISTE HUD -->
   <div id="view-home" class="view active">
     <div class="hud-shell">
       <div class="hud-topbar">
         <div class="hud-brand">BRAINBOT</div>
         <div class="hud-sys-meta">
           <span id="hud-clock">SYSTEM ONLINE</span>
+          <button type="button" class="hud-keys-btn" onclick="openApiKeysModal()">
+            <span>🔑 Clés API</span>
+            <span id="hud-keys-badge">0/6</span>
+          </button>
           <span class="hud-pill" id="hud-ws-status">WS SYNC</span>
           <span class="hud-pill" id="hud-bots-count">5 BOTS</span>
         </div>
@@ -1222,6 +1376,97 @@
           <span>SÉLECTION DIRECTE</span>
         </div>
         <div class="hud-bots-grid" id="hud-bots-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CLÉS API SUR L'ACCUEIL -->
+  <div id="api-keys-modal" class="keys-modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
+    <div class="keys-modal-card" role="dialog" aria-modal="true" aria-labelledby="keys-modal-title">
+      <div class="keys-modal-head">
+        <div>
+          <div class="keys-modal-title" id="keys-modal-title">🔑 Gestion des Clés API</div>
+          <div class="keys-modal-desc">Sauvegarde locale dans ce navigateur (et tentative de sync backend).</div>
+        </div>
+        <button type="button" class="modal-close" onclick="closeApiKeysModal()">✕</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="key-field-row">
+          <div class="key-field-top">
+            <span>OPENAI_API_KEY</span>
+            <span class="key-field-state" id="state-openai">Non définie</span>
+          </div>
+          <div class="key-input-wrap">
+            <input id="key-input-openai" class="key-input" type="password" placeholder="sk-..." autocomplete="off" />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('key-input-openai')">👁</button>
+          </div>
+        </div>
+
+        <div class="key-field-row">
+          <div class="key-field-top">
+            <span>GROQ_API_KEY</span>
+            <span class="key-field-state" id="state-groq">Non définie</span>
+          </div>
+          <div class="key-input-wrap">
+            <input id="key-input-groq" class="key-input" type="password" placeholder="gsk_..." autocomplete="off" />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('key-input-groq')">👁</button>
+          </div>
+        </div>
+
+        <div class="key-field-row">
+          <div class="key-field-top">
+            <span>OPENROUTER_API_KEY</span>
+            <span class="key-field-state" id="state-openrouter">Non définie</span>
+          </div>
+          <div class="key-input-wrap">
+            <input id="key-input-openrouter" class="key-input" type="password" placeholder="sk-or-..." autocomplete="off" />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('key-input-openrouter')">👁</button>
+          </div>
+        </div>
+
+        <div class="key-field-row">
+          <div class="key-field-top">
+            <span>DEEPSEEK_API_KEY</span>
+            <span class="key-field-state" id="state-deepseek">Non définie</span>
+          </div>
+          <div class="key-input-wrap">
+            <input id="key-input-deepseek" class="key-input" type="password" placeholder="sk-..." autocomplete="off" />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('key-input-deepseek')">👁</button>
+          </div>
+        </div>
+
+        <div class="key-field-row">
+          <div class="key-field-top">
+            <span>MISTRAL_API_KEY</span>
+            <span class="key-field-state" id="state-mistral">Non définie</span>
+          </div>
+          <div class="key-input-wrap">
+            <input id="key-input-mistral" class="key-input" type="password" placeholder="..." autocomplete="off" />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('key-input-mistral')">👁</button>
+          </div>
+        </div>
+
+        <div class="key-field-row">
+          <div class="key-field-top">
+            <span>GEMINI_API_KEY</span>
+            <span class="key-field-state" id="state-gemini">Non définie</span>
+          </div>
+          <div class="key-input-wrap">
+            <input id="key-input-gemini" class="key-input" type="password" placeholder="AIza..." autocomplete="off" />
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('key-input-gemini')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="keys-feedback" id="keys-feedback"></div>
+
+      <div class="keys-modal-actions">
+        <button type="button" class="api-btn danger" onclick="clearAllApiKeys()">Tout effacer</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="modal-close" onclick="closeApiKeysModal()">Fermer</button>
+          <button type="button" class="api-btn" onclick="saveApiKeysFromModal()">Enregistrer</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1565,6 +1810,102 @@
   let bmedSportFilter = 'ALL';
   let botsCatalogList = null;
 
+  // --- GESTION CLÉS API DANS L'ACCUEIL ---
+  const API_KEY_PROVIDERS = ['openai', 'groq', 'openrouter', 'deepseek', 'mistral', 'gemini'];
+  const API_KEYS_STORAGE_KEY = 'brainbot_api_keys_v1';
+
+  function loadStoredApiKeys() {
+    try {
+      const raw = localStorage.getItem(API_KEYS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveStoredApiKeys(keysObj) {
+    try {
+      localStorage.setItem(API_KEYS_STORAGE_KEY, JSON.stringify(keysObj));
+    } catch (_) {}
+  }
+
+  function refreshApiKeysBadges() {
+    const keys = loadStoredApiKeys();
+    let configured = 0;
+    API_KEY_PROVIDERS.forEach(p => {
+      const hasVal = Boolean(keys[p] && String(keys[p]).trim());
+      if (hasVal) configured += 1;
+      const badge = document.getElementById(`state-${p}`);
+      if (badge) {
+        badge.textContent = hasVal ? 'Enregistrée' : 'Non définie';
+        badge.className = `key-field-state ${hasVal ? 'saved' : ''}`;
+      }
+    });
+    const hudBadge = document.getElementById('hud-keys-badge');
+    if (hudBadge) hudBadge.textContent = `${configured}/${API_KEY_PROVIDERS.length}`;
+  }
+
+  function openApiKeysModal() {
+    const keys = loadStoredApiKeys();
+    API_KEY_PROVIDERS.forEach(p => {
+      const inp = document.getElementById(`key-input-${p}`);
+      if (inp) inp.value = keys[p] || '';
+    });
+    const fb = document.getElementById('keys-feedback');
+    if (fb) fb.textContent = '';
+    refreshApiKeysBadges();
+    const modal = document.getElementById('api-keys-modal');
+    if (modal) modal.classList.add('open');
+  }
+
+  function closeApiKeysModal() {
+    const modal = document.getElementById('api-keys-modal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function toggleKeyVisibility(inputId) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+
+  async function saveApiKeysFromModal() {
+    const nextKeys = {};
+    API_KEY_PROVIDERS.forEach(p => {
+      const inp = document.getElementById(`key-input-${p}`);
+      const val = inp ? inp.value.trim() : '';
+      if (val) nextKeys[p] = val;
+    });
+    saveStoredApiKeys(nextKeys);
+    refreshApiKeysBadges();
+
+    const fb = document.getElementById('keys-feedback');
+    if (fb) fb.textContent = 'Clés enregistrées localement.';
+
+    try {
+      await fetch('/api/settings/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ keys: nextKeys }),
+      });
+    } catch (_) {}
+  }
+
+  function clearAllApiKeys() {
+    saveStoredApiKeys({});
+    API_KEY_PROVIDERS.forEach(p => {
+      const inp = document.getElementById(`key-input-${p}`);
+      if (inp) inp.value = '';
+    });
+    refreshApiKeysBadges();
+    const fb = document.getElementById('keys-feedback');
+    if (fb) fb.textContent = 'Clés locales effacées.';
+  }
+
+  refreshApiKeysBadges();
+
   let ALLOWED_ACTIVE_PAIRS = new Set([
     'BTC/USDC:USDC',
     'SOL/USDC:USDC',
@@ -1614,6 +1955,7 @@
     if (targetView) targetView.classList.add('active');
     if (viewName === 'home') {
       renderHudHome();
+      refreshApiKeysBadges();
     }
     if (viewName === 'planet' && currentSelectedPlanetKey) {
       if (currentSelectedPlanetKey === 'bmed') {
@@ -2278,7 +2620,6 @@
     }
   }
 
-  // Chargement initial de l'état des bots
   renderHudHome();
   fetch('/api/bots', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : null)
@@ -2322,16 +2663,22 @@
     const prompt = input.value.trim();
     if (!prompt) return;
 
+    const storedKeys = loadStoredApiKeys();
+    const apiKey = (provider !== 'auto' && storedKeys[provider]) ? storedKeys[provider] : undefined;
+
     appendChatBubbleMsg(prompt, 'user');
     input.value = '';
     statusSub.textContent = `Réponse (${provider})...`;
 
     try {
+      const payload = { prompt, provider };
+      if (apiKey) payload.api_key = apiKey;
+
       const res = await fetch('/api/test-llm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ prompt, provider }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
