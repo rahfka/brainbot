@@ -124,15 +124,12 @@ async def _load_stored_bmed_predictions() -> dict[str, Any]:
                 "predictions": preds,
                 "count": int(file_data.get("count") or len(preds)),
             }
-    except FileNotFoundError:
-        pass
     except Exception:
         pass
     return {"source": "BMED", "count": 0, "predictions": []}
 
 
 async def _autonomous_watchdog_loop():
-    """Surveille les 5 satellites avec un seuil de silence par bot."""
     while True:
         try:
             await asyncio.sleep(300)
@@ -228,11 +225,8 @@ app.add_middleware(
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
-
 app.include_router(crypto_router, prefix="/api/crypto", tags=["Crypto Bot"])
 
-
-# ---------- Auth dependency ----------
 
 async def require_auth(request: Request):
     token = request.cookies.get(SESSION_COOKIE)
@@ -244,8 +238,6 @@ async def require_auth(request: Request):
         raise HTTPException(401, "Session invalide")
     return True
 
-
-# ---------- Pages ----------
 
 @app.get("/")
 async def root():
@@ -271,8 +263,6 @@ async def service_worker():
 async def health():
     return {"status": "ok"}
 
-
-# ---------- Auth ----------
 
 class LoginBody(BaseModel):
     password: str
@@ -337,8 +327,6 @@ async def auth_logout(response: Response):
     response.delete_cookie(SESSION_COOKIE)
     return {"ok": True}
 
-
-# ---------- Gestion des clés API ----------
 
 class KeyBody(BaseModel):
     provider: str
@@ -418,7 +406,6 @@ async def reveal_key(key_id: int, _=Depends(require_auth)):
 
 @app.post("/api/settings/keys")
 async def sync_settings_keys(body: SettingsKeysSyncBody, _=Depends(require_auth)):
-    """Synchronise les clés actives du modal frontend vers la table api_keys chiffrée."""
     pool = db.get_pool()
     if pool is None:
         raise HTTPException(503, "Base de données non initialisée")
@@ -470,8 +457,6 @@ async def sync_settings_keys(body: SettingsKeysSyncBody, _=Depends(require_auth)
 
     return {"ok": True, "synced_count": len(synced_ids), "ids": synced_ids}
 
-
-# ---------- Capabilities (droits bot -> provider) ----------
 
 class CapabilityBody(BaseModel):
     bot_key: str
@@ -531,11 +516,8 @@ async def delegate_key(
         "provider": provider_clean,
         "token": token,
         "expires_in": body.ttl_seconds,
-        "hint": "Présente ce token à BrainBot qui fera l'appel API à ta place.",
     }
 
-
-# ---------- Bots & Contrôle Cerveau ----------
 
 @app.get("/api/bots")
 async def list_bots():
@@ -630,8 +612,6 @@ async def poll_bot_commands(bot_name: str, _=Depends(_verify_orchestrator_secret
     return {"status": "ok", "bot": resolved_key, "commands": commands}
 
 
-# ---------- Chat / Test du LLM ----------
-
 class PromptBody(BaseModel):
     prompt: str
     provider: str = "auto"
@@ -678,8 +658,6 @@ async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
     except Exception as e:
         return {"response": f"⚠️ Erreur du Cerveau : {str(e)}", "provider": provider}
 
-
-# ---------- AssistantPerso (route dédiée sans forcer Groq) ----------
 
 class AssistantPersoAskBody(BaseModel):
     prompt: str
@@ -732,8 +710,6 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
         )
         raise HTTPException(500, str(e))
 
-
-# ---------- Requête de clé (GET & POST + capabilities + fallback) ----------
 
 class BotRequestKeyBody(BaseModel):
     provider: Optional[str] = None
@@ -822,8 +798,6 @@ async def request_key_post(
     return await _resolve_requested_key(eff_provider, eff_bot)
 
 
-# ---------- Réception des pronostics BMED ----------
-
 @app.post("/api/predictions")
 async def receive_bmed_predictions(
     request: Request,
@@ -869,8 +843,6 @@ async def receive_bmed_predictions(
 async def get_bmed_predictions():
     return await _load_stored_bmed_predictions()
 
-
-# ---------- Réception des rapports satellite ----------
 
 class BotReportBody(BaseModel):
     bot: str
@@ -954,8 +926,6 @@ async def bot_generic_event(
     return {"status": "ok", "bot": resolved_key}
 
 
-# ---------- Gestion de la Mémoire des Bots ----------
-
 class BotMemoryBody(BaseModel):
     bot_name: str
     role: str
@@ -993,8 +963,6 @@ async def delete_bot_memory(bot_name: str, _=Depends(require_auth)):
         await conn.execute("DELETE FROM bots_memory WHERE bot_name = $1", bot_name.strip())
     return {"ok": True}
 
-
-# ---------- WebSocket (Temps réel global) ----------
 
 async def _ws_handler(websocket: WebSocket):
     await manager.connect(websocket)
