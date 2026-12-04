@@ -4,8 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cerveau">
 <title>BRAINBOT</title>
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800;900&display=swap');
 
@@ -1419,6 +1424,9 @@
         <div class="hud-brand">BRAINBOT</div>
         <div class="hud-sys-meta">
           <span id="hud-clock">SYSTEM ONLINE</span>
+          <button type="button" class="hud-keys-btn" id="hud-install-btn" onclick="installPwaApp()" style="display:none;">
+            <span>📲 Installer</span>
+          </button>
           <button type="button" class="hud-keys-btn" onclick="openApiKeysModal()">
             <span>🔑 Clés API</span>
             <span id="hud-keys-badge">0</span>
@@ -1893,6 +1901,34 @@
   let ws = null;
   let bmedSportFilter = 'ALL';
   let botsCatalogList = null;
+  let deferredInstallPrompt = null;
+
+  // --- INSTALLATION PWA (SAMSUNG S24 ULTRA / ANDROID / CHROME) ---
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const installBtn = document.getElementById('hud-install-btn');
+    if (installBtn) installBtn.style.display = 'inline-flex';
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const installBtn = document.getElementById('hud-install-btn');
+    if (installBtn) installBtn.style.display = 'none';
+    appendHudTerminalLog('pwa : Cerveau installé sur l’écran d’accueil');
+  });
+
+  async function installPwaApp() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+    deferredInstallPrompt = null;
+    const installBtn = document.getElementById('hud-install-btn');
+    if (installBtn) installBtn.style.display = 'none';
+    if (choice && choice.outcome === 'accepted') {
+      appendHudTerminalLog('pwa : installation acceptée');
+    }
+  }
 
   // --- GESTION COMPLÈTE DES CLÉS API (PLUSIEURS CLÉS PAR FOURNISSEUR) ---
   const KEYS_STORE_V3 = 'brainbot_api_keys_v3';
@@ -3544,7 +3580,7 @@
         checkedCount++;
         document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
 
-        const scanTime = data.time || new Date().toTimeString().slice(0, 8);
+        const scanTime = data.time || data.timestamp || new Date().toTimeString().slice(0, 8);
         setFixedScanReport(`[SCAN ${scanTime}]`, normalizePairKey(sym), [formatPairAnalysisLine(data)]);
       }
     }
@@ -3618,7 +3654,7 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
     });
   }
 </script>
