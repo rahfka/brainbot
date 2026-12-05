@@ -10,7 +10,7 @@ _pool: Optional[asyncpg.Pool] = None
 SILENCE_THRESHOLDS_MIN: dict[str, int] = {
     "crypto": 10,
     "actu": 60,
-    "bmed": 30,
+    "bmed": 75,
     "nailsbypam": 30,
     "assistant_perso": 60,
 }
