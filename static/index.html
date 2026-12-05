@@ -1068,9 +1068,22 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
     font-size: 8.5px;
     color: var(--grok-muted);
     margin-bottom: 4px;
+  }
+  .bmed-date-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(0, 229, 255, 0.08);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    color: #a5f3fc;
+    font-size: 8px;
+    font-weight: 700;
   }
   .bmed-match-teams {
     font-size: 11px;
@@ -2490,6 +2503,61 @@
     }
   }
 
+  function getMatchRawDate(item) {
+    if (!item || typeof item !== 'object') return '';
+    return String(
+      item.kickoff_utc
+      || item.start_time
+      || item.utcDate
+      || item.date_time
+      || item.datetime
+      || item.commence_time
+      || item.date
+      || ''
+    ).trim();
+  }
+
+  function getMatchTimestamp(item) {
+    const raw = getMatchRawDate(item);
+    if (!raw) return Number.POSITIVE_INFINITY;
+    const ts = Date.parse(raw);
+    return Number.isFinite(ts) ? ts : Number.POSITIVE_INFINITY;
+  }
+
+  function formatMatchDateTimeFr(item) {
+    const raw = getMatchRawDate(item);
+    if (!raw) return 'Date / heure à confirmer';
+    const ts = Date.parse(raw);
+    if (!Number.isFinite(ts)) return raw;
+    const d = new Date(ts);
+    const hasExplicitTime = /T\d{2}:\d{2}|\d{2}:\d{2}/.test(raw);
+    if (!hasExplicitTime) {
+      return new Intl.DateTimeFormat('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+      }).format(d);
+    }
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d).replace(',', ' •');
+  }
+
+  function getMatchReliability(item) {
+    const r = parseFloat(item && (item.reliability ?? item.confidence ?? item.fiabilite ?? item.prob ?? 0));
+    return !isNaN(r) && r > 0 ? Math.max(0, Math.min(99.9, r)) : 0;
+  }
+
+  function isTennisMatch(item) {
+    const sportRaw = String(
+      (item && (item.sport || item.discipline))
+      || (item && (item.home || item.away) ? 'football' : (item && (item.player1 || item.player2) ? 'tennis' : 'sport'))
+    ).toLowerCase();
+    return sportRaw.includes('tennis') || Boolean(item && (item.player1 || item.player2));
+  }
+
   function extractPredictionsArray(sourceObj) {
     if (!sourceObj) return [];
     if (Array.isArray(sourceObj)) return sourceObj.filter(x => x && typeof x === 'object');
@@ -2537,9 +2605,9 @@
 
   function formatProBettorMatchCard(p, idx) {
     const item = p && typeof p === 'object' ? p : {};
-    const sportRaw = String(item.sport || item.discipline || (item.home || item.away ? 'football' : (item.player1 || item.player2 ? 'tennis' : 'sport'))).toLowerCase();
-    const isTennis = sportRaw.includes('tennis') || Boolean(item.player1 || item.player2);
+    const isTennis = isTennisMatch(item);
     const sportBadge = isTennis ? '🎾 TENNIS' : '⚽ FOOT';
+    const dateLabel = formatMatchDateTimeFr(item);
 
     const matchTitle = item.match
       || item.event
@@ -2604,7 +2672,10 @@
       <div class="bmed-match-card">
         <div class="bmed-match-top">
           <span>${escapeText(sportBadge)}${competition ? ` · ${escapeText(competition)}` : ''}</span>
-          <span>#${idx + 1}</span>
+          <span style="display:flex; align-items:center; gap:6px;">
+            <span class="bmed-date-pill">🕒 ${escapeText(dateLabel)}</span>
+            <span>#${idx + 1}</span>
+          </span>
         </div>
         <div class="bmed-match-teams">${escapeText(matchTitle)}</div>
         <div class="bmed-pick-row">
@@ -2814,28 +2885,40 @@
       customSubEl.textContent = preds.length ? 'matchs analysés' : (reportedCount ? 'signalés par BMED' : 'générés par le bot');
       feedCountEl.textContent = `${preds.length}`;
 
-      const filteredPreds = preds.filter(p => {
-        if (bmedSportFilter === 'ALL') return true;
-        const sp = String((p && (p.sport || p.discipline)) || (p && (p.player1 || p.player2) ? 'tennis' : 'football')).toLowerCase();
-        if (bmedSportFilter === 'FOOTBALL') return sp.includes('foot') || sp.includes('soccer') || Boolean(p && (p.home || p.away));
-        if (bmedSportFilter === 'TENNIS') return sp.includes('tennis') || Boolean(p && (p.player1 || p.player2));
-        return true;
-      });
+      const footCount = preds.filter(p => !isTennisMatch(p)).length;
+      const tennisCount = preds.filter(p => isTennisMatch(p)).length;
+      const safeThreshold = 62;
+      const safeMatches = preds.filter(p => getMatchReliability(p) >= safeThreshold);
+      const safeTabCount = safeMatches.length || Math.min(5, preds.length);
 
-      const footCount = preds.filter(p => {
-        const sp = String((p && (p.sport || p.discipline)) || (p && (p.player1 || p.player2) ? 'tennis' : 'football')).toLowerCase();
-        return sp.includes('foot') || sp.includes('soccer') || Boolean(p && (p.home || p.away));
-      }).length;
+      let filteredPreds = [];
+      let sortModeNote = 'Tri : du plus proche au plus éloigné';
 
-      const tennisCount = preds.filter(p => {
-        const sp = String((p && (p.sport || p.discipline)) || (p && (p.player1 || p.player2) ? 'tennis' : 'football')).toLowerCase();
-        return sp.includes('tennis') || Boolean(p && (p.player1 || p.player2));
-      }).length;
-
-      const highConfCount = preds.filter(p => {
-        const r = parseFloat(p && (p.reliability ?? p.confidence ?? p.fiabilite ?? 0));
-        return !isNaN(r) && r >= 62;
-      }).length;
+      if (bmedSportFilter === 'SAFEST') {
+        const baseSafest = safeMatches.length
+          ? [...safeMatches]
+          : [...preds].sort((a, b) => getMatchReliability(b) - getMatchReliability(a)).slice(0, 5);
+        filteredPreds = baseSafest.sort((a, b) => {
+          const diffRel = getMatchReliability(b) - getMatchReliability(a);
+          if (Math.abs(diffRel) > 0.01) return diffRel;
+          return getMatchTimestamp(a) - getMatchTimestamp(b);
+        });
+        sortModeNote = safeMatches.length
+          ? `Onglet Les plus sûrs (fiabilité ≥ ${safeThreshold}%) · tri par fiabilité décroissante`
+          : 'Onglet Les plus sûrs (top 5 fiabilité) · tri par fiabilité décroissante';
+      } else {
+        filteredPreds = preds.filter(p => {
+          if (bmedSportFilter === 'ALL') return true;
+          if (bmedSportFilter === 'FOOTBALL') return !isTennisMatch(p);
+          if (bmedSportFilter === 'TENNIS') return isTennisMatch(p);
+          return true;
+        });
+        filteredPreds.sort((a, b) => {
+          const tDiff = getMatchTimestamp(a) - getMatchTimestamp(b);
+          if (tDiff !== 0) return tDiff;
+          return getMatchReliability(b) - getMatchReliability(a);
+        });
+      }
 
       const toolbarHtml = `
         <div class="bmed-toolbar">
@@ -2843,9 +2926,10 @@
             <button type="button" class="chip-btn ${bmedSportFilter === 'ALL' ? 'active' : ''}" onclick="setBmedSportFilter('ALL')">Tous (${preds.length})</button>
             <button type="button" class="chip-btn ${bmedSportFilter === 'FOOTBALL' ? 'active' : ''}" onclick="setBmedSportFilter('FOOTBALL')">⚽ Foot (${footCount})</button>
             <button type="button" class="chip-btn ${bmedSportFilter === 'TENNIS' ? 'active' : ''}" onclick="setBmedSportFilter('TENNIS')">🎾 Tennis (${tennisCount})</button>
+            <button type="button" class="chip-btn ${bmedSportFilter === 'SAFEST' ? 'active' : ''}" onclick="setBmedSportFilter('SAFEST')">⭐ Les plus sûrs (${safeTabCount})</button>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <span class="grok-pill-count">Solides ≥62% : ${highConfCount}</span>
+            <span class="grok-pill-count">${escapeText(sortModeNote)}</span>
             <button class="api-btn" onclick="fetchLatestBmedPredictions()">↻ Actualiser</button>
           </div>
         </div>
