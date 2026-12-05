@@ -1160,7 +1160,7 @@
     border-top: 1px dashed rgba(34, 197, 94, 0.15);
   }
 
-  /* --- CARTE PAIREFOLIO & NÉON SERPENT AVEC TRAÎNÉE DÉGRADÉE --- */
+  /* --- CARTE PAIRE & SERPENT BLEU NÉON ALLONGÉ --- */
   .watchlist-item {
     position: relative;
     display: flex;
@@ -1202,8 +1202,8 @@
 
   .watchlist-item.snake-active {
     border-color: transparent;
-    background: #071610;
-    box-shadow: 0 0 18px rgba(74, 222, 128, 0.14);
+    background: #05121d;
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.18), inset 0 0 12px rgba(0, 229, 255, 0.06);
   }
 
   .snake-border-svg {
@@ -1218,39 +1218,39 @@
 
   .snake-track-base {
     fill: none;
-    stroke: rgba(74, 222, 128, 0.14);
-    stroke-width: 1.5;
+    stroke: rgba(0, 229, 255, 0.14);
+    stroke-width: 1.4;
   }
 
   .snake-tail-fading {
     fill: none;
-    stroke: rgba(74, 222, 128, 0.28);
-    stroke-width: 2;
+    stroke: rgba(0, 229, 255, 0.22);
+    stroke-width: 1.8;
     stroke-linecap: round;
-    stroke-dasharray: 46 260;
-    animation: snakePerimeter 2.6s linear infinite;
+    stroke-dasharray: 150 156;
+    animation: snakePerimeter 6.5s linear infinite;
   }
 
   .snake-body-mid {
     fill: none;
-    stroke: #22c55e;
+    stroke: rgba(0, 229, 255, 0.62);
     stroke-width: 2.2;
     stroke-linecap: round;
-    stroke-dasharray: 24 282;
-    stroke-dashoffset: -16;
-    filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.55));
-    animation: snakePerimeter 2.6s linear infinite;
+    stroke-dasharray: 92 214;
+    stroke-dashoffset: -58;
+    filter: drop-shadow(0 0 5px rgba(0, 229, 255, 0.55));
+    animation: snakePerimeter 6.5s linear infinite;
   }
 
   .snake-head-glow {
     fill: none;
-    stroke: #a7f3d0;
-    stroke-width: 2.6;
+    stroke: #bae6fd;
+    stroke-width: 2.7;
     stroke-linecap: round;
-    stroke-dasharray: 10 296;
-    stroke-dashoffset: -32;
-    filter: drop-shadow(0 0 7px #4ade80);
-    animation: snakePerimeter 2.6s linear infinite;
+    stroke-dasharray: 28 278;
+    stroke-dashoffset: -122;
+    filter: drop-shadow(0 0 8px #00e5ff);
+    animation: snakePerimeter 6.5s linear infinite;
   }
 
   @keyframes snakePerimeter {
@@ -2359,7 +2359,6 @@
 
   refreshHomeKeysSummary();
 
-  // --- PAIRES SUIVIES UNIQUEMENT (uniquement les paires activement suivies / reçues) ---
   let TRACKED_PAIRS = new Set(['BTC/USDC:USDC']);
   let currentlyScannedPairKey = 'BTC/USDC:USDC';
 
