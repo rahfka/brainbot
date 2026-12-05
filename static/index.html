@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#020912">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -43,13 +43,19 @@
     --radius-pill: 999px;
 
     --hud-bg: #020912;
-    --hud-panel: rgba(4, 18, 34, 0.84);
-    --hud-panel-2: rgba(6, 26, 48, 0.92);
+    --hud-panel: rgba(4, 18, 34, 0.86);
+    --hud-panel-2: rgba(6, 26, 48, 0.94);
     --hud-cyan: #00e5ff;
-    --hud-cyan-soft: rgba(0, 229, 255, 0.34);
+    --hud-cyan-soft: rgba(0, 229, 255, 0.36);
     --hud-blue: #0284c7;
-    --hud-text: #e0f7ff;
-    --hud-muted: #67a3c4;
+    --hud-pink: #ff4fd8;
+    --hud-violet: #a855f7;
+    --hud-amber: #fbbf24;
+    --hud-emerald: #22c55e;
+    --hud-text: #e6fbff;
+    --hud-muted: #6fb2d6;
+    --neon-accent: #00e5ff;
+    --neon-secondary: #a855f7;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -71,37 +77,98 @@
   .view.active { display: flex; animation: fadeIn 0.25s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
+  /* ========== VUE ACCUEIL VIVANTE & NÉON (S24 ULTRA) ========== */
   #view-home {
     flex-direction: column;
     position: relative;
     width: 100%;
     height: 100%;
     background:
-      radial-gradient(circle at 50% 18%, rgba(0, 229, 255, 0.14), transparent 48%),
-      radial-gradient(circle at 18% 82%, rgba(2, 132, 199, 0.14), transparent 45%),
+      radial-gradient(circle at 15% 18%, rgba(0, 229, 255, 0.16), transparent 44%),
+      radial-gradient(circle at 85% 22%, rgba(168, 85, 247, 0.15), transparent 46%),
+      radial-gradient(circle at 50% 88%, rgba(34, 197, 94, 0.13), transparent 48%),
       repeating-linear-gradient(
         0deg,
-        rgba(0, 229, 255, 0.03) 0px,
-        rgba(0, 229, 255, 0.03) 1px,
+        rgba(0, 229, 255, 0.035) 0px,
+        rgba(0, 229, 255, 0.035) 1px,
         transparent 1px,
         transparent 28px
       ),
       repeating-linear-gradient(
         90deg,
-        rgba(0, 229, 255, 0.03) 0px,
-        rgba(0, 229, 255, 0.03) 1px,
+        rgba(168, 85, 247, 0.03) 0px,
+        rgba(168, 85, 247, 0.03) 1px,
         transparent 1px,
         transparent 28px
       ),
       var(--hud-bg);
     color: var(--hud-text);
     overflow-y: auto;
-    padding: 12px 12px 78px;
+    padding: max(12px, env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .hud-ambient-orb {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 50%;
+    filter: blur(55px);
+    opacity: 0.26;
+    z-index: 0;
+    animation: orbDrift 11s ease-in-out infinite alternate;
+  }
+  .hud-ambient-orb.orb-1 {
+    width: 240px;
+    height: 240px;
+    top: 4%;
+    left: -40px;
+    background: #00e5ff;
+  }
+  .hud-ambient-orb.orb-2 {
+    width: 260px;
+    height: 260px;
+    top: 28%;
+    right: -60px;
+    background: #a855f7;
+    animation-delay: -4s;
+  }
+  .hud-ambient-orb.orb-3 {
+    width: 220px;
+    height: 220px;
+    bottom: 8%;
+    left: 22%;
+    background: #22c55e;
+    animation-delay: -7s;
+  }
+  @keyframes orbDrift {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(18px, -16px) scale(1.14); }
+  }
+
+  @keyframes neonBorderFlow {
+    0%, 100% {
+      border-color: rgba(0, 229, 255, 0.65);
+      box-shadow:
+        0 0 14px rgba(0, 229, 255, 0.24),
+        0 0 28px rgba(168, 85, 247, 0.12),
+        inset 0 0 12px rgba(0, 229, 255, 0.08);
+    }
+    50% {
+      border-color: rgba(168, 85, 247, 0.72);
+      box-shadow:
+        0 0 18px rgba(168, 85, 247, 0.28),
+        0 0 32px rgba(34, 197, 94, 0.14),
+        inset 0 0 14px rgba(168, 85, 247, 0.1);
+    }
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: 0.55; }
   }
 
   .hud-shell {
     width: 100%;
-    max-width: 1280px;
+    max-width: 1320px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -116,42 +183,59 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    background: var(--hud-panel);
-    border: 1px solid var(--hud-cyan-soft);
-    border-radius: 12px;
-    padding: 8px 14px;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.12), inset 0 0 14px rgba(0, 229, 255, 0.06);
+    background: linear-gradient(125deg, rgba(5, 22, 42, 0.92), rgba(14, 15, 42, 0.92));
+    border: 1.5px solid rgba(0, 229, 255, 0.6);
+    border-radius: 14px;
+    padding: 9px 14px;
+    animation: neonBorderFlow 6s ease-in-out infinite;
   }
 
   .hud-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
     font-size: clamp(18px, 4.2vw, 28px);
     font-weight: 900;
-    letter-spacing: 5px;
-    color: #e6fbff;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.8), 0 0 24px rgba(2, 132, 199, 0.65);
+    letter-spacing: 4px;
+    background: linear-gradient(90deg, #e6fbff 0%, #00e5ff 45%, #c084fc 80%, #4ade80 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45));
+  }
+
+  .hud-brand-beacon {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 12px #22c55e, 0 0 22px #00e5ff;
+    animation: pulseDot 2s ease-in-out infinite;
+    flex-shrink: 0;
   }
 
   .hud-sys-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     flex-wrap: wrap;
     font-size: 9.5px;
     color: var(--hud-cyan);
   }
 
   .hud-pill {
-    border: 1px solid rgba(0, 229, 255, 0.45);
-    background: rgba(0, 229, 255, 0.1);
-    color: #b8f5ff;
+    border: 1px solid rgba(34, 197, 94, 0.55);
+    background: rgba(34, 197, 94, 0.14);
+    color: #86efac;
     border-radius: 999px;
     padding: 3px 10px;
     font-size: 9px;
     font-weight: 700;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.18);
   }
 
   .hud-keys-btn {
-    background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(2, 132, 199, 0.28));
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.24), rgba(168, 85, 247, 0.26));
     border: 1px solid var(--hud-cyan);
     color: #ffffff;
     border-radius: 999px;
@@ -163,12 +247,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    box-shadow: 0 0 14px rgba(0, 229, 255, 0.24);
-    transition: all 0.15s ease;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   }
   .hud-keys-btn:hover {
-    background: rgba(0, 229, 255, 0.36);
-    box-shadow: 0 0 20px rgba(0, 229, 255, 0.42);
+    transform: translateY(-1px);
+    border-color: #c084fc;
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.45), 0 0 16px rgba(168, 85, 247, 0.35);
   }
 
   .hud-grid-main {
@@ -182,12 +267,39 @@
   }
 
   .hud-card {
-    background: var(--hud-panel);
-    border: 1px solid var(--hud-cyan-soft);
-    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(5, 22, 42, 0.9), rgba(3, 12, 24, 0.95));
+    border: 1.5px solid rgba(0, 229, 255, 0.48);
+    border-radius: 15px;
     padding: 12px 14px;
     position: relative;
-    box-shadow: 0 0 22px rgba(0, 180, 255, 0.08), inset 0 1px 0 rgba(0, 229, 255, 0.16);
+    overflow: hidden;
+    box-shadow:
+      0 0 18px rgba(0, 229, 255, 0.14),
+      0 0 32px rgba(168, 85, 247, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .hud-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #00e5ff, #c084fc, #4ade80, transparent);
+    animation: neonScanBar 5.5s linear infinite;
+    pointer-events: none;
+  }
+
+  .hud-card.card-alt::before {
+    animation-delay: -2.75s;
+    background: linear-gradient(90deg, transparent, #c084fc, #ff4fd8, #00e5ff, transparent);
+  }
+
+  @keyframes neonScanBar {
+    0% { left: -100%; }
+    100% { left: 100%; }
   }
 
   .hud-card-head {
@@ -202,7 +314,24 @@
     color: var(--hud-cyan);
     padding-bottom: 7px;
     margin-bottom: 10px;
-    border-bottom: 1px solid rgba(0, 229, 255, 0.22);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+  }
+
+  .hud-live-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #4ade80;
+    font-size: 8.5px;
+  }
+  .hud-live-tag::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 8px #4ade80;
+    animation: pulseDot 1.4s infinite;
   }
 
   .hud-rings-row {
@@ -225,14 +354,26 @@
     width: 78px;
     height: 78px;
     border-radius: 50%;
-    border: 2px solid rgba(0, 229, 255, 0.55);
-    box-shadow: 0 0 16px rgba(0, 229, 255, 0.22), inset 0 0 14px rgba(0, 229, 255, 0.14);
+    border: 2px solid rgba(0, 229, 255, 0.72);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.28), inset 0 0 14px rgba(0, 229, 255, 0.16);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle, rgba(0, 229, 255, 0.14), rgba(2, 12, 24, 0.9));
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.16), rgba(2, 12, 24, 0.92));
     position: relative;
+  }
+
+  .hud-ring.ring-green {
+    border-color: rgba(74, 222, 128, 0.78);
+    box-shadow: 0 0 18px rgba(34, 197, 94, 0.3), inset 0 0 14px rgba(34, 197, 94, 0.16);
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.16), rgba(2, 16, 14, 0.92));
+  }
+
+  .hud-ring.ring-violet {
+    border-color: rgba(192, 132, 252, 0.78);
+    box-shadow: 0 0 18px rgba(168, 85, 247, 0.3), inset 0 0 14px rgba(168, 85, 247, 0.16);
+    background: radial-gradient(circle, rgba(168, 85, 247, 0.16), rgba(14, 7, 28, 0.92));
   }
 
   .hud-ring::before {
@@ -240,8 +381,15 @@
     position: absolute;
     inset: -5px;
     border-radius: 50%;
-    border: 1px dashed rgba(0, 229, 255, 0.45);
-    animation: hudSpin 12s linear infinite;
+    border: 1.5px dashed rgba(0, 229, 255, 0.55);
+    animation: hudSpin 10s linear infinite;
+  }
+  .hud-ring.ring-green::before {
+    border-color: rgba(74, 222, 128, 0.55);
+    animation-direction: reverse;
+  }
+  .hud-ring.ring-violet::before {
+    border-color: rgba(192, 132, 252, 0.58);
   }
 
   @keyframes hudSpin {
@@ -262,22 +410,25 @@
   }
 
   .hud-wave-box {
-    background: rgba(2, 12, 24, 0.88);
-    border: 1px solid rgba(0, 229, 255, 0.28);
-    border-radius: 10px;
-    padding: 8px;
+    background: rgba(1, 10, 20, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.42);
+    box-shadow: inset 0 0 16px rgba(0, 229, 255, 0.1);
+    border-radius: 11px;
+    padding: 6px 8px;
+    position: relative;
   }
 
-  .hud-wave-svg {
+  .hud-wave-canvas {
     width: 100%;
-    height: 68px;
+    height: 70px;
     display: block;
+    border-radius: 7px;
   }
 
   .hud-keys-summary-strip {
     margin-top: 10px;
-    background: rgba(2, 12, 24, 0.88);
-    border: 1px solid rgba(0, 229, 255, 0.26);
+    background: rgba(2, 12, 24, 0.9);
+    border: 1px solid rgba(168, 85, 247, 0.36);
     border-radius: 10px;
     padding: 8px 10px;
     display: flex;
@@ -298,58 +449,105 @@
     font-size: 8.5px;
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid rgba(74, 222, 128, 0.45);
-    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(74, 222, 128, 0.55);
+    background: rgba(34, 197, 94, 0.14);
     color: #86efac;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.15);
   }
 
   .hud-key-chip.off {
     border-color: rgba(103, 163, 196, 0.35);
     background: rgba(103, 163, 196, 0.08);
     color: var(--hud-muted);
+    box-shadow: none;
   }
 
   .hud-term-box {
-    background: rgba(1, 9, 18, 0.94);
-    border: 1px solid rgba(0, 229, 255, 0.3);
-    border-radius: 10px;
+    background: rgba(1, 9, 18, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.35);
+    box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.08);
+    border-radius: 11px;
     padding: 9px 10px;
     font-size: 9.5px;
     line-height: 1.5;
-    color: #9ae6ff;
+    color: #a5f3fc;
     white-space: pre-wrap;
     word-break: break-word;
-    min-height: 120px;
+    min-height: 132px;
   }
 
   .hud-bots-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 10px;
+    gap: 11px;
   }
 
+  /* Cartes bots vivantes + néons dédiés */
   .hud-bot-tile {
-    background: linear-gradient(155deg, rgba(6, 28, 52, 0.92), rgba(2, 12, 24, 0.95));
-    border: 1px solid rgba(0, 229, 255, 0.32);
-    border-radius: 12px;
-    padding: 11px 12px;
+    --tile-neon: #00e5ff;
+    --tile-glow: rgba(0, 229, 255, 0.25);
+    background: linear-gradient(155deg, rgba(6, 26, 48, 0.94), rgba(2, 11, 22, 0.97));
+    border: 1.5px solid color-mix(in srgb, var(--tile-neon) 62%, transparent);
+    border-radius: 13px;
+    padding: 11px 12px 13px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     gap: 6px;
     text-align: left;
     color: var(--hud-text);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 14px var(--tile-glow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .hud-bot-tile::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2.5px;
+    background: linear-gradient(90deg, transparent, var(--tile-neon), transparent);
+    opacity: 0.85;
   }
 
   .hud-bot-tile:hover {
     transform: translateY(-2px);
-    border-color: var(--hud-cyan);
-    box-shadow: 0 0 20px rgba(0, 229, 255, 0.25);
+    border-color: var(--tile-neon);
+    box-shadow: 0 0 24px var(--tile-glow), 0 0 10px var(--tile-neon);
+  }
+
+  .hud-bot-tile[data-bot="crypto"] {
+    --tile-neon: #4ade80;
+    --tile-glow: rgba(34, 197, 94, 0.26);
+  }
+  .hud-bot-tile[data-bot="actu"] {
+    --tile-neon: #c084fc;
+    --tile-glow: rgba(168, 85, 247, 0.26);
+  }
+  .hud-bot-tile[data-bot="bmed"] {
+    --tile-neon: #fbbf24;
+    --tile-glow: rgba(245, 158, 11, 0.26);
+  }
+  .hud-bot-tile[data-bot="nailsbypam"] {
+    --tile-neon: #ff6be6;
+    --tile-glow: rgba(255, 79, 216, 0.25);
+  }
+  .hud-bot-tile[data-bot="assistant_perso"] {
+    --tile-neon: #38bdf8;
+    --tile-glow: rgba(56, 189, 248, 0.26);
   }
 
   .hud-bot-tile.alert-tile {
-    border-color: rgba(245, 158, 11, 0.55);
+    --tile-neon: #f59e0b;
+    border-color: rgba(245, 158, 11, 0.78);
+    animation: warnPulseBorder 2.2s ease-in-out infinite;
+  }
+  @keyframes warnPulseBorder {
+    0%, 100% { box-shadow: 0 0 12px rgba(245, 158, 11, 0.22); }
+    50% { box-shadow: 0 0 24px rgba(245, 158, 11, 0.48); }
   }
 
   .hud-bot-top {
@@ -357,6 +555,28 @@
     justify-content: space-between;
     align-items: center;
     gap: 6px;
+  }
+
+  .hud-bot-name-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hud-bot-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--tile-neon);
+    box-shadow: 0 0 10px var(--tile-neon);
+    flex-shrink: 0;
+  }
+  .hud-bot-tile.is-live .hud-bot-pulse {
+    animation: pulseDot 1.6s infinite;
+  }
+  .hud-bot-tile:not(.is-live) .hud-bot-pulse {
+    opacity: 0.4;
+    box-shadow: none;
   }
 
   .hud-bot-name {
@@ -370,21 +590,22 @@
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;
-    border: 1px solid rgba(0, 229, 255, 0.4);
+    border: 1px solid rgba(0, 229, 255, 0.45);
     color: var(--hud-cyan);
-    background: rgba(0, 229, 255, 0.1);
+    background: rgba(0, 229, 255, 0.12);
   }
 
   .hud-bot-badge.online {
-    border-color: rgba(74, 222, 128, 0.55);
+    border-color: rgba(74, 222, 128, 0.65);
     color: #4ade80;
-    background: rgba(34, 197, 94, 0.14);
+    background: rgba(34, 197, 94, 0.16);
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.22);
   }
 
   .hud-bot-badge.warn {
-    border-color: rgba(245, 158, 11, 0.6);
+    border-color: rgba(245, 158, 11, 0.7);
     color: #fcd34d;
-    background: rgba(245, 158, 11, 0.14);
+    background: rgba(245, 158, 11, 0.16);
   }
 
   .hud-bot-role {
@@ -394,12 +615,13 @@
 
   .hud-bot-msg {
     font-size: 9px;
-    color: #d8f5ff;
+    color: #e6fbff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
+  /* ========== MODAL CLÉS API ========== */
   .keys-modal-backdrop {
     display: none;
     position: fixed;
@@ -600,15 +822,16 @@
     min-height: 14px;
   }
 
+  /* ========== CHAT FLOTTANT ========== */
   .brain-chat-fab {
     position: fixed;
     right: 16px;
-    bottom: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
     z-index: 90;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    background: linear-gradient(135deg, #072842, #031220);
+    background: linear-gradient(135deg, #072842, #1b0d38);
     color: #a5f3fc;
     border: 1.5px solid var(--hud-cyan);
     border-radius: var(--radius-pill);
@@ -617,7 +840,7 @@
     font-size: 10.5px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 0 22px rgba(0, 229, 255, 0.35);
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.35), 0 0 14px rgba(168, 85, 247, 0.25);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
   .brain-chat-fab:hover {
@@ -629,11 +852,11 @@
     display: none;
     position: fixed;
     right: 16px;
-    bottom: 68px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
     width: 360px;
     max-width: calc(100vw - 28px);
     height: 450px;
-    max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 104px);
     z-index: 95;
     background: #031220;
     border: 1.5px solid var(--hud-cyan);
@@ -758,7 +981,7 @@
 
   .chip-btn {
     background: #071d31;
-    border: 1px solid rgba(0, 229, 255, 0.3);
+    border: 1px solid rgba(0, 229, 255, 0.35);
     color: var(--hud-muted);
     border-radius: var(--radius-pill);
     padding: 4px 10px;
@@ -768,12 +991,14 @@
     transition: all 0.15s ease;
   }
   .chip-btn:hover, .chip-btn.active {
-    background: rgba(0, 229, 255, 0.16);
+    background: rgba(0, 229, 255, 0.18);
     border-color: var(--hud-cyan);
     color: #e0f9ff;
     font-weight: 700;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
   }
 
+  /* ========== VUES CRYPTO & PLANÈTE ========== */
   #view-crypto,
   #view-planet {
     background:
@@ -1482,9 +1707,16 @@
 <body>
 
   <div id="view-home" class="view active">
+    <div class="hud-ambient-orb orb-1"></div>
+    <div class="hud-ambient-orb orb-2"></div>
+    <div class="hud-ambient-orb orb-3"></div>
+
     <div class="hud-shell">
       <div class="hud-topbar">
-        <div class="hud-brand">BRAINBOT</div>
+        <div class="hud-brand">
+          <span class="hud-brand-beacon"></span>
+          <span>BRAINBOT</span>
+        </div>
         <div class="hud-sys-meta">
           <span id="hud-clock">SYSTEM ONLINE</span>
           <button type="button" class="chip-btn" onclick="refreshAllTelemetry()">↻ Sync</button>
@@ -1504,7 +1736,7 @@
         <div class="hud-card">
           <div class="hud-card-head">
             <span>SYSTEM TELEMETRY // CORE</span>
-            <span>NODE-01</span>
+            <span class="hud-live-tag" id="hud-wave-status">LIVE WAVE</span>
           </div>
           <div class="hud-rings-row">
             <div class="hud-gauge">
@@ -1514,13 +1746,13 @@
               <div class="hud-ring-lbl">Satellites</div>
             </div>
             <div class="hud-gauge">
-              <div class="hud-ring">
+              <div class="hud-ring ring-green">
                 <div class="hud-ring-val" id="hud-ring-active">1</div>
               </div>
               <div class="hud-ring-lbl">Actifs</div>
             </div>
             <div class="hud-gauge">
-              <div class="hud-ring">
+              <div class="hud-ring ring-violet">
                 <div class="hud-ring-val" id="hud-ring-uptime">00:00</div>
               </div>
               <div class="hud-ring-lbl">Uptime</div>
@@ -1528,14 +1760,7 @@
           </div>
 
           <div class="hud-wave-box" style="margin-top: 8px;">
-            <svg class="hud-wave-svg" viewBox="0 0 300 68" preserveAspectRatio="none">
-              <polyline
-                fill="none"
-                stroke="#00e5ff"
-                stroke-width="2"
-                points="0,34 22,34 34,10 46,58 58,22 70,44 82,34 118,34 132,14 146,52 160,26 174,40 188,34 224,34 238,16 252,50 266,28 280,38 300,34"
-              />
-            </svg>
+            <canvas id="hud-live-canvas" class="hud-wave-canvas" aria-label="Courbe d'activité temps réel du Cerveau"></canvas>
           </div>
 
           <div class="hud-keys-summary-strip">
@@ -1546,10 +1771,10 @@
           </div>
         </div>
 
-        <div class="hud-card">
+        <div class="hud-card card-alt">
           <div class="hud-card-head">
             <span>TERMINAL FLUX // BOTS</span>
-            <span>LIVE FEED</span>
+            <span class="hud-live-tag">LIVE FEED</span>
           </div>
           <div class="hud-term-box" id="hud-terminal-feed">
 &gt; brainbot@core:~$ init telemetry stream...
@@ -1964,6 +2189,130 @@
   let botsCatalogList = null;
   let deferredInstallPrompt = null;
   let isSendingChat = false;
+
+  /* ========== VRAIE LIGNE ANIMÉE EN TEMPS RÉEL (CANVAS) ========== */
+  let wavePulseBoost = 0.25;
+  let waveEventsCount = 0;
+
+  function triggerLiveWavePulse(strength = 1.0) {
+    wavePulseBoost = Math.min(2.2, wavePulseBoost + strength);
+    waveEventsCount += 1;
+    const lbl = document.getElementById('hud-wave-status');
+    if (lbl) {
+      lbl.textContent = `LIVE · ${waveEventsCount} SIGNAUX`;
+    }
+  }
+
+  (function initLiveWaveCanvas() {
+    const canvas = document.getElementById('hud-live-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const samplesCount = 72;
+    const samples = Array.from({ length: samplesCount }, (_, i) => 0.5 + Math.sin(i * 0.28) * 0.14);
+    let phase = 0;
+    let lastTick = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width || 400));
+      const h = Math.max(54, Math.floor(rect.height || 70));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      return { w, h, dpr };
+    }
+
+    function drawFrame(now) {
+      if (!document.getElementById('view-home').classList.contains('active')) {
+        requestAnimationFrame(drawFrame);
+        return;
+      }
+
+      const { w, h, dpr } = resizeCanvas();
+      if (now - lastTick >= 65) {
+        lastTick = now;
+        phase += 0.22;
+        wavePulseBoost = Math.max(0.18, wavePulseBoost * 0.94);
+
+        const wsOpen = ws && ws.readyState === WebSocket.OPEN;
+        const baseAmp = wsOpen ? (0.14 + wavePulseBoost * 0.18) : 0.07;
+        const nextVal = 0.5
+          + Math.sin(phase) * baseAmp
+          + Math.cos(phase * 2.3) * (baseAmp * 0.55)
+          + ((Math.random() - 0.5) * wavePulseBoost * 0.26);
+
+        samples.push(Math.max(0.12, Math.min(0.88, nextVal)));
+        if (samples.length > samplesCount) samples.shift();
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      // Grille horizontale subtile
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.12)';
+      ctx.lineWidth = 1;
+      for (let r = 1; r <= 3; r++) {
+        const y = (h / 4) * r;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      const stepX = w / Math.max(1, samples.length - 1);
+      const gradStroke = ctx.createLinearGradient(0, 0, w, 0);
+      gradStroke.addColorStop(0, '#00e5ff');
+      gradStroke.addColorStop(0.55, '#c084fc');
+      gradStroke.addColorStop(1, '#4ade80');
+
+      const gradFill = ctx.createLinearGradient(0, 0, 0, h);
+      gradFill.addColorStop(0, 'rgba(0, 229, 255, 0.22)');
+      gradFill.addColorStop(0.6, 'rgba(168, 85, 247, 0.08)');
+      gradFill.addColorStop(1, 'rgba(74, 222, 128, 0.0)');
+
+      ctx.beginPath();
+      samples.forEach((val, idx) => {
+        const x = idx * stepX;
+        const y = val * h;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+
+      ctx.strokeStyle = gradStroke;
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = 'rgba(0, 229, 255, 0.55)';
+      ctx.shadowBlur = 8;
+      ctx.stroke();
+
+      // Aire sous la courbe
+      ctx.shadowBlur = 0;
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = gradFill;
+      ctx.fill();
+
+      // Point actif à droite
+      const lastX = (samples.length - 1) * stepX;
+      const lastY = samples[samples.length - 1] * h;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#4ade80';
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 12;
+      ctx.fill();
+
+      ctx.restore();
+      requestAnimationFrame(drawFrame);
+    }
+
+    requestAnimationFrame(drawFrame);
+  })();
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -2416,6 +2765,7 @@
       fetchLatestBmedPredictions();
       renderHudHome();
       refreshHomeKeysSummary();
+      triggerLiveWavePulse(0.7);
     }
     if (viewName === 'planet' && currentSelectedPlanetKey) {
       if (currentSelectedPlanetKey === 'bmed') {
@@ -2571,9 +2921,12 @@
           || role);
 
       return `
-        <button type="button" class="hud-bot-tile ${isWarn ? 'alert-tile' : ''}" onclick="openBotFromHud('${escapeAttr(key)}')">
+        <button type="button" data-bot="${escapeAttr(key)}" class="hud-bot-tile ${isOnline ? 'is-live' : ''} ${isWarn ? 'alert-tile' : ''}" onclick="openBotFromHud('${escapeAttr(key)}')">
           <div class="hud-bot-top">
-            <span class="hud-bot-name">${escapeText(name)}</span>
+            <span class="hud-bot-name-wrap">
+              <span class="hud-bot-pulse"></span>
+              <span class="hud-bot-name">${escapeText(name)}</span>
+            </span>
             <span class="hud-bot-badge ${badgeClass}">${escapeText(String(badgeTxt).toUpperCase())}</span>
           </div>
           <div class="hud-bot-role">${escapeText(role)}</div>
@@ -2583,17 +2936,32 @@
     }).join('');
   }
 
+  let lastCryptoTerminalTs = 0;
+
   function appendHudTerminalLog(line) {
     const term = document.getElementById('hud-terminal-feed');
     if (!term) return;
+
+    const strLine = String(line || '');
+    const isCryptoScan = /^crypto\s*:/i.test(strLine);
+    const now = Date.now();
+    if (isCryptoScan && now - lastCryptoTerminalTs < 25000) {
+      triggerLiveWavePulse(0.45);
+      return;
+    }
+    if (isCryptoScan) lastCryptoTerminalTs = now;
+
+    triggerLiveWavePulse(isCryptoScan ? 0.55 : 1.15);
+
     const lines = term.textContent.split('\n').filter(Boolean);
     const stamp = new Date().toTimeString().slice(0, 8);
-    lines.push(`> [${stamp}] ${line}`);
+    lines.push(`> [${stamp}] ${strLine}`);
     while (lines.length > 8) lines.shift();
     term.textContent = lines.join('\n');
   }
 
   async function refreshAllTelemetry() {
+    triggerLiveWavePulse(1.0);
     appendHudTerminalLog('sync : actualisation /api/bots et pronostics...');
     try {
       const r = await fetch('/api/bots', { credentials: 'same-origin' });
@@ -3840,6 +4208,7 @@
 
       const detailLines = activePairs.map(p => formatPairAnalysisLine(p));
       setFixedScanReport(`[SCAN · ${scanTime}]`, `${activePairs.length} ${activePairs.length > 1 ? 'paires' : 'paire'}`, detailLines);
+      appendHudTerminalLog(`crypto : scan ${lastSym} (${lastPair.status || 'ok'})`);
     }
 
     brainBotState.crypto.active = true;
@@ -3874,6 +4243,7 @@
     try {
       ws = new WebSocket(`${proto}//${host}/ws/planets`);
       ws.onopen = () => {
+        triggerLiveWavePulse(1.2);
         document.getElementById('ws-badge').textContent = '● live stream';
         document.getElementById('kpi-link').textContent = 'WS LIVE';
         const hudWs = document.getElementById('hud-ws-status');
