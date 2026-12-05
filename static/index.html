@@ -71,7 +71,6 @@
   .view.active { display: flex; animation: fadeIn 0.25s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-  /* --- ACCUEIL FUTURISTE HUD --- */
   #view-home {
     flex-direction: column;
     position: relative;
@@ -391,7 +390,6 @@
     text-overflow: ellipsis;
   }
 
-  /* --- MODAL CLÉS API COMPLET (PLUSIEURS CLÉS PAR FOURNISSEUR SUPPORTÉES) --- */
   .keys-modal-backdrop {
     display: none;
     position: fixed;
@@ -592,7 +590,6 @@
     min-height: 14px;
   }
 
-  /* --- BULLE CHAT --- */
   .brain-chat-fab {
     position: fixed;
     right: 16px;
@@ -767,7 +764,6 @@
     font-weight: 700;
   }
 
-  /* --- VUES CRYPTO & PLANÈTE --- */
   #view-crypto,
   #view-planet {
     background:
@@ -1417,7 +1413,6 @@
 </head>
 <body>
 
-  <!-- ACCUEIL FUTURISTE HUD -->
   <div id="view-home" class="view active">
     <div class="hud-shell">
       <div class="hud-topbar">
@@ -1508,7 +1503,6 @@
     </div>
   </div>
 
-  <!-- MODAL CLÉS API COMPLET (PLUSIEURS CLÉS PAR FOURNISSEUR) -->
   <div id="api-keys-modal" class="keys-modal-backdrop" onclick="if(event.target===this)closeApiKeysModal()">
     <div class="keys-modal-card" role="dialog" aria-modal="true" aria-labelledby="keys-modal-title">
       <div class="keys-modal-head">
@@ -1542,6 +1536,8 @@
           <option value="mistral">Mistral</option>
           <option value="gemini">Gemini</option>
           <option value="hyperliquid">Hyperliquid</option>
+          <option value="football_data">Football-Data</option>
+          <option value="live_tennis_api">Tennis API</option>
           <option value="custom">Autre / Custom</option>
         </select>
         <input id="new-key-label" class="key-input" type="text" placeholder="Label (ex. OpenRouter #1, Backup...)" onkeydown="if(event.key==='Enter')addNewApiKeyEntry()" />
@@ -1563,7 +1559,6 @@
     </div>
   </div>
 
-  <!-- BULLE CHAT -->
   <button class="brain-chat-fab" onclick="toggleBrainChat()">
     <span>💬</span>
     <span>Chat</span>
@@ -1597,7 +1592,6 @@
     </div>
   </div>
 
-  <!-- VUE CRYPTO -->
   <div id="view-crypto" class="view">
     <div class="grok-shell">
       <div class="grok-topbar-strip">
@@ -1800,7 +1794,6 @@
     </div>
   </div>
 
-  <!-- VUE BOT / MODULE -->
   <div id="view-planet" class="view">
     <div class="grok-shell">
       <div class="grok-topbar-strip">
@@ -1903,7 +1896,6 @@
   let botsCatalogList = null;
   let deferredInstallPrompt = null;
 
-  // --- INSTALLATION PWA (SAMSUNG S24 ULTRA / ANDROID / CHROME) ---
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -1930,7 +1922,6 @@
     }
   }
 
-  // --- GESTION COMPLÈTE DES CLÉS API (PLUSIEURS CLÉS PAR FOURNISSEUR) ---
   const KEYS_STORE_V3 = 'brainbot_api_keys_v3';
   let currentKeyFilter = 'ALL';
 
@@ -1940,7 +1931,7 @@
 
   function normalizeProviderName(raw) {
     const p = String(raw || 'custom').trim().toLowerCase();
-    const known = ['openrouter', 'openai', 'groq', 'deepseek', 'mistral', 'gemini', 'hyperliquid'];
+    const known = ['openrouter', 'openai', 'groq', 'deepseek', 'mistral', 'gemini', 'hyperliquid', 'football_data', 'live_tennis_api'];
     return known.includes(p) ? p : 'custom';
   }
 
@@ -1979,6 +1970,8 @@
             else if (low.includes('mistral')) prov = 'mistral';
             else if (low.includes('gemini')) prov = 'gemini';
             else if (low.includes('hyperliquid')) prov = 'hyperliquid';
+            else if (low.includes('football')) prov = 'football_data';
+            else if (low.includes('tennis')) prov = 'live_tennis_api';
 
             migrated.push({
               id: `mig_${idx}_${Date.now().toString(36)}`,
@@ -2340,6 +2333,7 @@
     const targetView = document.getElementById('view-' + viewName);
     if (targetView) targetView.classList.add('active');
     if (viewName === 'home') {
+      fetchLatestBmedPredictions();
       renderHudHome();
       refreshHomeKeysSummary();
     }
@@ -2455,11 +2449,16 @@
       const st = brainBotState[key] || {};
       const name = st.name || b.name || key;
       const role = st.role || b.role || 'Bot satellite';
-      const isOnline = Boolean(st.active || st.status === 'en ligne' || st.status === 'actif' || b.active);
-      const badgeTxt = isOnline ? 'ACTIF' : (st.status || 'EN ATTENTE');
-      const latest = (st.raw_payload && (st.raw_payload.message || st.raw_payload.summary))
-        || (Array.isArray(st.history) && st.history[0] && (st.history[0].message || st.history[0].summary))
-        || role;
+      const predCount = key === 'bmed' && Array.isArray(st.predictions) ? st.predictions.length : 0;
+      const isOnline = Boolean(st.active || st.status === 'en ligne' || st.status === 'actif' || b.active || predCount > 0);
+      const badgeTxt = key === 'bmed' && predCount > 0
+        ? `${predCount} PRONOS`
+        : (isOnline ? 'ACTIF' : (st.status || 'EN ATTENTE'));
+      const latest = (key === 'bmed' && predCount > 0)
+        ? `${predCount} match(s) analysé(s) · ${st.predictions[0].match || st.predictions[0].prediction || 'Prêts'}`
+        : ((st.raw_payload && (st.raw_payload.message || st.raw_payload.summary))
+          || (Array.isArray(st.history) && st.history[0] && (st.history[0].message || st.history[0].summary))
+          || role);
 
       return `
         <button type="button" class="hud-bot-tile" onclick="openBotFromHud('${escapeAttr(key)}')">
@@ -2523,9 +2522,12 @@
           };
         }
         brainBotState.bmed.predictions = list;
+        brainBotState.bmed.active = true;
+        brainBotState.bmed.status = 'actif';
         if (data && data.generated_at) {
           brainBotState.bmed.predictions_generated_at = data.generated_at;
         }
+        renderHudHome();
         if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === 'bmed') {
           renderPlanetPage('bmed');
         }
@@ -2718,7 +2720,7 @@
     kpiStatus.textContent = String(latestReportStatus || statusText).toUpperCase();
     const isErrStatus = String(latestReportStatus).toLowerCase() === 'error' || String(statusText).toLowerCase().includes('error');
     kpiStatus.className = `grok-kpi-val ${isErrStatus ? 'warn' : (info.active ? 'green' : 'warn')}`;
-    document.getElementById('planet-kpi-seen').textContent = `signal : ${latestPayload.timestamp || info.last_seen || info.updated_at || 'aucun'}`;
+    document.getElementById('planet-kpi-seen').textContent = `signal : ${info.predictions_generated_at || latestPayload.timestamp || info.last_seen || info.updated_at || 'aucun'}`;
 
     const isAlert = isErrStatus || String(info.health || '').toLowerCase().includes('alerte') || String(info.health || '').toLowerCase().includes('insuffisant');
     const kpiHealth = document.getElementById('planet-kpi-health');
@@ -2933,7 +2935,7 @@
       resources_ok: info.resources_ok,
       resources: info.resources || {},
       predictions_count: preds.length,
-      last_seen: info.last_seen || info.updated_at || null,
+      last_seen: info.predictions_generated_at || info.last_seen || info.updated_at || null,
       last_payload: latestPayload
     };
     document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
@@ -3033,12 +3035,12 @@
       } else {
         renderHudHome();
       }
+      fetchLatestBmedPredictions();
     })
-    .catch(() => {});
+    .catch(() => {
+      fetchLatestBmedPredictions();
+    });
 
-  fetchLatestBmedPredictions();
-
-  // --- BULLE CHAT ---
   function toggleBrainChat() {
     const bubble = document.getElementById('brain-chat-bubble');
     bubble.classList.toggle('open');
@@ -3098,7 +3100,6 @@
     }
   }
 
-  // --- WATCHLIST & FILTRAGE STRICT SUR LES PAIRES ACTIVES ---
   const watchlistContainer = document.getElementById('watchlist-container');
   const DEFAULT_WATCHLIST_ITEMS = [
     { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '5m/15m', tag: 'Major · ADX>=17', pos: true, raw: {} },
