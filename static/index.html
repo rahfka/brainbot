@@ -348,6 +348,10 @@
     box-shadow: 0 0 20px rgba(0, 229, 255, 0.25);
   }
 
+  .hud-bot-tile.alert-tile {
+    border-color: rgba(245, 158, 11, 0.55);
+  }
+
   .hud-bot-top {
     display: flex;
     justify-content: space-between;
@@ -375,6 +379,12 @@
     border-color: rgba(74, 222, 128, 0.55);
     color: #4ade80;
     background: rgba(34, 197, 94, 0.14);
+  }
+
+  .hud-bot-badge.warn {
+    border-color: rgba(245, 158, 11, 0.6);
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.14);
   }
 
   .hud-bot-role {
@@ -1160,7 +1170,6 @@
     border-top: 1px dashed rgba(34, 197, 94, 0.15);
   }
 
-  /* --- CARTE PAIRE & POINT LUMINEUX TECH À TRAÎNÉE FUYANTE --- */
   .watchlist-item {
     position: relative;
     display: flex;
@@ -1216,7 +1225,6 @@
     overflow: visible;
   }
 
-  /* Trace fine qui s'efface progressivement derrière le point */
   .tech-ping-wake {
     fill: none;
     stroke: rgba(0, 229, 255, 0.34);
@@ -1227,7 +1235,6 @@
     animation: techOrbit 5.6s linear infinite;
   }
 
-  /* Le point lumineux technologique en tête */
   .tech-ping-dot {
     fill: none;
     stroke: #e0faff;
@@ -1480,6 +1487,7 @@
         <div class="hud-brand">BRAINBOT</div>
         <div class="hud-sys-meta">
           <span id="hud-clock">SYSTEM ONLINE</span>
+          <button type="button" class="chip-btn" onclick="refreshAllTelemetry()">↻ Sync</button>
           <button type="button" class="hud-keys-btn" id="hud-install-btn" onclick="installPwaApp()" style="display:none;">
             <span>📲 Installer</span>
           </button>
@@ -2202,7 +2210,7 @@
               autocomplete="off"
               oninput="updateKeyField('${escapeAttr(item.id)}', 'value', this.value)"
             />
-            <button type="button" class="modal-close" onclick="toggleKeyVisibility('${valInputId}')" title="Afficher / Masquer">👁</button>
+            <button type="button" class="modal-close" onclick="toggleKeyVisibility('${escapeAttr(valInputId)}')" title="Afficher / Masquer">👁</button>
             <button type="button" class="modal-close" onclick="copyKeyValueById('${escapeAttr(item.id)}')" title="Copier">Copier</button>
           </div>
         </div>
@@ -2421,7 +2429,7 @@
       key: 'crypto',
       name: 'Crypto',
       role: 'Bot trader Hyperliquid',
-      repo: 'rahfka/brainbot',
+      repo: 'rahfka/mon-bot-crypto',
       active: true,
       status: 'en ligne',
       view: 'crypto'
@@ -2483,6 +2491,20 @@
     };
   });
 
+  function isBotWarningState(st, rawPayload) {
+    const statusStr = String((rawPayload && rawPayload.status) || (st && st.status) || '').toLowerCase();
+    const healthStr = String((st && st.health) || '').toLowerCase();
+    const msgStr = String((rawPayload && (rawPayload.message || rawPayload.error)) || '').toLowerCase();
+    return (
+      statusStr.includes('silence') ||
+      statusStr.includes('warning') ||
+      statusStr.includes('error') ||
+      healthStr.includes('silence') ||
+      healthStr.includes('alerte') ||
+      msgStr.includes('silence')
+    );
+  }
+
   function openBotFromHud(botKey) {
     currentSelectedPlanetKey = botKey;
     if (botKey === 'bmed') {
@@ -2505,7 +2527,10 @@
 
     const activeCount = catalog.filter(b => {
       const k = b.key || b.name.toLowerCase();
-      return Boolean((brainBotState[k] && brainBotState[k].active) || b.active);
+      const st = brainBotState[k] || {};
+      const lp = (st.raw_payload && Object.keys(st.raw_payload).length) ? st.raw_payload : {};
+      if (isBotWarningState(st, lp)) return false;
+      return Boolean(st.active || b.active);
     }).length;
 
     const countEl = document.getElementById('hud-bots-count');
@@ -2518,24 +2543,37 @@
     gridEl.innerHTML = catalog.map(b => {
       const key = b.key || b.name.toLowerCase();
       const st = brainBotState[key] || {};
+      const lp = (st.raw_payload && Object.keys(st.raw_payload).length) ? st.raw_payload : {};
       const name = st.name || b.name || key;
       const role = st.role || b.role || 'Bot satellite';
       const predCount = key === 'bmed' && Array.isArray(st.predictions) ? st.predictions.length : 0;
-      const isOnline = Boolean(st.active || st.status === 'en ligne' || st.status === 'actif' || b.active || predCount > 0);
-      const badgeTxt = key === 'bmed' && predCount > 0
-        ? `${predCount} PRONOS`
-        : (isOnline ? 'ACTIF' : (st.status || 'EN ATTENTE'));
+      const isWarn = isBotWarningState(st, lp);
+      const isOnline = !isWarn && Boolean(st.active || st.status === 'en ligne' || st.status === 'actif' || b.active || predCount > 0);
+
+      let badgeClass = '';
+      let badgeTxt = st.status || 'EN ATTENTE';
+      if (isWarn) {
+        badgeClass = 'warn';
+        badgeTxt = 'SILENCE / ALERTE';
+      } else if (key === 'bmed' && predCount > 0) {
+        badgeClass = 'online';
+        badgeTxt = `${predCount} PRONOS`;
+      } else if (isOnline) {
+        badgeClass = 'online';
+        badgeTxt = 'ACTIF';
+      }
+
       const latest = (key === 'bmed' && predCount > 0)
         ? `${predCount} match(s) analysé(s) · ${st.predictions[0].match || st.predictions[0].prediction || 'Prêts'}`
-        : ((st.raw_payload && (st.raw_payload.message || st.raw_payload.summary))
+        : ((lp && (lp.message || lp.summary))
           || (Array.isArray(st.history) && st.history[0] && (st.history[0].message || st.history[0].summary))
           || role);
 
       return `
-        <button type="button" class="hud-bot-tile" onclick="openBotFromHud('${escapeAttr(key)}')">
+        <button type="button" class="hud-bot-tile ${isWarn ? 'alert-tile' : ''}" onclick="openBotFromHud('${escapeAttr(key)}')">
           <div class="hud-bot-top">
             <span class="hud-bot-name">${escapeText(name)}</span>
-            <span class="hud-bot-badge ${isOnline ? 'online' : ''}">${escapeText(String(badgeTxt).toUpperCase())}</span>
+            <span class="hud-bot-badge ${badgeClass}">${escapeText(String(badgeTxt).toUpperCase())}</span>
           </div>
           <div class="hud-bot-role">${escapeText(role)}</div>
           <div class="hud-bot-msg">${escapeText(String(latest))}</div>
@@ -2552,6 +2590,29 @@
     lines.push(`> [${stamp}] ${line}`);
     while (lines.length > 8) lines.shift();
     term.textContent = lines.join('\n');
+  }
+
+  async function refreshAllTelemetry() {
+    appendHudTerminalLog('sync : actualisation /api/bots et pronostics...');
+    try {
+      const r = await fetch('/api/bots', { credentials: 'same-origin' });
+      if (r.ok) {
+        const data = await r.json().catch(() => null);
+        if (data) {
+          if (Array.isArray(data.catalog) && data.catalog.length) {
+            botsCatalogList = data.catalog;
+          }
+          if (data.bots_state) {
+            mergeBotsStateFromServer(data.bots_state);
+          }
+        }
+      }
+    } catch (_) {}
+    await fetchLatestBmedPredictions();
+    renderHudHome();
+    if (!ws || ws.readyState === WebSocket.CLOSED) {
+      connectWebSockets();
+    }
   }
 
   function setBmedSportFilter(sportKey) {
@@ -2847,14 +2908,13 @@
 
     const kpiStatus = document.getElementById('planet-kpi-status');
     kpiStatus.textContent = String(latestReportStatus || statusText).toUpperCase();
-    const isErrStatus = String(latestReportStatus).toLowerCase() === 'error' || String(statusText).toLowerCase().includes('error');
+    const isErrStatus = isBotWarningState(info, latestPayload);
     kpiStatus.className = `grok-kpi-val ${isErrStatus ? 'warn' : (info.active ? 'green' : 'warn')}`;
     document.getElementById('planet-kpi-seen').textContent = `signal : ${info.predictions_generated_at || latestPayload.timestamp || info.last_seen || info.updated_at || 'aucun'}`;
 
-    const isAlert = isErrStatus || String(info.health || '').toLowerCase().includes('alerte') || String(info.health || '').toLowerCase().includes('insuffisant');
     const kpiHealth = document.getElementById('planet-kpi-health');
-    kpiHealth.textContent = isAlert ? 'ATTENTION' : 'TOUT VA BIEN';
-    kpiHealth.className = `grok-kpi-val ${isAlert ? 'warn' : 'green'}`;
+    kpiHealth.textContent = isErrStatus ? 'ATTENTION' : 'TOUT VA BIEN';
+    kpiHealth.className = `grok-kpi-val ${isErrStatus ? 'warn' : 'green'}`;
 
     const resObj = info.resources || {};
     const hasMetrics = Object.keys(resObj).length > 0;
@@ -3763,7 +3823,16 @@
     }
   }
 
+  let reconnectTimer = null;
+
   function connectWebSockets() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${proto}//${window.location.host}/ws/planets`;
 
@@ -3790,17 +3859,31 @@
         document.getElementById('kpi-link').textContent = 'RECONNECT';
         const hudWs = document.getElementById('hud-ws-status');
         if (hudWs) hudWs.textContent = 'WS RETRY';
-        setTimeout(connectWebSockets, 3000);
+        reconnectTimer = setTimeout(connectWebSockets, 3000);
       };
       ws.onerror = () => {
         try { ws.close(); } catch (_) {}
       };
     } catch (_) {
-      setTimeout(connectWebSockets, 4000);
+      reconnectTimer = setTimeout(connectWebSockets, 4000);
     }
   }
 
   connectWebSockets();
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        connectWebSockets();
+      }
+      refreshAllTelemetry();
+    }
+  });
+
+  window.addEventListener('online', () => {
+    connectWebSockets();
+    refreshAllTelemetry();
+  });
 
   const startTime = Date.now();
   setInterval(() => {
