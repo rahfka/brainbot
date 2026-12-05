@@ -1160,7 +1160,7 @@
     border-top: 1px dashed rgba(34, 197, 94, 0.15);
   }
 
-  /* --- CARTE PAIRE & SERPENT BLEU NÉON ALLONGÉ --- */
+  /* --- CARTE PAIRE & POINT LUMINEUX TECH À TRAÎNÉE FUYANTE --- */
   .watchlist-item {
     position: relative;
     display: flex;
@@ -1200,13 +1200,13 @@
     border: 1px solid rgba(239, 68, 68, 0.4);
   }
 
-  .watchlist-item.snake-active {
-    border-color: transparent;
-    background: #05121d;
-    box-shadow: 0 0 22px rgba(0, 229, 255, 0.18), inset 0 0 12px rgba(0, 229, 255, 0.06);
+  .watchlist-item.tech-ping-active {
+    border-color: rgba(0, 229, 255, 0.24);
+    background: #061217;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.08);
   }
 
-  .snake-border-svg {
+  .tech-ping-svg {
     position: absolute;
     inset: -1px;
     width: calc(100% + 2px);
@@ -1216,46 +1216,32 @@
     overflow: visible;
   }
 
-  .snake-track-base {
+  /* Trace fine qui s'efface progressivement derrière le point */
+  .tech-ping-wake {
     fill: none;
-    stroke: rgba(0, 229, 255, 0.14);
-    stroke-width: 1.4;
-  }
-
-  .snake-tail-fading {
-    fill: none;
-    stroke: rgba(0, 229, 255, 0.22);
-    stroke-width: 1.8;
+    stroke: rgba(0, 229, 255, 0.34);
+    stroke-width: 1.25;
     stroke-linecap: round;
-    stroke-dasharray: 150 156;
-    animation: snakePerimeter 6.5s linear infinite;
+    stroke-dasharray: 46 254;
+    filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.35));
+    animation: techOrbit 5.6s linear infinite;
   }
 
-  .snake-body-mid {
+  /* Le point lumineux technologique en tête */
+  .tech-ping-dot {
     fill: none;
-    stroke: rgba(0, 229, 255, 0.62);
-    stroke-width: 2.2;
+    stroke: #e0faff;
+    stroke-width: 2.3;
     stroke-linecap: round;
-    stroke-dasharray: 92 214;
-    stroke-dashoffset: -58;
-    filter: drop-shadow(0 0 5px rgba(0, 229, 255, 0.55));
-    animation: snakePerimeter 6.5s linear infinite;
+    stroke-dasharray: 4.5 295.5;
+    stroke-dashoffset: -41.5;
+    filter: drop-shadow(0 0 6px #00e5ff);
+    animation: techOrbit 5.6s linear infinite;
   }
 
-  .snake-head-glow {
-    fill: none;
-    stroke: #bae6fd;
-    stroke-width: 2.7;
-    stroke-linecap: round;
-    stroke-dasharray: 28 278;
-    stroke-dashoffset: -122;
-    filter: drop-shadow(0 0 8px #00e5ff);
-    animation: snakePerimeter 6.5s linear infinite;
-  }
-
-  @keyframes snakePerimeter {
+  @keyframes techOrbit {
     0%   { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: -306; }
+    100% { stroke-dashoffset: -300; }
   }
 
   .report-rotator-viewport {
@@ -3268,13 +3254,11 @@
     }
   ];
 
-  function createSnakeBorderSvg() {
+  function createTechPingSvg() {
     return `
-      <svg class="snake-border-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect class="snake-track-base" x="1" y="1" width="98" height="98" rx="8" ry="8" vector-effect="non-scaling-stroke" />
-        <rect class="snake-tail-fading" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="306" vector-effect="non-scaling-stroke" />
-        <rect class="snake-body-mid" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="306" vector-effect="non-scaling-stroke" />
-        <rect class="snake-head-glow" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="306" vector-effect="non-scaling-stroke" />
+      <svg class="tech-ping-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="tech-ping-wake" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="300" vector-effect="non-scaling-stroke" />
+        <rect class="tech-ping-dot" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="300" vector-effect="non-scaling-stroke" />
       </svg>
     `;
   }
@@ -3299,9 +3283,9 @@
     watchlistData.forEach(item => {
       const isCurrent = normalizePairKey(item.symbol) === activeKey;
       const el = document.createElement('div');
-      el.className = `watchlist-item${isCurrent ? ' snake-active' : ''}`;
+      el.className = `watchlist-item${isCurrent ? ' tech-ping-active' : ''}`;
       el.innerHTML = `
-        ${isCurrent ? createSnakeBorderSvg() : ''}
+        ${isCurrent ? createTechPingSvg() : ''}
         <div class="watchlist-left">
           <div class="watchlist-sym">${escapeText(item.symbol)}</div>
           <div class="watchlist-sub">${escapeText(item.tag)}</div>
