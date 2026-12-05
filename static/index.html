@@ -1657,7 +1657,7 @@
     </div>
     <div class="chat-input-bar">
       <input id="chat-input" class="chat-input" type="text" placeholder="Écrire dans le Chat..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
-      <button class="api-btn" onclick="sendChatMessage()">Envoyer</button>
+      <button id="chat-send-btn" class="api-btn" onclick="sendChatMessage()">Envoyer</button>
     </div>
   </div>
 
@@ -1963,6 +1963,7 @@
   let bmedSportFilter = 'ALL';
   let botsCatalogList = null;
   let deferredInstallPrompt = null;
+  let isSendingChat = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -3258,20 +3259,27 @@
     div.textContent = text;
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
+    return div;
   }
 
   async function sendChatMessage() {
+    if (isSendingChat) return;
     const input = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('chat-send-btn');
     const provider = document.getElementById('chat-provider').value;
     const statusSub = document.getElementById('chat-status-sub');
     const prompt = input.value.trim();
     if (!prompt) return;
 
+    isSendingChat = true;
+    if (sendBtn) sendBtn.disabled = true;
+
     const matchedKey = provider !== 'auto' ? getActiveKeyForProvider(provider) : '';
 
     appendChatBubbleMsg(prompt, 'user');
     input.value = '';
-    statusSub.textContent = `Réponse (${provider})...`;
+    statusSub.textContent = `Réflexion (${provider})...`;
+    const pendingEl = appendChatBubbleMsg(`⏳ Analyse & réflexion en cours (${provider})...`, 'bot');
 
     try {
       const payload = { prompt, provider };
@@ -3284,6 +3292,8 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
+      if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+
       if (res.status === 401) {
         appendChatBubbleMsg("Session non connectée.", 'error');
         statusSub.textContent = 'Connexion requise';
@@ -3297,8 +3307,16 @@
       appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
       statusSub.textContent = `En ligne · ${data.provider || provider}`;
     } catch (e) {
+      if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
       appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error');
       statusSub.textContent = 'Hors ligne';
+    } finally {
+      isSendingChat = false;
+      if (sendBtn) sendBtn.disabled = false;
+      setTimeout(() => {
+        const inp = document.getElementById('chat-input');
+        if (inp) inp.focus();
+      }, 30);
     }
   }
 
@@ -3694,215 +3712,203 @@
       }
       if (rawData.data) {
         brainBotState[bKey].raw_payload = rawData.data;
-        brainBotState[bKey].last_seen = rawData.data.timestamp || rawData.data._received_at || new Date().toISOString();
-        if (!Array.isArray(brainBotState[bKey].history) || brainBotState[bKey].history[0] !== rawData.data) {
-          brainBotState[bKey].history = [rawData.data, ...(prev.history || [])].slice(0, 25);
-        }
-        const incomingPreds = extractPredictionsArray(rawData.data);
-        if (incomingPreds.length) {
-          brainBotState[bKey].predictions = incomingPreds;
-        } else if (bKey === 'bmed' && rawData.data.type === 'predictions_update') {
-          fetchLatestBmedPredictions();
-        }
-        const summaryTxt = rawData.data.message || rawData.data.summary || rawData.data.type || 'signal reçu';
-        appendHudTerminalLog(`${bKey} : ${summaryTxt}`);
-      }
-      renderHudHome();
+        brainBotState[bKey].last_seen = rawData.data.timestamp || new Date().toISOString();
+        brainBotState[bKey].history = [rawData.data, ...(brainBotState[bKey].history || [])].slice(0, 25);
 
+        const pList = extractPredictionsArray(rawData.data);
+        if (pList.length) {
+          brainBotState[bKey].predictions = pList;
+          if (bKey === 'bmed') {
+            brainBotState.bmed.active = true;
+            brainBotState.bmed.status = 'actif';
+            brainBotState.bmed.predictions_generated_at = rawData.data.generated_at || rawData.data.timestamp || '';
+          }
+        }
+        if (Array.isArray(rawData.data.articles)) {
+          brainBotState[bKey].articles = rawData.data.articles;
+        }
+        if (rawData.data.resources && typeof rawData.data.resources === 'object') {
+          brainBotState[bKey].resources = { ...brainBotState[bKey].resources, ...rawData.data.resources };
+        }
+      }
+
+      if (bKey === 'bmed') {
+        fetchLatestBmedPredictions();
+      }
+
+      const logMsg = (rawData.data && (rawData.data.message || rawData.data.summary || rawData.data.type)) || 'événement reçu';
+      appendHudTerminalLog(`${bKey} : ${String(logMsg).slice(0, 72)}`);
+
+      renderHudHome();
       if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === bKey) {
         renderPlanetPage(bKey);
       }
-      if (bKey !== 'crypto') {
-        return;
-      }
+      if (bKey !== 'crypto') return;
     }
 
     const data = unwrapCryptoPayload(rawData);
+    if (!data || typeof data !== 'object') return;
 
-    const balRaw = data.balance ?? data.free_usdc ?? data.equity ?? data.solde ?? data.usdc;
-    if (balRaw !== undefined && balRaw !== null && balRaw !== '' && !isNaN(parseFloat(balRaw))) {
-      setBalanceDisplay(balRaw);
+    if (Array.isArray(data.pairs) && data.pairs.length > 0) {
+      setTrackedPairsFromList(data.pairs);
+    } else if (Array.isArray(data.watchlist) && data.watchlist.length > 0) {
+      setTrackedPairsFromList(data.watchlist);
     }
 
-    const marginRaw = data.margin_used ?? data.margin;
-    if (marginRaw !== undefined && marginRaw !== null && marginRaw !== '' && !isNaN(parseFloat(marginRaw))) {
-      document.getElementById('radar-margin').textContent = `Marge ${Number(marginRaw).toFixed(2)}$`;
+    if (data.uptime) document.getElementById('uptime').textContent = data.uptime;
+
+    const freeBal = data.free_balance ?? data.solde_libre ?? data.balance ?? data.equity;
+    if (freeBal !== undefined && freeBal !== null) {
+      setBalanceDisplay(freeBal);
     }
 
-    const posOpen = data.positions_open ?? data.open_positions ?? data.positions_count;
-    const posMax = data.max_positions ?? data.positions_max ?? 2;
-    if (posOpen !== undefined && posOpen !== null && posOpen !== '') {
-      document.getElementById('risk-pos').textContent = `${posOpen}/${posMax}`;
+    const marginUsed = data.margin_used ?? data.marge;
+    if (marginUsed !== undefined && marginUsed !== null) {
+      document.getElementById('radar-margin').textContent = `Marge ${parseFloat(marginUsed).toFixed(2)}$`;
     }
 
-    const stakeRaw = data.stake ?? data.mise ?? data.margin_per_trade;
-    if (stakeRaw !== undefined && stakeRaw !== null && stakeRaw !== '' && !isNaN(parseFloat(stakeRaw))) {
-      document.getElementById('risk-stake').textContent = `${Number(stakeRaw).toFixed(0)}$`;
+    if (data.positions_open !== undefined || data.max_positions !== undefined) {
+      const posOpen = data.positions_open ?? 0;
+      const maxPos = data.max_positions ?? 2;
+      document.getElementById('risk-pos').textContent = `${posOpen}/${maxPos}`;
     }
 
-    const pnlRaw = data.pnl_day ?? data.daily_pnl ?? data.pnl;
-    if (pnlRaw !== undefined && pnlRaw !== null && pnlRaw !== '' && !isNaN(parseFloat(pnlRaw))) {
-      const pNum = parseFloat(pnlRaw);
-      const pnlEl = document.getElementById('risk-pnl');
-      pnlEl.textContent = `${pNum >= 0 ? '+' : ''}${pNum.toFixed(2)}$`;
-      pnlEl.className = `risk-box-val ${pNum >= 0 ? 'green' : 'red'}`;
+    if (data.stake !== undefined || data.mise !== undefined) {
+      const stakeVal = data.stake ?? data.mise;
+      document.getElementById('risk-stake').textContent = `${stakeVal}$`;
     }
 
-    if (data.wins !== undefined) winCount = Number(data.wins) || 0;
-    if (data.losses !== undefined) lossCount = Number(data.losses) || 0;
-    if (data.trades !== undefined) tradeCount = Number(data.trades) || 0;
-
-    if (data.type === 'trade' || data.type === 'trade_closed' || data.type === 'position_closed') {
-      tradeCount++;
-      const pnl = parseFloat(data.pnl ?? data.profit ?? 0);
-      if (!isNaN(pnl)) {
-        if (pnl >= 0) winCount++; else lossCount++;
-      } else if (data.win === true || data.result === 'win') {
-        winCount++;
-      } else if (data.win === false || data.result === 'loss') {
-        lossCount++;
+    if (data.pnl_day !== undefined || data.pnl_net_jour !== undefined || data.pnl !== undefined) {
+      const pnlVal = parseFloat(data.pnl_day ?? data.pnl_net_jour ?? data.pnl ?? 0);
+      if (!isNaN(pnlVal)) {
+        const pnlEl = document.getElementById('risk-pnl');
+        const sign = pnlVal >= 0 ? '+' : '';
+        pnlEl.textContent = `${sign}${pnlVal.toFixed(2)}$`;
+        pnlEl.className = `risk-box-val ${pnlVal >= 0 ? 'green' : 'red'}`;
       }
+    }
+
+    if (data.wins !== undefined) winCount = parseInt(data.wins, 10) || 0;
+    if (data.losses !== undefined) lossCount = parseInt(data.losses, 10) || 0;
+    if (data.trades !== undefined || data.trades_count !== undefined || data.trades_jour !== undefined) {
+      tradeCount = parseInt(data.trades ?? data.trades_count ?? data.trades_jour, 10) || 0;
+    }
+
+    if (data.type === 'trade_closed' || data.type === 'trade_result' || data.outcome) {
+      const outcome = String(data.outcome || data.result || '').toUpperCase();
+      if (outcome === 'WIN' || outcome === 'TP') winCount += 1;
+      else if (outcome === 'LOSS' || outcome === 'SL') lossCount += 1;
+      if (data.trades === undefined && data.trades_count === undefined) tradeCount += 1;
     }
 
     document.getElementById('wins').textContent = winCount;
     document.getElementById('losses').textContent = lossCount;
     document.getElementById('trades-count').textContent = tradeCount;
     document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
-    const wr = tradeCount > 0 ? Math.round((winCount / tradeCount) * 100) : 0;
-    document.getElementById('kpi-winrate').textContent = `${wr}%`;
+    const totalWL = winCount + lossCount;
+    document.getElementById('kpi-winrate').textContent = totalWL > 0 ? `${Math.round((winCount / totalWL) * 100)}%` : '0%';
 
-    const activePairsList = data.active_pairs || data.tracked_pairs || data.pairs_list;
-    if (Array.isArray(activePairsList) && activePairsList.length > 0) {
-      setTrackedPairsFromList(activePairsList);
-    }
-
-    const pairsArr = Array.isArray(data.pairs)
-      ? data.pairs
-      : (Array.isArray(data.scan) ? data.scan : (Array.isArray(data.results) ? data.results : []));
-
-    const validPairs = pairsArr.filter(p => p && (p.symbol || p.pair || p.coin));
-
-    if (validPairs.length > 0) {
-      hasFirstAnalysis = true;
-      setTrackedPairsFromList(validPairs);
-      validPairs.forEach(p => updatePairInWatchlist(p));
-      renderWatchlist();
-      rebuildDynamicFiltersByPair();
-
-      checkedCount += validPairs.length;
-      document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
-
-      const scanTime = data.time || data.timestamp || new Date().toTimeString().slice(0, 8);
-      const lines = validPairs.map(p => formatPairAnalysisLine(p));
-      setFixedScanReport(`[SCAN ${scanTime}]`, `${validPairs.length} ${validPairs.length > 1 ? 'PAIRES' : 'PAIRE'}`, lines);
-      appendHudTerminalLog(`crypto : scan ${scanTime} (${validPairs.map(x => normalizePairKey(x.symbol || x.pair || x.coin)).join(', ')})`);
+    let pairsToProcess = [];
+    if (Array.isArray(data.pairs) && data.pairs.length > 0) {
+      pairsToProcess = data.pairs;
     } else if (data.symbol || data.pair || data.coin) {
-      const sym = data.symbol || data.pair || data.coin;
+      pairsToProcess = [data];
+    }
+
+    if (pairsToProcess.length > 0) {
       hasFirstAnalysis = true;
-      updatePairInWatchlist(data);
+      const scanTime = data.time || data.timestamp || new Date().toTimeString().slice(0, 8);
+      const filteredPairs = pairsToProcess.filter(p => isTrackedPair(p.symbol || p.pair || p.coin));
+      const activePairs = filteredPairs.length > 0 ? filteredPairs : pairsToProcess;
+
+      activePairs.forEach(p => {
+        updatePairInWatchlist(p);
+        checkedCount += 1;
+      });
+
+      const lastPair = activePairs[activePairs.length - 1];
+      const lastSym = normalizePairKey(lastPair.symbol || lastPair.pair || lastPair.coin || 'BTC/USDC:USDC');
+      currentlyScannedPairKey = lastSym;
+
       renderWatchlist();
       rebuildDynamicFiltersByPair();
 
-      checkedCount++;
       document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
+      document.getElementById('scan-header-line').textContent = `BrainBotCrypto · Cerveau & Bot Trader Hyperliquid · scan ${scanTime}`;
+      document.getElementById('kpi-last-action').textContent = lastPair.status || data.type || 'SCAN';
+      document.getElementById('kpi-last-coin').textContent = `${lastSym} · ${scanTime}`;
 
-      const scanTime = data.time || data.timestamp || new Date().toTimeString().slice(0, 8);
-      setFixedScanReport(`[SCAN ${scanTime}]`, normalizePairKey(sym), [formatPairAnalysisLine(data)]);
+      const detailLines = activePairs.map(p => formatPairAnalysisLine(p));
+      setFixedScanReport(`[SCAN · ${scanTime}]`, `${activePairs.length} ${activePairs.length > 1 ? 'paires' : 'paire'}`, detailLines);
     }
 
-    const activePairForKpi = validPairs[0] || ((data.symbol || data.pair || data.coin) ? data : null);
-    if (activePairForKpi) {
-      const coinName = String(activePairForKpi.symbol || activePairForKpi.pair || activePairForKpi.coin || '').split('/')[0];
-      const actLabel = String(activePairForKpi.status || data.action || data.type || 'SCAN').toUpperCase();
-      const pxKpi = activePairForKpi.price ?? activePairForKpi.last_price ?? activePairForKpi.prix;
-      document.getElementById('kpi-last-action').textContent = actLabel.slice(0, 14);
-      document.getElementById('kpi-last-coin').textContent = pxKpi ? `${coinName} · ${pxKpi}$` : coinName;
-      const headerTime = data.time || new Date().toTimeString().slice(0, 8);
-      document.getElementById('scan-header-line').textContent =
-        `BrainBotCrypto · Cerveau & Bot Trader Hyperliquid · scan ${headerTime} (${watchlistData.length} ${watchlistData.length > 1 ? 'paires' : 'paire'})`;
-    }
+    brainBotState.crypto.active = true;
+    brainBotState.crypto.status = 'en ligne';
+    renderHudHome();
   }
 
-  let reconnectTimer = null;
+  function updateClock() {
+    const now = new Date();
+    const el = document.getElementById('hud-clock');
+    if (el) el.textContent = `UTC ${now.toISOString().slice(11, 19)}`;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  let homeSeconds = 0;
+  setInterval(() => {
+    homeSeconds += 1;
+    const h = String(Math.floor(homeSeconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((homeSeconds % 3600) / 60)).padStart(2, '0');
+    const s = String(homeSeconds % 60).padStart(2, '0');
+    const upEl = document.getElementById('uptime');
+    if (upEl) upEl.textContent = `${h}:${m}:${s}`;
+    const ringUp = document.getElementById('hud-ring-uptime');
+    if (ringUp) ringUp.textContent = `${h}:${m}`;
+  }, 1000);
 
   function connectWebSockets() {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-      return;
-    }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws/planets`;
+    const host = window.location.host;
 
     try {
-      ws = new WebSocket(wsUrl);
+      ws = new WebSocket(`${proto}//${host}/ws/planets`);
       ws.onopen = () => {
         document.getElementById('ws-badge').textContent = '● live stream';
-        document.getElementById('ws-badge').style.color = 'var(--grok-green-bright)';
         document.getElementById('kpi-link').textContent = 'WS LIVE';
         const hudWs = document.getElementById('hud-ws-status');
         if (hudWs) hudWs.textContent = 'WS LIVE';
+        const pPill = document.getElementById('planet-ws-pill');
+        if (pPill) pPill.textContent = '● live sync';
       };
-      ws.onmessage = (event) => {
+      ws.onmessage = (ev) => {
         try {
-          const parsed = JSON.parse(event.data);
+          const parsed = JSON.parse(ev.data);
           applyCryptoEvent(parsed);
         } catch (_) {
-          applyCryptoEvent(event.data);
+          applyCryptoEvent(ev.data);
         }
       };
       ws.onclose = () => {
         document.getElementById('ws-badge').textContent = '○ reconnexion...';
-        document.getElementById('ws-badge').style.color = '#fcd34d';
-        document.getElementById('kpi-link').textContent = 'RECONNECT';
+        document.getElementById('kpi-link').textContent = 'WS RETRY';
         const hudWs = document.getElementById('hud-ws-status');
         if (hudWs) hudWs.textContent = 'WS RETRY';
-        reconnectTimer = setTimeout(connectWebSockets, 3000);
+        setTimeout(connectWebSockets, 2500);
       };
       ws.onerror = () => {
         try { ws.close(); } catch (_) {}
       };
     } catch (_) {
-      reconnectTimer = setTimeout(connectWebSockets, 4000);
+      setTimeout(connectWebSockets, 3000);
     }
   }
 
   connectWebSockets();
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      if (!ws || ws.readyState !== WebSocket.OPEN) {
-        connectWebSockets();
-      }
-      refreshAllTelemetry();
-    }
-  });
-
-  window.addEventListener('online', () => {
-    connectWebSockets();
-    refreshAllTelemetry();
-  });
-
-  const startTime = Date.now();
-  setInterval(() => {
-    const diff = Math.floor((Date.now() - startTime) / 1000);
-    const h = String(Math.floor(diff / 3600)).padStart(2, '0');
-    const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-    const s = String(diff % 60).padStart(2, '0');
-    document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
-
-    const ringUp = document.getElementById('hud-ring-uptime');
-    if (ringUp) ringUp.textContent = `${h}:${m}`;
-
-    const clk = document.getElementById('hud-clock');
-    if (clk) clk.textContent = new Date().toLocaleTimeString('fr-FR');
-  }, 1000);
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
     });
   }
 </script>
