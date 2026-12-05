@@ -26,7 +26,7 @@ ORCHESTRATOR_SECRET = (
 )
 
 WATCHED_BOTS = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
-LLM_ANALYZED_BOTS = {"assistant_perso", "nailsbypam", "actu", "bmed", "crypto"}
+LLM_ANALYZED_BOTS = {"nailsbypam", "actu", "bmed", "crypto"}
 BMED_PREDICTIONS_FILE = "bmed_predictions.json"
 
 
@@ -141,7 +141,8 @@ async def _autonomous_watchdog_loop():
                 threshold = db.SILENCE_THRESHOLDS_MIN.get(bot_key, 30)
                 if not last_seen:
                     cmd = manager.enqueue_command(
-                        bot_key, "check_tasks",
+                        bot_key,
+                        "check_tasks",
                         {"reason": "contrôle périodique Cerveau"},
                         source="cerveau_watchdog",
                     )
@@ -167,7 +168,8 @@ async def _autonomous_watchdog_loop():
                                 last_error=f"Silence > {threshold} min ({int(age_min)} min)",
                             )
                             cmd = manager.enqueue_command(
-                                bot_key, "check_tasks",
+                                bot_key,
+                                "check_tasks",
                                 {"reason": f"inactivité {int(age_min)} min"},
                                 source="cerveau_watchdog",
                             )
@@ -206,6 +208,7 @@ async def lifespan(app):
         yield
     finally:
         watchdog_task.cancel()
+        await llm_manager.close_http_client()
 
 
 app = FastAPI(title="Cerveau", lifespan=lifespan)
@@ -299,8 +302,10 @@ async def auth_setup(body: LoginBody, request: Request, response: Response):
         await conn.execute("INSERT INTO app_config (key, value) VALUES ('password_hash', $1)", hashed)
     token = security.create_session()
     response.set_cookie(
-        SESSION_COOKIE, token,
-        httponly=True, samesite="strict",
+        SESSION_COOKIE,
+        token,
+        httponly=True,
+        samesite="strict",
         secure=_should_use_secure_cookie(request),
         max_age=60 * 60 * 24 * 30,
     )
@@ -320,8 +325,10 @@ async def auth_login(body: LoginBody, request: Request, response: Response):
         raise HTTPException(401, "Mot de passe incorrect")
     token = security.create_session()
     response.set_cookie(
-        SESSION_COOKIE, token,
-        httponly=True, samesite="strict",
+        SESSION_COOKIE,
+        token,
+        httponly=True,
+        samesite="strict",
         secure=_should_use_secure_cookie(request),
         max_age=60 * 60 * 24 * 30,
     )
@@ -383,7 +390,9 @@ async def add_key(body: KeyBody, _=Depends(require_auth)):
         row = await conn.fetchrow(
             "INSERT INTO api_keys (provider, label, encrypted_key) VALUES ($1, $2, $3) "
             "RETURNING id, provider, label, created_at",
-            provider_clean, label_clean, encrypted,
+            provider_clean,
+            label_clean,
+            encrypted,
         )
     return _serialize_key(row)
 
@@ -628,10 +637,13 @@ async def poll_bot_commands(bot_name: str, _=Depends(_verify_orchestrator_secret
 class PromptBody(BaseModel):
     prompt: str
     provider: str = "auto"
+    api_key: Optional[str] = None
 
 
-async def _build_runtime_context() -> dict:
-    recent_events = await db.get_recent_bot_events_db(limit_per_bot=5)
+async def _build_runtime_context(prompt: str = "") -> dict:
+    if not llm_manager._needs_ecosystem_context(prompt, None):
+        return {}
+    recent_events = await db.get_recent_bot_events_db(limit_per_bot=4)
     stored_bmed = await _load_stored_bmed_predictions()
     bmed_preds = stored_bmed.get("predictions") or []
     return {
@@ -641,7 +653,7 @@ async def _build_runtime_context() -> dict:
         "recent_events": recent_events,
         "bmed_predictions_summary": {
             "count": len(bmed_preds),
-            "sample": bmed_preds[:12],
+            "sample": bmed_preds[:8],
         },
     }
 
@@ -649,10 +661,13 @@ async def _build_runtime_context() -> dict:
 @app.post("/api/test-llm")
 async def test_llm(body: PromptBody, _=Depends(require_auth)):
     provider = (body.provider or "auto").strip().lower()
-    context = await _build_runtime_context()
+    context = await _build_runtime_context(body.prompt)
     try:
         response = await llm_manager.generate_response(
-            body.prompt, provider=provider, context=context,
+            body.prompt,
+            provider=provider,
+            context=context,
+            direct_api_key=body.api_key,
         )
         return {"response": response, "provider": provider}
     except Exception as e:
@@ -662,10 +677,13 @@ async def test_llm(body: PromptBody, _=Depends(require_auth)):
 @app.post("/api/chat")
 async def chat_endpoint(body: PromptBody, _=Depends(require_auth)):
     provider = (body.provider or "auto").strip().lower()
-    context = await _build_runtime_context()
+    context = await _build_runtime_context(body.prompt)
     try:
         response = await llm_manager.generate_response(
-            body.prompt, provider=provider, context=context,
+            body.prompt,
+            provider=provider,
+            context=context,
+            direct_api_key=body.api_key,
         )
         return {"response": response, "provider": provider}
     except Exception as e:
@@ -676,6 +694,7 @@ class AssistantPersoAskBody(BaseModel):
     prompt: str
     system_instruction: Optional[str] = None
     provider: str = "auto"
+    history: Optional[list[dict[str, str]]] = None
 
 
 @app.post("/api/assistant-perso/ask")
@@ -685,11 +704,15 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
         raise HTTPException(400, "Le champ 'prompt' est requis.")
 
     provider = (body.provider or "auto").strip().lower()
-    full_prompt = (
-        f"{body.system_instruction.strip()}\n\nQuestion de l'élève :\n{clean_prompt}"
-        if body.system_instruction and body.system_instruction.strip()
-        else clean_prompt
+    pedagogy_header = (
+        "Tu es un professeur particulier bienveillant et clair pour un élève de 4ème (13 ans). "
+        "Si la question est courte, incomplète ou comporte des fautes, déduis l'intention probable "
+        "avec bon sens, explique étape par étape simplement, et propose une vérification ou suite courte."
     )
+    custom_instr = (body.system_instruction or "").strip()
+    combined_instr = f"{pedagogy_header}\n{custom_instr}".strip() if custom_instr else pedagogy_header
+
+    full_prompt = f"{combined_instr}\n\nQuestion de l'élève :\n{clean_prompt}"
 
     try:
         reply = await llm_manager.generate_response(
@@ -697,29 +720,34 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
             provider=provider,
             context={"bot": "assistant_perso"},
             use_chat_history=False,
+            extra_messages=body.history,
         )
-        await _ingest_bot_report(
-            "assistant_perso",
-            {
-                "bot": "assistant_perso",
-                "status": "ok",
-                "type": "homework_help",
-                "summary": "Réponse générée via BrainBot",
-                "message": "Réponse générée via BrainBot",
-            },
+        asyncio.create_task(
+            _ingest_bot_report(
+                "assistant_perso",
+                {
+                    "bot": "assistant_perso",
+                    "status": "ok",
+                    "type": "homework_help",
+                    "summary": "Réponse générée via BrainBot",
+                    "message": "Réponse générée via BrainBot",
+                },
+            )
         )
         return {"status": "ok", "response": reply, "provider": provider}
     except Exception as e:
-        await _ingest_bot_report(
-            "assistant_perso",
-            {
-                "bot": "assistant_perso",
-                "status": "error",
-                "type": "ask_error",
-                "summary": f"Erreur BrainBot : {e}",
-                "message": f"Erreur BrainBot : {e}",
-                "error": str(e),
-            },
+        asyncio.create_task(
+            _ingest_bot_report(
+                "assistant_perso",
+                {
+                    "bot": "assistant_perso",
+                    "status": "error",
+                    "type": "ask_error",
+                    "summary": f"Erreur BrainBot : {e}",
+                    "message": f"Erreur BrainBot : {e}",
+                    "error": str(e),
+                },
+            )
         )
         raise HTTPException(500, str(e))
 
