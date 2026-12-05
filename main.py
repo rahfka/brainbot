@@ -279,6 +279,8 @@ async def auth_status(request: Request):
         except Exception:
             pass
     pool = db.get_pool()
+    if pool is None:
+        return {"authenticated": authenticated, "password_set": False}
     async with pool.acquire() as conn:
         row = await conn.fetchrow("SELECT value FROM app_config WHERE key = 'password_hash'")
     return {"authenticated": authenticated, "password_set": row is not None}
@@ -287,6 +289,8 @@ async def auth_status(request: Request):
 @app.post("/api/auth/setup")
 async def auth_setup(body: LoginBody, request: Request, response: Response):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         existing = await conn.fetchrow("SELECT value FROM app_config WHERE key = 'password_hash'")
         if existing:
@@ -306,6 +310,8 @@ async def auth_setup(body: LoginBody, request: Request, response: Response):
 @app.post("/api/auth/login")
 async def auth_login(body: LoginBody, request: Request, response: Response):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         row = await conn.fetchrow("SELECT value FROM app_config WHERE key = 'password_hash'")
     if not row:
@@ -522,11 +528,14 @@ async def delegate_key(
 @app.get("/api/bots")
 async def list_bots():
     enriched_state = {}
+    stored = await _load_stored_bmed_predictions()
     for k, st in manager.bots_state.items():
         copy_st = dict(st) if isinstance(st, dict) else {}
-        if k == "bmed" and not copy_st.get("predictions"):
-            stored = await _load_stored_bmed_predictions()
-            if stored.get("predictions"):
+        if k == "bmed":
+            existing_preds = _extract_predictions_list(copy_st)
+            if existing_preds:
+                copy_st["predictions"] = existing_preds
+            elif stored.get("predictions"):
                 copy_st["predictions"] = stored["predictions"]
         enriched_state[k] = copy_st
     return {
@@ -551,10 +560,14 @@ async def get_bot_detail(bot_name: str):
     key = manager._resolve_key(bot_name)
     spec = next((b for b in manager.bots_catalog if b["key"] == key), None)
     state = dict(manager.bots_state.get(key) or {})
-    if key == "bmed" and not state.get("predictions"):
-        stored = await _load_stored_bmed_predictions()
-        if stored.get("predictions"):
-            state["predictions"] = stored["predictions"]
+    if key == "bmed":
+        existing_preds = _extract_predictions_list(state)
+        if existing_preds:
+            state["predictions"] = existing_preds
+        else:
+            stored = await _load_stored_bmed_predictions()
+            if stored.get("predictions"):
+                state["predictions"] = stored["predictions"]
     if not spec and not state:
         raise HTTPException(404, "Bot introuvable")
     caps = await db.get_bot_capabilities_db(key)
@@ -713,6 +726,8 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
 
 class BotRequestKeyBody(BaseModel):
     provider: Optional[str] = None
+    key_name: Optional[str] = None
+    service: Optional[str] = None
     bot: Optional[str] = None
     bot_key: Optional[str] = None
 
@@ -727,13 +742,6 @@ async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) ->
     resolved_bot = manager._resolve_key(raw_bot) if raw_bot else ""
 
     if provider_clean and provider_clean != "auto":
-        if resolved_bot:
-            allowed = await db.is_bot_capable_db(resolved_bot, provider_clean)
-            if not allowed:
-                return {
-                    "status": "error",
-                    "message": f"Le bot '{resolved_bot}' n'a pas la capability '{provider_clean}'.",
-                }
         providers_to_try = [provider_clean]
     else:
         if resolved_bot:
@@ -745,7 +753,7 @@ async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) ->
     async with pool.acquire() as conn:
         for prov in providers_to_try:
             row = await conn.fetchrow(
-                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY RANDOM() LIMIT 1",
+                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY id DESC LIMIT 1",
                 prov.strip().lower(),
             )
             if row and row["encrypted_key"]:
@@ -778,23 +786,40 @@ async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) ->
 @app.get("/api/bots/request-key")
 async def request_key_get(
     provider: Optional[str] = Query(default=None),
+    key_name: Optional[str] = Query(default=None),
+    service: Optional[str] = Query(default=None),
     bot: Optional[str] = Query(default=None),
     bot_key: Optional[str] = Query(default=None),
     _=Depends(_verify_orchestrator_secret),
 ):
-    return await _resolve_requested_key(provider, bot or bot_key)
+    eff_provider = provider or key_name or service
+    return await _resolve_requested_key(eff_provider, bot or bot_key)
 
 
 @app.post("/api/bots/request-key")
 async def request_key_post(
     body: Optional[BotRequestKeyBody] = None,
     provider: Optional[str] = Query(default=None),
+    key_name: Optional[str] = Query(default=None),
+    service: Optional[str] = Query(default=None),
     bot: Optional[str] = Query(default=None),
     bot_key: Optional[str] = Query(default=None),
     _=Depends(_verify_orchestrator_secret),
 ):
-    eff_provider = (body.provider if body and body.provider else provider)
-    eff_bot = (body.bot if body and body.bot else None) or (body.bot_key if body and body.bot_key else None) or bot or bot_key
+    eff_provider = (
+        (body.provider if body and body.provider else None)
+        or (body.key_name if body and body.key_name else None)
+        or (body.service if body and body.service else None)
+        or provider
+        or key_name
+        or service
+    )
+    eff_bot = (
+        (body.bot if body and body.bot else None)
+        or (body.bot_key if body and body.bot_key else None)
+        or bot
+        or bot_key
+    )
     return await _resolve_requested_key(eff_provider, eff_bot)
 
 
@@ -824,10 +849,13 @@ async def receive_bmed_predictions(
 
     if "bmed" in manager.bots_state:
         manager.bots_state["bmed"]["predictions"] = predictions
+        manager.bots_state["bmed"]["active"] = True
+        manager.bots_state["bmed"]["status"] = "actif"
 
     event_payload = {
         "bot": "bmed",
         "status": "ok",
+        "active": True,
         "type": "predictions_update",
         "summary": f"{count} pronostic(s) reçu(s) depuis BMED",
         "message": f"{count} pronostic(s) reçu(s) depuis BMED",
@@ -935,6 +963,8 @@ class BotMemoryBody(BaseModel):
 @app.get("/api/memory")
 async def list_bot_memory(_=Depends(require_auth)):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT bot_name, role, details, updated_at FROM bots_memory ORDER BY bot_name"
@@ -959,6 +989,8 @@ async def save_bot_memory(body: BotMemoryBody, _=Depends(require_auth)):
 @app.delete("/api/memory/{bot_name}")
 async def delete_bot_memory(bot_name: str, _=Depends(require_auth)):
     pool = db.get_pool()
+    if pool is None:
+        raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         await conn.execute("DELETE FROM bots_memory WHERE bot_name = $1", bot_name.strip())
     return {"ok": True}
