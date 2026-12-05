@@ -163,7 +163,7 @@
 
   @keyframes pulseDot {
     0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.35); opacity: 0.55; }
+    50% { transform: scale(1.32); opacity: 0.65; }
   }
 
   .hud-shell {
@@ -210,7 +210,7 @@
     border-radius: 50%;
     background: #22c55e;
     box-shadow: 0 0 12px #22c55e, 0 0 22px #00e5ff;
-    animation: pulseDot 2s ease-in-out infinite;
+    animation: pulseDot 2.2s ease-in-out infinite;
     flex-shrink: 0;
   }
 
@@ -288,12 +288,12 @@
     width: 100%;
     height: 2px;
     background: linear-gradient(90deg, transparent, #00e5ff, #c084fc, #4ade80, transparent);
-    animation: neonScanBar 5.5s linear infinite;
+    animation: neonScanBar 7.5s linear infinite;
     pointer-events: none;
   }
 
   .hud-card.card-alt::before {
-    animation-delay: -2.75s;
+    animation-delay: -3.75s;
     background: linear-gradient(90deg, transparent, #c084fc, #ff4fd8, #00e5ff, transparent);
   }
 
@@ -331,7 +331,7 @@
     border-radius: 50%;
     background: #4ade80;
     box-shadow: 0 0 8px #4ade80;
-    animation: pulseDot 1.4s infinite;
+    animation: pulseDot 1.8s infinite;
   }
 
   .hud-rings-row {
@@ -382,7 +382,7 @@
     inset: -5px;
     border-radius: 50%;
     border: 1.5px dashed rgba(0, 229, 255, 0.55);
-    animation: hudSpin 10s linear infinite;
+    animation: hudSpin 12s linear infinite;
   }
   .hud-ring.ring-green::before {
     border-color: rgba(74, 222, 128, 0.55);
@@ -541,13 +541,13 @@
   }
 
   .hud-bot-tile.alert-tile {
-    --tile-neon: #f59e0b;
-    border-color: rgba(245, 158, 11, 0.78);
-    animation: warnPulseBorder 2.2s ease-in-out infinite;
+    --tile-neon: #ef4444;
+    border-color: rgba(239, 68, 68, 0.85);
+    animation: warnPulseBorder 2.4s ease-in-out infinite;
   }
   @keyframes warnPulseBorder {
-    0%, 100% { box-shadow: 0 0 12px rgba(245, 158, 11, 0.22); }
-    50% { box-shadow: 0 0 24px rgba(245, 158, 11, 0.48); }
+    0%, 100% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.25); }
+    50% { box-shadow: 0 0 24px rgba(239, 68, 68, 0.5); }
   }
 
   .hud-bot-top {
@@ -563,20 +563,22 @@
     gap: 7px;
   }
 
+  /* Point à côté du nom : VERT si tout va bien, ROUGE si souci */
   .hud-bot-pulse {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--tile-neon);
-    box-shadow: 0 0 10px var(--tile-neon);
     flex-shrink: 0;
   }
-  .hud-bot-tile.is-live .hud-bot-pulse {
-    animation: pulseDot 1.6s infinite;
+  .hud-bot-pulse.dot-ok {
+    background: #22c55e;
+    box-shadow: 0 0 10px #22c55e;
+    animation: pulseDot 2s infinite;
   }
-  .hud-bot-tile:not(.is-live) .hud-bot-pulse {
-    opacity: 0.4;
-    box-shadow: none;
+  .hud-bot-pulse.dot-err {
+    background: #ef4444;
+    box-shadow: 0 0 10px #ef4444;
+    animation: pulseDot 1.6s infinite;
   }
 
   .hud-bot-name {
@@ -590,9 +592,9 @@
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;
-    border: 1px solid rgba(0, 229, 255, 0.45);
-    color: var(--hud-cyan);
-    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(74, 222, 128, 0.55);
+    color: #4ade80;
+    background: rgba(34, 197, 94, 0.14);
   }
 
   .hud-bot-badge.online {
@@ -603,9 +605,10 @@
   }
 
   .hud-bot-badge.warn {
-    border-color: rgba(245, 158, 11, 0.7);
-    color: #fcd34d;
-    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(239, 68, 68, 0.78);
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.18);
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.25);
   }
 
   .hud-bot-role {
@@ -2190,12 +2193,12 @@
   let deferredInstallPrompt = null;
   let isSendingChat = false;
 
-  /* ========== VRAIE LIGNE ANIMÉE EN TEMPS RÉEL (CANVAS) ========== */
-  let wavePulseBoost = 0.25;
+  /* ========== LIGNE ANIMÉE LENTE & FLUIDE EN TEMPS RÉEL (CANVAS) ========== */
+  let wavePulseBoost = 0.16;
   let waveEventsCount = 0;
 
-  function triggerLiveWavePulse(strength = 1.0) {
-    wavePulseBoost = Math.min(2.2, wavePulseBoost + strength);
+  function triggerLiveWavePulse(strength = 0.75) {
+    wavePulseBoost = Math.min(1.6, wavePulseBoost + strength * 0.65);
     waveEventsCount += 1;
     const lbl = document.getElementById('hud-wave-status');
     if (lbl) {
@@ -2210,7 +2213,7 @@
     if (!ctx) return;
 
     const samplesCount = 72;
-    const samples = Array.from({ length: samplesCount }, (_, i) => 0.5 + Math.sin(i * 0.28) * 0.14);
+    const samples = Array.from({ length: samplesCount }, (_, i) => 0.5 + Math.sin(i * 0.22) * 0.12);
     let phase = 0;
     let lastTick = 0;
 
@@ -2233,19 +2236,19 @@
       }
 
       const { w, h, dpr } = resizeCanvas();
-      if (now - lastTick >= 65) {
+      if (now - lastTick >= 185) {
         lastTick = now;
-        phase += 0.22;
-        wavePulseBoost = Math.max(0.18, wavePulseBoost * 0.94);
+        phase += 0.085;
+        wavePulseBoost = Math.max(0.12, wavePulseBoost * 0.965);
 
         const wsOpen = ws && ws.readyState === WebSocket.OPEN;
-        const baseAmp = wsOpen ? (0.14 + wavePulseBoost * 0.18) : 0.07;
+        const baseAmp = wsOpen ? (0.11 + wavePulseBoost * 0.14) : 0.06;
         const nextVal = 0.5
           + Math.sin(phase) * baseAmp
-          + Math.cos(phase * 2.3) * (baseAmp * 0.55)
-          + ((Math.random() - 0.5) * wavePulseBoost * 0.26);
+          + Math.cos(phase * 1.85) * (baseAmp * 0.45)
+          + ((Math.random() - 0.5) * wavePulseBoost * 0.16);
 
-        samples.push(Math.max(0.12, Math.min(0.88, nextVal)));
+        samples.push(Math.max(0.14, Math.min(0.86, nextVal)));
         if (samples.length > samplesCount) samples.shift();
       }
 
@@ -2253,7 +2256,6 @@
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
 
-      // Grille horizontale subtile
       ctx.strokeStyle = 'rgba(0, 229, 255, 0.12)';
       ctx.lineWidth = 1;
       for (let r = 1; r <= 3; r++) {
@@ -2289,7 +2291,6 @@
       ctx.shadowBlur = 8;
       ctx.stroke();
 
-      // Aire sous la courbe
       ctx.shadowBlur = 0;
       ctx.lineTo(w, h);
       ctx.lineTo(0, h);
@@ -2297,7 +2298,6 @@
       ctx.fillStyle = gradFill;
       ctx.fill();
 
-      // Point actif à droite
       const lastX = (samples.length - 1) * stepX;
       const lastY = samples[samples.length - 1] * h;
       ctx.beginPath();
@@ -2765,7 +2765,7 @@
       fetchLatestBmedPredictions();
       renderHudHome();
       refreshHomeKeysSummary();
-      triggerLiveWavePulse(0.7);
+      triggerLiveWavePulse(0.5);
     }
     if (viewName === 'planet' && currentSelectedPlanetKey) {
       if (currentSelectedPlanetKey === 'bmed') {
@@ -2843,6 +2843,7 @@
   });
 
   function isBotWarningState(st, rawPayload) {
+    if (st && st.resources_ok === false) return true;
     const statusStr = String((rawPayload && rawPayload.status) || (st && st.status) || '').toLowerCase();
     const healthStr = String((st && st.health) || '').toLowerCase();
     const msgStr = String((rawPayload && (rawPayload.message || rawPayload.error)) || '').toLowerCase();
@@ -2850,9 +2851,16 @@
       statusStr.includes('silence') ||
       statusStr.includes('warning') ||
       statusStr.includes('error') ||
+      statusStr.includes('erreur') ||
+      statusStr.includes('offline') ||
+      statusStr.includes('hors ligne') ||
+      statusStr.includes('down') ||
       healthStr.includes('silence') ||
       healthStr.includes('alerte') ||
-      msgStr.includes('silence')
+      healthStr.includes('erreur') ||
+      healthStr.includes('critique') ||
+      msgStr.includes('silence') ||
+      msgStr.includes('erreur')
     );
   }
 
@@ -2901,17 +2909,26 @@
       const isWarn = isBotWarningState(st, lp);
       const isOnline = !isWarn && Boolean(st.active || st.status === 'en ligne' || st.status === 'actif' || b.active || predCount > 0);
 
-      let badgeClass = '';
-      let badgeTxt = st.status || 'EN ATTENTE';
+      let badgeClass = 'online';
+      let badgeTxt = 'OK';
+      let dotClass = 'dot-ok';
+
       if (isWarn) {
         badgeClass = 'warn';
-        badgeTxt = 'SILENCE / ALERTE';
+        badgeTxt = 'SOUCI / ALERTE';
+        dotClass = 'dot-err';
       } else if (key === 'bmed' && predCount > 0) {
         badgeClass = 'online';
         badgeTxt = `${predCount} PRONOS`;
+        dotClass = 'dot-ok';
       } else if (isOnline) {
         badgeClass = 'online';
         badgeTxt = 'ACTIF';
+        dotClass = 'dot-ok';
+      } else {
+        badgeClass = 'online';
+        badgeTxt = (st.status || 'OK').toUpperCase();
+        dotClass = 'dot-ok';
       }
 
       const latest = (key === 'bmed' && predCount > 0)
@@ -2924,7 +2941,7 @@
         <button type="button" data-bot="${escapeAttr(key)}" class="hud-bot-tile ${isOnline ? 'is-live' : ''} ${isWarn ? 'alert-tile' : ''}" onclick="openBotFromHud('${escapeAttr(key)}')">
           <div class="hud-bot-top">
             <span class="hud-bot-name-wrap">
-              <span class="hud-bot-pulse"></span>
+              <span class="hud-bot-pulse ${dotClass}"></span>
               <span class="hud-bot-name">${escapeText(name)}</span>
             </span>
             <span class="hud-bot-badge ${badgeClass}">${escapeText(String(badgeTxt).toUpperCase())}</span>
@@ -2946,12 +2963,12 @@
     const isCryptoScan = /^crypto\s*:/i.test(strLine);
     const now = Date.now();
     if (isCryptoScan && now - lastCryptoTerminalTs < 25000) {
-      triggerLiveWavePulse(0.45);
+      triggerLiveWavePulse(0.35);
       return;
     }
     if (isCryptoScan) lastCryptoTerminalTs = now;
 
-    triggerLiveWavePulse(isCryptoScan ? 0.55 : 1.15);
+    triggerLiveWavePulse(isCryptoScan ? 0.45 : 0.9);
 
     const lines = term.textContent.split('\n').filter(Boolean);
     const stamp = new Date().toTimeString().slice(0, 8);
@@ -2961,7 +2978,7 @@
   }
 
   async function refreshAllTelemetry() {
-    triggerLiveWavePulse(1.0);
+    triggerLiveWavePulse(0.8);
     appendHudTerminalLog('sync : actualisation /api/bots et pronostics...');
     try {
       const r = await fetch('/api/bots', { credentials: 'same-origin' });
@@ -4243,7 +4260,7 @@
     try {
       ws = new WebSocket(`${proto}//${host}/ws/planets`);
       ws.onopen = () => {
-        triggerLiveWavePulse(1.2);
+        triggerLiveWavePulse(0.75);
         document.getElementById('ws-badge').textContent = '● live stream';
         document.getElementById('kpi-link').textContent = 'WS LIVE';
         const hudWs = document.getElementById('hud-ws-status');
