@@ -5,3 +5,4 @@ cryptography
 bcrypt
 itsdangerous
 httpx
+ddgs
