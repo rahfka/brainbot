@@ -43,7 +43,7 @@ AUTO_PROVIDER_PRIORITY = [
 MEMORY_DIR = Path(__file__).resolve().parent / "bots" / "memory"
 
 _CHAT_CONVERSATION_HISTORY: list[dict[str, str]] = []
-MAX_CHAT_HISTORY_TURNS = 10
+MAX_CHAT_HISTORY_TURNS = 8
 _SHARED_HTTP_CLIENT: httpx.AsyncClient | None = None
 _HTTP_CLIENT_LOCK = asyncio.Lock()
 
@@ -65,7 +65,6 @@ _ECOSYSTEM_KEYWORDS = (
     "rendez-vous",
     "assistant_perso",
     "assistantperso",
-    "devoirs",
     "statut",
     "état",
     "etat",
@@ -85,7 +84,7 @@ async def _get_http_client() -> httpx.AsyncClient:
     async with _HTTP_CLIENT_LOCK:
         if _SHARED_HTTP_CLIENT is None or _SHARED_HTTP_CLIENT.is_closed:
             _SHARED_HTTP_CLIENT = httpx.AsyncClient(
-                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+                limits=httpx.Limits(max_connections=24, max_keepalive_connections=12),
                 follow_redirects=True,
             )
     return _SHARED_HTTP_CLIENT
@@ -119,6 +118,8 @@ def _as_text(value: Any) -> str:
 
 
 def _needs_ecosystem_context(prompt: str, context: dict[str, Any] | None) -> bool:
+    if context and isinstance(context, dict) and context.get("bot") == "assistant_perso":
+        return False
     if context and isinstance(context, dict) and context.get("bot"):
         return True
     low = _as_text(prompt).lower()
@@ -151,7 +152,7 @@ def _load_file_memories() -> str:
         if not content:
             continue
         bot_id = file_path.stem
-        sections.append(f"### Consignes pour le bot '{bot_id}' ({file_path.name})\n{content}")
+        sections.append(f"### Consignes pour le bot '{bot_id}' ({file_path.name})\n{content[:1200]}")
 
     if not sections:
         return ""
@@ -189,7 +190,7 @@ async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
         "bot": resolved,
         "live_url": live_url,
         "current_state": manager.bots_state.get(resolved, {}),
-        "recent_events": await db.get_recent_events_for_bot(resolved, limit=8),
+        "recent_events": await db.get_recent_events_for_bot(resolved, limit=6),
     }
 
     if not live_url:
@@ -209,12 +210,12 @@ async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
 
     try:
         client = await _get_http_client()
-        resp = await client.get(live_url, headers=headers, timeout=6.0)
+        resp = await client.get(live_url, headers=headers, timeout=5.0)
         body: Any
         try:
             body = resp.json()
         except Exception:
-            body = _as_text(resp.text)[:1500]
+            body = _as_text(resp.text)[:1200]
 
         result["pull_status"] = "ok" if resp.status_code < 400 else f"http_{resp.status_code}"
         result["http_status"] = resp.status_code
@@ -336,16 +337,15 @@ async def _build_system_prompt(
 ) -> str:
     if context and isinstance(context, dict) and context.get("bot") == "assistant_perso":
         return (
-            "Tu es un assistant pédagogique rapide, clair et bienveillant pour un élève de 4ème (13 ans). "
-            "Comprends la question même si elle est courte, mal formulée ou contient des fautes. "
-            "Réponds directement de manière structurée et facile à comprendre, sans blabla inutile."
+            "Tu es un professeur particulier rapide, clair et bienveillant pour un élève de 4ème (13 ans). "
+            "Déduis l'intention probable même si la question est courte, incomplète ou comporte des fautes. "
+            "Explique simplement étape par étape et termine par une mini-vérification ou suite courte."
         )
 
     if not force_full_context and not _needs_ecosystem_context(prompt, context):
         return (
-            "Tu es une IA polyvalente, réfléchie et précise. "
-            "Analyse la demande avec rigueur, vérifie les hypothèses et donne une réponse claire, "
-            "structurée et directe en français, en tenant compte du fil de la conversation."
+            "Tu es une IA polyvalente, rapide et précise. "
+            "Réponds de façon claire, structurée et directe en français, en tenant compte du fil de la conversation."
         )
 
     memoire_bots = _as_text(await db.get_all_bots_memory())
@@ -354,10 +354,10 @@ async def _build_system_prompt(
 
     base = (
         "Tu es l'assistant central du projet BrainBot (Crypto, ActuTV, BMED, Nailsbypam, AssistantPerso) "
-        "et une IA polyvalente capable de raisonner sur tout sujet. "
-        "Réponds de façon claire, structurée et directe, sans bavardage inutile. "
-        "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte. "
-        "Si une action sur un bot satellite n'a pas d'endpoint direct configuré, dis-le clairement au lieu d'inventer une exécution.\n\n"
+        "et une IA polyvalente. "
+        "Rappelle que les bots événementiels/planifiés (ActuTV, BMED, Nailsbypam, AssistantPerso) sont normaux "
+        "quand ils n'ont pas eu d'événement récent ; seul Crypto tourne en continu toutes les 30s. "
+        "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte.\n\n"
         "BALISES INTERNES OPTIONNELLES (uniquement si explicitement nécessaire) :\n"
         "- Inspection live : [FETCH_BOT: bot_key]\n"
         "- Historique base : [READ_EVENTS: bot_key]\n"
@@ -368,8 +368,8 @@ async def _build_system_prompt(
     parties = [base]
     if heartbeats:
         hb_text = json.dumps(heartbeats, ensure_ascii=False, default=str)
-        if len(hb_text) > 2500:
-            hb_text = hb_text[:2500] + "..."
+        if len(hb_text) > 1800:
+            hb_text = hb_text[:1800] + "..."
         parties.append(f"[TÉLÉMÉTRIE HEARTBEAT]\n{hb_text}")
     if memoire_fichiers:
         parties.append(memoire_fichiers)
@@ -378,8 +378,8 @@ async def _build_system_prompt(
 
     if context:
         compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
-        if len(compact_ctx) > 5000:
-            compact_ctx = compact_ctx[:5000] + "..."
+        if len(compact_ctx) > 3200:
+            compact_ctx = compact_ctx[:3200] + "..."
         parties.append(f"[CONTEXTE]\n{compact_ctx}")
 
     return "\n\n".join(parties)
@@ -460,6 +460,14 @@ async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) 
     resolved = manager._resolve_key(_as_text(bot_key))
     if resolved not in {"crypto", "nailsbypam", "actu", "bmed"}:
         return None
+    # Évite de déclencher un appel LLM à chaque tick de scan crypto toutes les 30s sauf alerte/erreur
+    if resolved == "crypto":
+        status_low = str(payload.get("status") or "").lower()
+        has_alert = bool(payload.get("error")) or any(
+            w in status_low for w in ("error", "erreur", "stop", "sl", "tp", "long", "short", "alerte")
+        )
+        if not has_alert:
+            return None
 
     prompt = (
         f"Un événement vient d'être reçu du bot '{resolved}'. "
@@ -622,7 +630,7 @@ async def generate_response(
             fetched_events: dict[str, list[dict]] = {}
             for m in read_matches:
                 target_bot = manager._resolve_key(_as_text(m.group(1)).strip())
-                fetched_events[target_bot] = await db.get_recent_events_for_bot(target_bot, limit=10)
+                fetched_events[target_bot] = await db.get_recent_events_for_bot(target_bot, limit=8)
             existing_fetched = working_ctx.get("fetched_events", {})
             existing_fetched.update(fetched_events)
             working_ctx["fetched_events"] = existing_fetched
@@ -708,15 +716,15 @@ async def _call_openai_format(
         headers=headers,
         json={
             "model": model,
-            "temperature": 0.55,
-            "max_tokens": 1600,
+            "temperature": 0.45,
+            "max_tokens": 1400,
             "messages": _assemble_messages(system_prompt, prompt, history_messages),
         },
-        timeout=18.0,
+        timeout=9.0,
     )
 
     if response.status_code != 200:
-        raise Exception(f"Erreur API ({response.status_code}): {_as_text(response.text)[:300]}")
+        raise Exception(f"Erreur API ({response.status_code}): {_as_text(response.text)[:240]}")
 
     data = response.json()
     try:
@@ -748,10 +756,10 @@ async def _call_ollama(
             "model": resolved_model,
             "messages": _assemble_messages(system_prompt, prompt, history_messages),
         },
-        timeout=20.0,
+        timeout=10.0,
     )
     if response.status_code != 200:
-        raise Exception(f"Erreur Ollama ({response.status_code}): {_as_text(response.text)[:300]}")
+        raise Exception(f"Erreur Ollama ({response.status_code}): {_as_text(response.text)[:240]}")
     data = response.json()
     try:
         msg = data["choices"][0]["message"] or {}
