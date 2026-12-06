@@ -3338,17 +3338,31 @@
     const statusStr = String((rawPayload && rawPayload.status) || (st && st.status) || '').toLowerCase();
     const healthStr = String((st && st.health) || '').toLowerCase();
     const msgStr = String((rawPayload && (rawPayload.message || rawPayload.error)) || '').toLowerCase();
-    return (
+    const hasHardError = (
       statusStr.includes('error') ||
       statusStr.includes('erreur') ||
       statusStr.includes('offline') ||
       statusStr.includes('hors ligne') ||
       statusStr.includes('down') ||
-      healthStr.includes('alerte') ||
       healthStr.includes('erreur') ||
       healthStr.includes('critique') ||
       msgStr.includes('erreur')
     );
+    if (hasHardError) return true;
+
+    const predCount = st && Array.isArray(st.predictions) ? st.predictions.length : 0;
+    const isHealthyFeed = (
+      statusStr === 'ok' ||
+      statusStr === 'actif' ||
+      statusStr === 'en ligne' ||
+      statusStr === 'running' ||
+      predCount > 0 ||
+      Boolean(st && st.active)
+    );
+    if (healthStr.includes('alerte') && isHealthyFeed) {
+      return false;
+    }
+    return healthStr.includes('alerte');
   }
 
   function openBotFromHud(botKey) {
@@ -3376,7 +3390,8 @@
       const st = brainBotState[k] || {};
       const lp = (st.raw_payload && Object.keys(st.raw_payload).length) ? st.raw_payload : {};
       if (isBotWarningState(st, lp)) return false;
-      return Boolean(st.active || b.active);
+      const predCount = k === 'bmed' && Array.isArray(st.predictions) ? st.predictions.length : 0;
+      return Boolean(st.active || b.active || predCount > 0);
     }).length;
 
     const countEl = document.getElementById('hud-bots-count');
