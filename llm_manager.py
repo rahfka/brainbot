@@ -11,6 +11,11 @@ import db
 import security
 from bots.registry import manager
 
+try:
+    from ddgs import DDGS as _DDGS
+except Exception:
+    _DDGS = None
+
 PROVIDER_URLS = {
     "groq": "https://api.groq.com/openai/v1/chat/completions",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -76,6 +81,44 @@ _ECOSYSTEM_KEYWORDS = (
     "annul",
 )
 
+_WEB_SEARCH_TRIGGERS = (
+    "météo",
+    "meteo",
+    "temps qu'il fait",
+    "température",
+    "temperature",
+    "actualité",
+    "actualités",
+    "actualite",
+    "actualites",
+    "news",
+    "aujourd'hui",
+    "aujourdhui",
+    "demain",
+    "hier",
+    "cette semaine",
+    "en ce moment",
+    "actuellement",
+    "prix",
+    "cours",
+    "score",
+    "résultat",
+    "resultat",
+    "classement",
+    "cherche",
+    "recherche",
+    "internet",
+    "en ligne",
+    "sur le web",
+    "qui est",
+    "c'est quoi",
+    "quand",
+    "dernière",
+    "dernier",
+    "2025",
+    "2026",
+)
+
 
 async def _get_http_client() -> httpx.AsyncClient:
     global _SHARED_HTTP_CLIENT
@@ -115,6 +158,43 @@ def _as_text(value: Any) -> str:
                     parts.append(str(txt))
         return "".join(parts)
     return str(value)
+
+
+def _needs_web_search(prompt: str) -> bool:
+    low = _as_text(prompt).lower().strip()
+    if not low or len(low) < 4:
+        return False
+    return any(t in low for t in _WEB_SEARCH_TRIGGERS)
+
+
+async def _run_web_search(query: str, max_results: int = 5) -> str:
+    clean_q = _as_text(query).strip()
+    if not clean_q:
+        return ""
+    if _DDGS is None:
+        return "Recherche web non disponible (paquet 'ddgs' non installé)."
+
+    def _sync_search() -> list[dict[str, Any]]:
+        with _DDGS() as ddgs:
+            return list(ddgs.text(clean_q, region="fr-fr", max_results=max_results))
+
+    try:
+        results = await asyncio.wait_for(asyncio.to_thread(_sync_search), timeout=5.5)
+    except Exception as e:
+        return f"Recherche web indisponible ({e})."
+
+    if not results:
+        return "Aucun résultat récent trouvé sur le web."
+
+    lines = [f"[RÉSULTATS RECHERCHE WEB POUR : {clean_q}]"]
+    for idx, r in enumerate(results, start=1):
+        if not isinstance(r, dict):
+            continue
+        title = _as_text(r.get("title")).strip()
+        body = _as_text(r.get("body")).strip()
+        href = _as_text(r.get("href")).strip()
+        lines.append(f"{idx}. {title} — {body} ({href})")
+    return "\n".join(lines)
 
 
 def _needs_ecosystem_context(prompt: str, context: dict[str, Any] | None) -> bool:
@@ -335,17 +415,27 @@ async def _build_system_prompt(
     context: dict[str, Any] | None,
     force_full_context: bool = False,
 ) -> str:
+    web_block = ""
+    if context and isinstance(context, dict) and context.get("web_search_results"):
+        web_block = (
+            "\n\n[RÉSULTATS WEB — UTILISE-LES POUR RÉPONDRE À JOUR]\n"
+            f"{_as_text(context['web_search_results'])[:2400]}"
+        )
+
     if context and isinstance(context, dict) and context.get("bot") == "assistant_perso":
         return (
-            "Tu es un professeur particulier rapide, clair et bienveillant pour un élève de 4ème (13 ans). "
+            "Tu es l'assistant pédagogique de BrainBot (professeur particulier rapide, clair et bienveillant "
+            "pour un élève de 4ème, ~13 ans). "
             "Déduis l'intention probable même si la question est courte, incomplète ou comporte des fautes. "
             "Explique simplement étape par étape et termine par une mini-vérification ou suite courte."
+            f"{web_block}"
         )
 
     if not force_full_context and not _needs_ecosystem_context(prompt, context):
         return (
-            "Tu es une IA polyvalente, rapide et précise. "
+            "Tu es l'assistant IA de BrainBot : polyvalent, rapide et précis. "
             "Réponds de façon claire, structurée et directe en français, en tenant compte du fil de la conversation."
+            f"{web_block}"
         )
 
     memoire_bots = _as_text(await db.get_all_bots_memory())
@@ -359,6 +449,7 @@ async def _build_system_prompt(
         "quand ils n'ont pas eu d'événement récent ; seul Crypto tourne en continu toutes les 30s. "
         "Ne révèle jamais de clés API brutes et n'invente jamais de chiffres absents du contexte.\n\n"
         "BALISES INTERNES OPTIONNELLES (uniquement si explicitement nécessaire) :\n"
+        "- Recherche web : [WEB_SEARCH: requête courte]\n"
         "- Inspection live : [FETCH_BOT: bot_key]\n"
         "- Historique base : [READ_EVENTS: bot_key]\n"
         "- Mémoire durable : [SAVE_BOT: NomDuBot | Rôle court | Détails complets]\n"
@@ -366,10 +457,12 @@ async def _build_system_prompt(
     )
 
     parties = [base]
+    if web_block:
+        parties.append(web_block.strip())
     if heartbeats:
         hb_text = json.dumps(heartbeats, ensure_ascii=False, default=str)
-        if len(hb_text) > 1800:
-            hb_text = hb_text[:1800] + "..."
+        if len(hb_text) > 1600:
+            hb_text = hb_text[:1600] + "..."
         parties.append(f"[TÉLÉMÉTRIE HEARTBEAT]\n{hb_text}")
     if memoire_fichiers:
         parties.append(memoire_fichiers)
@@ -377,10 +470,12 @@ async def _build_system_prompt(
         parties.append(memoire_bots)
 
     if context:
-        compact_ctx = json.dumps(context, ensure_ascii=False, default=str)
-        if len(compact_ctx) > 3200:
-            compact_ctx = compact_ctx[:3200] + "..."
-        parties.append(f"[CONTEXTE]\n{compact_ctx}")
+        ctx_copy = {k: v for k, v in context.items() if k != "web_search_results"}
+        if ctx_copy:
+            compact_ctx = json.dumps(ctx_copy, ensure_ascii=False, default=str)
+            if len(compact_ctx) > 2800:
+                compact_ctx = compact_ctx[:2800] + "..."
+            parties.append(f"[CONTEXTE]\n{compact_ctx}")
 
     return "\n\n".join(parties)
 
@@ -460,7 +555,6 @@ async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) 
     resolved = manager._resolve_key(_as_text(bot_key))
     if resolved not in {"crypto", "nailsbypam", "actu", "bmed"}:
         return None
-    # Évite de déclencher un appel LLM à chaque tick de scan crypto toutes les 30s sauf alerte/erreur
     if resolved == "crypto":
         status_low = str(payload.get("status") or "").lower()
         has_alert = bool(payload.get("error")) or any(
@@ -554,14 +648,18 @@ async def _call_single_model(
                 f"Aucune clé API trouvée pour '{provider}'. Ajoute-la via la gestion des clés."
             )
 
-    try:
-        return await _call_ollama(prompt, None, system_prompt, history_messages)
-    except Exception as e:
-        err_details = " | ".join(erreurs) if erreurs else "Aucune source disponible"
-        raise Exception(
-            f"Les clés ({provider}) ont échoué et Ollama est indisponible "
-            f"({e}). Détail : {err_details}"
-        )
+    if os.environ.get("OLLAMA_URL", "").strip():
+        try:
+            return await _call_ollama(prompt, None, system_prompt, history_messages)
+        except Exception as e:
+            err_details = " | ".join(erreurs) if erreurs else "Aucune source disponible"
+            raise Exception(
+                f"Les clés ({provider}) ont échoué et Ollama est indisponible "
+                f"({e}). Détail : {err_details}"
+            )
+
+    err_details = " | ".join(erreurs) if erreurs else "Aucune clé API active"
+    raise Exception(f"Échec des fournisseurs ({provider}). Détail : {err_details}")
 
 
 async def generate_response(
@@ -582,9 +680,14 @@ async def generate_response(
     current_prompt = clean_prompt
     read_pattern = r"\[READ_EVENTS:\s*(.*?)\s*\]"
     fetch_pattern = r"\[FETCH_BOT:\s*(.*?)\s*\]"
+    search_pattern = r"\[WEB_SEARCH:\s*(.*?)\s*\]"
     max_rounds = 2
     failed_keys: set[str] = set()
     force_full = False
+
+    if _needs_web_search(clean_prompt) and "web_search_results" not in working_ctx:
+        working_ctx["web_search_results"] = await _run_web_search(clean_prompt)
+        force_full = True
 
     if extra_messages:
         history_snapshot = [
@@ -617,14 +720,19 @@ async def generate_response(
 
         read_matches = list(re.finditer(read_pattern, raw_rep, flags=re.IGNORECASE))
         fetch_matches = list(re.finditer(fetch_pattern, raw_rep, flags=re.IGNORECASE))
+        search_matches = list(re.finditer(search_pattern, raw_rep, flags=re.IGNORECASE))
 
-        if not read_matches and not fetch_matches:
+        if not read_matches and not fetch_matches and not search_matches:
             final_clean = await _traiter_et_sauvegarder_memoire(raw_rep)
             if use_chat_history and not extra_messages and final_clean:
                 await _record_turn_history(clean_prompt, final_clean)
             return final_clean
 
         force_full = True
+
+        if search_matches and "web_search_results" not in working_ctx:
+            q_text = _as_text(search_matches[0].group(1)).strip() or clean_prompt
+            working_ctx["web_search_results"] = await _run_web_search(q_text)
 
         if read_matches:
             fetched_events: dict[str, list[dict]] = {}
@@ -645,12 +753,13 @@ async def generate_response(
             working_ctx["live_bot_pulls"] = existing_pulls
 
         cleaned_partial = re.sub(read_pattern, "", raw_rep, flags=re.IGNORECASE)
-        cleaned_partial = re.sub(fetch_pattern, "", cleaned_partial, flags=re.IGNORECASE).strip()
+        cleaned_partial = re.sub(fetch_pattern, "", cleaned_partial, flags=re.IGNORECASE)
+        cleaned_partial = re.sub(search_pattern, "", cleaned_partial, flags=re.IGNORECASE).strip()
         current_prompt = (
             f"Question initiale : {clean_prompt}\n"
             f"Ébauche précédente : {cleaned_partial}\n"
             "Les données demandées ont été ajoutées au contexte. "
-            "Rédige maintenant la réponse finale complète et concise sans balise [READ_EVENTS] ni [FETCH_BOT]."
+            "Rédige maintenant la réponse finale complète et concise sans balise interne."
         )
 
     final_prompt = await _build_system_prompt(
@@ -668,7 +777,8 @@ async def generate_response(
         )
     )
     cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE)
-    cleaned_final = re.sub(fetch_pattern, "", cleaned_final, flags=re.IGNORECASE).strip()
+    cleaned_final = re.sub(fetch_pattern, "", cleaned_final, flags=re.IGNORECASE)
+    cleaned_final = re.sub(search_pattern, "", cleaned_final, flags=re.IGNORECASE).strip()
     final_clean = await _traiter_et_sauvegarder_memoire(cleaned_final)
 
     if use_chat_history and not extra_messages and final_clean:
@@ -720,7 +830,7 @@ async def _call_openai_format(
             "max_tokens": 1400,
             "messages": _assemble_messages(system_prompt, prompt, history_messages),
         },
-        timeout=9.0,
+        timeout=7.5,
     )
 
     if response.status_code != 200:
@@ -756,7 +866,7 @@ async def _call_ollama(
             "model": resolved_model,
             "messages": _assemble_messages(system_prompt, prompt, history_messages),
         },
-        timeout=10.0,
+        timeout=8.0,
     )
     if response.status_code != 200:
         raise Exception(f"Erreur Ollama ({response.status_code}): {_as_text(response.text)[:240]}")
