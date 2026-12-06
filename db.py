@@ -7,12 +7,13 @@ import asyncpg
 
 _pool: Optional[asyncpg.Pool] = None
 
+# Seuils adaptés : 'crypto' tourne en boucle courte (30s), les autres sont événementiels / planifiés
 SILENCE_THRESHOLDS_MIN: dict[str, int] = {
     "crypto": 10,
-    "actu": 60,
-    "bmed": 75,
-    "nailsbypam": 30,
-    "assistant_perso": 60,
+    "actu": 360,
+    "bmed": 360,
+    "nailsbypam": 240,
+    "assistant_perso": 360,
 }
 
 KNOWN_BOTS: list[str] = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
@@ -156,6 +157,13 @@ async def append_chat_message_db(role: str, content: str, keep_last: int = 24):
             """,
             keep_last,
         )
+
+
+async def clear_chat_history_db():
+    if _pool is None:
+        return
+    async with _pool.acquire() as conn:
+        await conn.execute("DELETE FROM chat_history")
 
 
 async def get_recent_chat_history_db(limit: int = 20) -> list[dict[str, str]]:
@@ -372,8 +380,10 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
 
         computed_status = (r["status"] or "OK").upper()
         threshold = SILENCE_THRESHOLDS_MIN.get(k)
+        # Ne passe en WARNING_SILENCE que pour 'crypto' ou si le bot a signalé une erreur active
         if (
-            threshold is not None
+            k == "crypto"
+            and threshold is not None
             and age_min is not None
             and age_min > threshold
             and computed_status == "OK"
@@ -399,8 +409,8 @@ async def get_all_heartbeats_db() -> list[dict[str, Any]]:
         else:
             report.append({
                 "bot_key": k,
-                "status": "NO_HEARTBEAT",
-                "summary": "Aucun ping reçu dans bot_heartbeats.",
+                "status": "STANDBY",
+                "summary": "En veille / en attente d'événement.",
                 "metrics": {},
                 "last_error": None,
                 "last_ping_utc": None,
