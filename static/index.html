@@ -25,19 +25,19 @@
     --text-bright: #e0f7e9;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
 
-    --grok-bg: #050c09;
-    --grok-panel: #091611;
-    --grok-panel-alt: #0c1d17;
-    --grok-border: rgba(34, 197, 94, 0.24);
-    --grok-border-bright: rgba(74, 222, 128, 0.55);
+    --grok-bg: #040b09;
+    --grok-panel: #071410;
+    --grok-panel-alt: #0b1d17;
+    --grok-border: rgba(52, 211, 153, 0.26);
+    --grok-border-bright: rgba(74, 222, 128, 0.62);
     --grok-green: #22c55e;
     --grok-green-bright: #4ade80;
     --grok-red: #ef4444;
     --grok-amber: #f59e0b;
-    --grok-cyan: #06b6d4;
+    --grok-cyan: #00e5ff;
     --grok-purple: #a855f7;
-    --grok-muted: #6b8f7d;
-    --grok-text: #e6f4ec;
+    --grok-muted: #7da392;
+    --grok-text: #ecfdf5;
     --radius-card: 16px;
     --radius-sub: 12px;
     --radius-pill: 999px;
@@ -1026,8 +1026,524 @@
     box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
   }
 
-  /* ========== VUES CRYPTO & PLANÈTE ========== */
-  #view-crypto,
+  /* ========== VUE CRYPTO OPTIMISÉE S24 ULTRA & THÈME NÉON ========== */
+  #view-crypto {
+    background:
+      radial-gradient(circle at 12% 8%, rgba(0, 229, 255, 0.12), transparent 42%),
+      radial-gradient(circle at 88% 15%, rgba(168, 85, 247, 0.11), transparent 44%),
+      radial-gradient(circle at 50% 92%, rgba(74, 222, 128, 0.1), transparent 48%),
+      var(--grok-bg);
+    color: var(--grok-text);
+    padding: max(10px, env(safe-area-inset-top)) 10px calc(88px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+
+  #view-crypto .grok-shell {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    background: linear-gradient(170deg, rgba(8, 24, 19, 0.94), rgba(4, 13, 10, 0.98));
+    border: 1.5px solid rgba(74, 222, 128, 0.36);
+    border-radius: 18px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow:
+      0 0 28px rgba(0, 229, 255, 0.1),
+      0 0 36px rgba(34, 197, 94, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    min-height: auto;
+  }
+
+  #view-crypto .grok-topbar-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(6, 19, 15, 0.95);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    border-radius: var(--radius-pill);
+    padding: 7px 13px;
+    font-size: 10px;
+    color: #b7ded0;
+  }
+
+  #view-crypto .grok-mode-pill {
+    border: 1px solid rgba(74, 222, 128, 0.55);
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.16);
+    border-radius: var(--radius-pill);
+    padding: 3px 10px;
+    font-size: 9.5px;
+    font-weight: 700;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.18);
+  }
+
+  #view-crypto .grok-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(130deg, rgba(11, 35, 28, 0.96), rgba(6, 18, 28, 0.96));
+    border: 1.5px solid rgba(0, 229, 255, 0.38);
+    border-radius: var(--radius-card);
+    padding: 13px 14px;
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.1);
+  }
+
+  #view-crypto .grok-brand-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  #view-crypto .back-btn {
+    background: rgba(7, 24, 38, 0.95);
+    border: 1.5px solid rgba(0, 229, 255, 0.5);
+    border-radius: 12px;
+    color: var(--hud-cyan);
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.16s ease;
+  }
+  #view-crypto .back-btn:hover, #view-crypto .back-btn:active {
+    border-color: var(--grok-green-bright);
+    color: var(--grok-green-bright);
+    transform: translateX(-1px);
+  }
+
+  #view-crypto .grok-avatar {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: radial-gradient(circle at 30% 25%, rgba(0, 229, 255, 0.2), rgba(7, 22, 17, 0.96));
+    color: var(--grok-green-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--grok-green-bright);
+    box-shadow: 0 0 16px rgba(74, 222, 128, 0.25);
+    flex-shrink: 0;
+  }
+  #view-crypto .grok-avatar svg { width: 28px; height: 28px; }
+
+  #view-crypto .grok-title {
+    font-size: clamp(16px, 4vw, 20px);
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+  }
+
+  #view-crypto .grok-subline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 10px;
+    color: #9bc7b7;
+  }
+  #view-crypto .grok-live-dot {
+    color: var(--grok-green-bright);
+    font-weight: 700;
+  }
+
+  #view-crypto .grok-header-right {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(0, 229, 255, 0.2);
+  }
+  @media (min-width: 780px) {
+    #view-crypto .grok-header-right {
+      width: auto;
+      padding-top: 0;
+      border-top: none;
+      gap: 16px;
+    }
+  }
+
+  #view-crypto .grok-balance-box { text-align: left; }
+  @media (min-width: 780px) {
+    #view-crypto .grok-balance-box { text-align: right; }
+  }
+  #view-crypto .grok-balance-val {
+    font-size: clamp(20px, 5vw, 25px);
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.1;
+  }
+  #view-crypto .grok-balance-val span {
+    color: var(--grok-green-bright);
+    font-size: 16px;
+  }
+  #view-crypto .grok-balance-lbl {
+    font-size: 9px;
+    color: var(--grok-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-top: 2px;
+  }
+
+  #view-crypto .grok-wl-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    flex: 1;
+    max-width: 280px;
+  }
+  #view-crypto .grok-wl-item {
+    background: rgba(5, 16, 13, 0.92);
+    border: 1px solid rgba(74, 222, 128, 0.28);
+    border-radius: 12px;
+    padding: 6px 10px;
+    text-align: center;
+  }
+  #view-crypto .grok-wl-num { font-size: 14px; font-weight: 800; line-height: 1.15; }
+  #view-crypto .grok-wl-num.w { color: var(--grok-green-bright); }
+  #view-crypto .grok-wl-num.l { color: #ff6b8b; }
+  #view-crypto .grok-wl-num.t { color: #ffffff; }
+  #view-crypto .grok-wl-txt {
+    font-size: 8.5px;
+    color: var(--grok-muted);
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  #view-crypto .grok-grid {
+    display: grid;
+    grid-template-columns: 265px minmax(0, 1fr) 300px;
+    gap: 10px;
+    align-items: start;
+  }
+
+  @media (max-width: 1100px) {
+    #view-crypto .grok-grid { grid-template-columns: 245px minmax(0, 1fr); }
+    #view-crypto .grok-col-right {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+
+  @media (max-width: 780px) {
+    #view-crypto .grok-grid { grid-template-columns: 1fr; }
+    #view-crypto .grok-col-right { grid-template-columns: 1fr; }
+  }
+
+  #view-crypto .grok-card {
+    background: linear-gradient(160deg, rgba(10, 27, 22, 0.95), rgba(5, 14, 11, 0.98));
+    border: 1px solid rgba(74, 222, 128, 0.28);
+    border-radius: var(--radius-card);
+    padding: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  #view-crypto .grok-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: #a7f3d0;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(74, 222, 128, 0.16);
+  }
+
+  #view-crypto .grok-pill-count {
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.36);
+    color: #a5f3fc;
+    border-radius: var(--radius-pill);
+    padding: 2px 9px;
+    font-size: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  #view-crypto .watchlist-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: var(--radius-sub);
+    background: rgba(5, 14, 11, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.25);
+    margin-bottom: 8px;
+    overflow: visible;
+  }
+  #view-crypto .watchlist-item:last-child { margin-bottom: 0; }
+  #view-crypto .watchlist-sym { font-size: 11.5px; font-weight: 800; color: #ffffff; }
+  #view-crypto .watchlist-sub { font-size: 9.5px; color: var(--grok-muted); margin-top: 3px; }
+  #view-crypto .watchlist-idx { font-size: 12px; font-weight: 800; color: #ffffff; }
+  #view-crypto .watchlist-chg {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+  }
+
+  #view-crypto .report-rotator-viewport {
+    position: relative;
+    min-height: 92px;
+    max-height: 150px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+    border-radius: var(--radius-sub);
+    background: rgba(4, 11, 8, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.25);
+    padding: 8px;
+  }
+
+  #view-crypto .report-scan-block {
+    background: rgba(11, 29, 23, 0.9);
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  #view-crypto .report-scan-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--grok-green-bright);
+    font-weight: 800;
+    font-size: 9.5px;
+    border-bottom: 1px dashed rgba(74, 222, 128, 0.22);
+    padding-bottom: 4px;
+  }
+  #view-crypto .report-pair-line {
+    font-size: 10px;
+    line-height: 1.45;
+    color: #e6f4ec;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(5, 13, 10, 0.9);
+    border-left: 3px solid var(--grok-green-bright);
+  }
+
+  #view-crypto .grok-radar-stage {
+    position: relative;
+    min-height: 148px;
+    border-radius: var(--radius-card);
+    background:
+      radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.1), rgba(4, 12, 9, 0.97) 75%);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    overflow: hidden;
+  }
+
+  #view-crypto .radar-scope {
+    position: relative;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(74, 222, 128, 0.45);
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.16) 0%, rgba(5, 15, 11, 0.82) 76%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin: 0 auto;
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.16), inset 0 0 16px rgba(0, 229, 255, 0.12);
+  }
+  #view-crypto .radar-ring.r1 { width: 42px; height: 42px; }
+  #view-crypto .radar-ring.r2 { width: 84px; height: 84px; }
+  #view-crypto .radar-ring.r3 { width: 122px; height: 122px; border-style: solid; border-color: rgba(74, 222, 128, 0.22); }
+
+  #view-crypto .grok-node-box {
+    position: relative;
+    z-index: 2;
+    background: rgba(6, 19, 26, 0.94);
+    border: 1px solid rgba(0, 229, 255, 0.34);
+    border-radius: 12px;
+    padding: 8px 9px;
+    text-align: center;
+    min-width: 82px;
+  }
+  #view-crypto .grok-node-title { font-size: 9.5px; font-weight: 800; color: #ffffff; margin-top: 3px; }
+  #view-crypto .grok-node-sub { font-size: 9px; color: var(--grok-green-bright); font-weight: 700; margin-top: 2px; }
+
+  @media (max-width: 640px) {
+    #view-crypto .grok-radar-stage { flex-direction: column; gap: 10px; padding: 10px; }
+    #view-crypto .grok-radar-side-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  }
+
+  #view-crypto .grok-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  @media (max-width: 640px) {
+    #view-crypto .grok-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  #view-crypto .grok-kpi-box {
+    background: rgba(5, 15, 11, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    border-radius: var(--radius-sub);
+    padding: 9px 10px;
+  }
+  #view-crypto .grok-kpi-lbl { font-size: 9px; color: var(--grok-muted); text-transform: uppercase; font-weight: 700; }
+  #view-crypto .grok-kpi-val { font-size: 13.5px; font-weight: 800; color: #ffffff; margin-top: 3px; }
+  #view-crypto .grok-kpi-sub { font-size: 9px; color: var(--grok-muted); margin-top: 2px; }
+
+  #view-crypto .grok-equity-svg {
+    width: 100%;
+    height: 78px;
+    background: rgba(4, 12, 9, 0.92);
+    border: 1px solid rgba(74, 222, 128, 0.22);
+    border-radius: var(--radius-sub);
+    padding: 6px;
+  }
+  #view-crypto .grok-kv-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    padding: 5px 2px;
+  }
+
+  #view-crypto .risk-panel-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  @media (min-width: 781px) and (max-width: 1100px) {
+    #view-crypto .risk-panel-grid { grid-template-columns: 1fr; }
+  }
+  @media (min-width: 1101px) {
+    #view-crypto .risk-panel-grid { grid-template-columns: 1fr; }
+  }
+
+  #view-crypto .risk-box {
+    background: rgba(5, 14, 11, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    border-radius: var(--radius-sub);
+    padding: 10px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  @media (max-width: 520px) {
+    #view-crypto .risk-box { flex-direction: column; align-items: flex-start; }
+  }
+  #view-crypto .risk-box-lbl { font-size: 9.5px; color: var(--grok-muted); text-transform: uppercase; font-weight: 700; }
+  #view-crypto .risk-box-val { font-size: 15px; font-weight: 800; color: #fff; }
+  #view-crypto .risk-box-val.green { color: var(--grok-green-bright); }
+  #view-crypto .risk-box-val.red { color: #ff6b8b; }
+
+  #view-crypto .dyn-filters-viewport {
+    position: relative;
+    max-height: 240px;
+    overflow-y: auto;
+    border-radius: var(--radius-sub);
+    background: rgba(4, 11, 8, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    padding: 7px;
+  }
+
+  #view-crypto .pair-filter-card {
+    background: rgba(9, 24, 19, 0.92);
+    border: 1px solid rgba(74, 222, 128, 0.24);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #view-crypto .filters-pair-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--grok-green-bright);
+    font-weight: 800;
+    padding-bottom: 5px;
+    border-bottom: 1px dashed rgba(74, 222, 128, 0.22);
+  }
+  #view-crypto .filters-pair-header span.pair-meta {
+    color: #bae6fd;
+    font-weight: 600;
+    font-size: 9.5px;
+  }
+
+  #view-crypto .grok-filters-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #view-crypto .filter-box {
+    background: rgba(5, 14, 11, 0.95);
+    border: 1px solid rgba(74, 222, 128, 0.2);
+    border-radius: 9px;
+    padding: 6px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  #view-crypto .filter-name {
+    font-size: 9px;
+    color: var(--grok-muted);
+    text-transform: uppercase;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #view-crypto .filter-val {
+    font-size: 9.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #view-crypto .filter-box.ok {
+    border-color: rgba(74, 222, 128, 0.5);
+    background: rgba(34, 197, 94, 0.1);
+  }
+  #view-crypto .filter-box.ok .filter-val { color: var(--grok-green-bright); }
+  #view-crypto .filter-box.ko {
+    border-color: rgba(239, 68, 68, 0.42);
+    background: rgba(239, 68, 68, 0.08);
+  }
+  #view-crypto .filter-box.ko .filter-val { color: #fca5a5; }
+
+  /* ========== VUE PLANÈTE (AUTRES BOTS) ========== */
   #view-planet {
     background:
       radial-gradient(circle at 20% 0%, rgba(34, 197, 94, 0.08), transparent 45%),
@@ -1038,7 +1554,7 @@
     gap: 10px;
   }
 
-  .grok-shell {
+  #view-planet .grok-shell {
     width: 100%;
     max-width: 1440px;
     margin: 0 auto;
@@ -1053,7 +1569,7 @@
     min-height: 100%;
   }
 
-  .grok-topbar-strip {
+  #view-planet .grok-topbar-strip {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1067,13 +1583,13 @@
     color: var(--grok-muted);
   }
 
-  .grok-dots { display: flex; gap: 6px; align-items: center; }
-  .grok-dot { width: 8px; height: 8px; border-radius: 50%; }
-  .grok-dot.r { background: #ef4444; }
-  .grok-dot.y { background: #f59e0b; }
-  .grok-dot.g { background: #22c55e; }
+  #view-planet .grok-dots { display: flex; gap: 6px; align-items: center; }
+  #view-planet .grok-dot { width: 8px; height: 8px; border-radius: 50%; }
+  #view-planet .grok-dot.r { background: #ef4444; }
+  #view-planet .grok-dot.y { background: #f59e0b; }
+  #view-planet .grok-dot.g { background: #22c55e; }
 
-  .grok-mode-pill {
+  #view-planet .grok-mode-pill {
     border: 1px solid rgba(74, 222, 128, 0.45);
     color: var(--grok-green-bright);
     background: rgba(34, 197, 94, 0.12);
@@ -1083,7 +1599,7 @@
     font-weight: 600;
   }
 
-  .grok-header {
+  #view-planet .grok-header {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -1095,9 +1611,9 @@
     padding: 14px 16px;
   }
 
-  .grok-brand-left { display: flex; align-items: center; gap: 12px; }
+  #view-planet .grok-brand-left { display: flex; align-items: center; gap: 12px; }
 
-  .back-btn {
+  #view-planet .back-btn {
     background: rgba(15, 36, 27, 0.9);
     border: 1px solid var(--grok-border);
     border-radius: 12px;
@@ -1111,12 +1627,12 @@
     justify-content: center;
     transition: all 0.18s ease;
   }
-  .back-btn:hover {
+  #view-planet .back-btn:hover {
     border-color: var(--grok-green-bright);
     box-shadow: 0 0 12px rgba(74, 222, 128, 0.25);
   }
 
-  .grok-avatar {
+  #view-planet .grok-avatar {
     width: 50px;
     height: 50px;
     border-radius: 16px;
@@ -1129,65 +1645,12 @@
     box-shadow: 0 0 18px rgba(34, 197, 94, 0.28), inset 0 0 12px rgba(74, 222, 128, 0.15);
     flex-shrink: 0;
   }
-  .grok-avatar svg { width: 32px; height: 32px; }
 
-  .grok-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .grok-title {
-    font-size: 18px;
-    font-weight: 700;
-    color: #ffffff;
-    letter-spacing: 0.4px;
-  }
-
-  .grok-subline {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-top: 5px;
-    font-size: 9px;
-    color: var(--grok-muted);
-  }
-  .grok-live-dot { color: var(--grok-green-bright); font-weight: 700; }
-
-  .grok-header-right {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-
-  .grok-balance-box { text-align: right; }
-  .grok-balance-val {
-    font-size: 24px;
-    font-weight: 700;
-    color: #ffffff;
-    line-height: 1.1;
-  }
-  .grok-balance-val span { color: var(--grok-muted); font-size: 16px; }
-  .grok-balance-lbl { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; letter-spacing: 1px; }
-
-  .grok-wl-group { display: flex; gap: 10px; align-items: center; }
-  .grok-wl-item {
-    background: var(--grok-panel-alt);
-    border: 1px solid var(--grok-border);
-    border-radius: 14px;
-    padding: 6px 12px;
-    text-align: center;
-    min-width: 56px;
-  }
-  .grok-wl-num { font-size: 15px; font-weight: 700; line-height: 1.1; }
-  .grok-wl-num.w { color: var(--grok-green-bright); }
-  .grok-wl-num.l { color: var(--grok-red); }
-  .grok-wl-num.t { color: #ffffff; }
-  .grok-wl-txt { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; }
-
-  .grok-grid {
-    display: grid;
-    grid-template-columns: 270px 1fr 310px;
-    gap: 10px;
-    align-items: start;
-  }
+  #view-planet .grok-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #view-planet .grok-title { font-size: 18px; font-weight: 700; color: #ffffff; letter-spacing: 0.4px; }
+  #view-planet .grok-subline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 5px; font-size: 9px; color: var(--grok-muted); }
+  #view-planet .grok-live-dot { color: var(--grok-green-bright); font-weight: 700; }
+  #view-planet .grok-header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
   .planet-main-grid {
     display: grid;
@@ -1197,20 +1660,18 @@
   }
 
   @media (max-width: 1100px) {
-    .grok-grid,
     .planet-main-grid { grid-template-columns: 250px 1fr; }
-    .grok-col-right { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    #view-planet .grok-col-right { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   }
 
   @media (max-width: 760px) {
-    .grok-grid,
     .planet-main-grid { grid-template-columns: 1fr; }
-    .grok-col-right { grid-template-columns: 1fr; }
+    #view-planet .grok-col-right { grid-template-columns: 1fr; }
   }
 
-  .grok-col { display: flex; flex-direction: column; gap: 10px; }
+  #view-planet .grok-col { display: flex; flex-direction: column; gap: 10px; }
 
-  .grok-card {
+  #view-planet .grok-card {
     background: var(--grok-panel-alt);
     border: 1px solid var(--grok-border);
     border-radius: var(--radius-card);
@@ -1218,7 +1679,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
   }
 
-  .grok-card-head {
+  #view-planet .grok-card-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1231,7 +1692,7 @@
     margin-bottom: 10px;
   }
 
-  .grok-pill-count {
+  #view-planet .grok-pill-count {
     background: rgba(34, 197, 94, 0.12);
     border: 1px solid rgba(74, 222, 128, 0.3);
     color: var(--grok-green-bright);
@@ -1423,34 +1884,6 @@
     border-top: 1px dashed rgba(34, 197, 94, 0.15);
   }
 
-  .watchlist-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px;
-    border-radius: var(--radius-sub);
-    background: #07110d;
-    border: 1px solid rgba(34, 197, 94, 0.2);
-    margin-bottom: 9px;
-    overflow: visible;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  }
-  .watchlist-item:last-child { margin-bottom: 0; }
-  .watchlist-left { min-width: 0; position: relative; z-index: 2; }
-  .watchlist-sym { font-size: 10.5px; font-weight: 700; color: #ffffff; }
-  .watchlist-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .watchlist-right { text-align: right; flex-shrink: 0; position: relative; z-index: 2; }
-  .watchlist-idx { font-size: 10.5px; font-weight: 800; color: #e6f4ec; }
-  .watchlist-chg {
-    display: inline-block;
-    margin-top: 3px;
-    font-size: 8px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: var(--radius-pill);
-  }
   .watchlist-chg.pos {
     background: rgba(34, 197, 94, 0.15);
     color: var(--grok-green-bright);
@@ -1463,9 +1896,9 @@
   }
 
   .watchlist-item.tech-ping-active {
-    border-color: rgba(0, 229, 255, 0.24);
-    background: #061217;
-    box-shadow: 0 0 14px rgba(0, 229, 255, 0.08);
+    border-color: rgba(0, 229, 255, 0.35);
+    background: rgba(5, 19, 24, 0.96);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.12);
   }
 
   .tech-ping-svg {
@@ -1504,18 +1937,6 @@
     100% { stroke-dashoffset: -300; }
   }
 
-  .report-rotator-viewport {
-    position: relative;
-    min-height: 112px;
-    max-height: 180px;
-    overflow-y: auto;
-    margin-bottom: 10px;
-    border-radius: var(--radius-sub);
-    background: #06100c;
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    padding: 6px;
-  }
-
   .report-rotator-track,
   .report-cycle,
   .dyn-filters-track,
@@ -1525,101 +1946,7 @@
     gap: 8px;
   }
 
-  .dyn-filters-viewport {
-    position: relative;
-    max-height: 220px;
-    overflow-y: auto;
-    border-radius: var(--radius-sub);
-    background: #06100c;
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    padding: 6px;
-  }
-
-  .pair-filter-card {
-    background: rgba(10, 25, 19, 0.88);
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    border-radius: 10px;
-    padding: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .filters-pair-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    font-size: 8.5px;
-    color: var(--grok-green-bright);
-    font-weight: 700;
-    padding-bottom: 4px;
-    border-bottom: 1px dashed rgba(34, 197, 94, 0.2);
-  }
-  .filters-pair-header span.pair-meta {
-    color: var(--grok-muted);
-    font-weight: 400;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .grok-filters-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 5px;
-  }
-
-  .filter-box {
-    background: rgba(7, 17, 13, 0.92);
-    border: 1px solid rgba(34, 197, 94, 0.16);
-    border-radius: 8px;
-    padding: 5px 7px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 4px;
-  }
-  .filter-name { font-size: 7.5px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; white-space: nowrap; }
-  .filter-val { font-size: 8.5px; font-weight: 700; white-space: nowrap; }
-
-  .filter-box.ok { border-color: rgba(74, 222, 128, 0.45); background: rgba(34, 197, 94, 0.08); }
-  .filter-box.ok .filter-val { color: var(--grok-green-bright); }
-  .filter-box.ko { border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.06); }
-  .filter-box.ko .filter-val { color: #fca5a5; }
-
-  .grok-radar-stage {
-    position: relative;
-    height: 184px;
-    border-radius: var(--radius-card);
-    background: radial-gradient(circle at center, rgba(34, 197, 94, 0.12), rgba(5, 12, 9, 0.96) 74%);
-    border: 1px solid rgba(34, 197, 94, 0.25);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 18px;
-    overflow: hidden;
-  }
-
-  .radar-scope {
-    position: relative;
-    width: 158px;
-    height: 158px;
-    border-radius: 50%;
-    border: 1px solid rgba(74, 222, 128, 0.35);
-    background: radial-gradient(circle, rgba(34, 197, 94, 0.14) 0%, rgba(7, 18, 13, 0.7) 75%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin: 0 auto;
-    box-shadow: 0 0 25px rgba(34, 197, 94, 0.14), inset 0 0 20px rgba(34, 197, 94, 0.12);
-  }
-
   .radar-ring { position: absolute; border-radius: 50%; border: 1px dashed rgba(74, 222, 128, 0.24); pointer-events: none; }
-  .radar-ring.r1 { width: 54px; height: 54px; }
-  .radar-ring.r2 { width: 104px; height: 104px; }
-  .radar-ring.r3 { width: 152px; height: 152px; border-style: solid; border-color: rgba(74, 222, 128, 0.2); }
   .radar-cross-h { position: absolute; width: 100%; height: 1px; background: rgba(74, 222, 128, 0.12); pointer-events: none; }
   .radar-cross-v { position: absolute; width: 1px; height: 100%; background: rgba(74, 222, 128, 0.12); pointer-events: none; }
   .grok-radar-sweep { position: absolute; width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 66%, rgba(74, 222, 128, 0.34) 100%); animation: sweep 2.8s linear infinite; pointer-events: none; }
@@ -1642,90 +1969,13 @@
   .radar-center-title { font-size: 9px; font-weight: 700; color: #fff; }
   .radar-center-sub { font-size: 8px; color: var(--grok-green-bright); margin-top: 1px; }
 
-  .grok-node-box {
-    position: relative;
-    z-index: 2;
-    background: rgba(9, 22, 17, 0.92);
-    border: 1px solid var(--grok-border);
-    border-radius: 14px;
-    padding: 8px 10px;
-    text-align: center;
-    min-width: 82px;
-  }
-  .grok-node-title { font-size: 9px; font-weight: 700; color: #ffffff; margin-top: 4px; }
-  .grok-node-sub { font-size: 8px; color: var(--grok-green-bright); margin-top: 2px; }
-
-  @media (max-width: 640px) {
-    .grok-radar-stage { height: auto; flex-direction: column; gap: 10px; padding: 12px; }
-    .grok-radar-side-row { display: flex; gap: 10px; width: 100%; justify-content: center; }
-  }
-
-  .grok-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
-  @media (max-width: 640px) { .grok-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-
-  .grok-kpi-box { background: rgba(7, 17, 13, 0.9); border: 1px solid rgba(34, 197, 94, 0.2); border-radius: var(--radius-sub); padding: 9px 10px; }
-  .grok-kpi-lbl { font-size: 8px; color: var(--grok-muted); text-transform: uppercase; }
-  .grok-kpi-val { font-size: 13px; font-weight: 700; color: #ffffff; margin-top: 3px; }
   .grok-kpi-val.green { color: var(--grok-green-bright); }
   .grok-kpi-val.warn { color: #fcd34d; }
-  .grok-kpi-sub { font-size: 8px; color: var(--grok-muted); margin-top: 2px; }
 
-  .grok-sub-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-
-  .grok-kv-row { display: flex; justify-content: space-between; font-size: 9px; padding: 4px 0; border-bottom: 1px dashed rgba(34, 197, 94, 0.14); }
   .grok-kv-row:last-child { border-bottom: none; }
   .grok-kv-k { color: var(--grok-muted); }
   .grok-kv-v { color: #ffffff; font-weight: 600; }
 
-  .grok-equity-svg { width: 100%; height: 74px; background: rgba(6, 15, 11, 0.85); border: 1px solid rgba(34, 197, 94, 0.18); border-radius: var(--radius-sub); padding: 6px; }
-
-  .risk-panel-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .risk-box {
-    background: rgba(7, 17, 13, 0.9);
-    border: 1px solid rgba(34, 197, 94, 0.2);
-    border-radius: var(--radius-sub);
-    padding: 10px 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .risk-box-lbl { font-size: 9px; color: var(--grok-muted); text-transform: uppercase; font-weight: 600; }
-  .risk-box-val { font-size: 16px; font-weight: 700; color: #fff; }
-  .risk-box-val.green { color: var(--grok-green-bright); }
-  .risk-box-val.red { color: var(--grok-red); }
-
-  .report-scan-block {
-    background: rgba(10, 25, 19, 0.85);
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    border-radius: 10px;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .report-scan-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: var(--grok-green-bright);
-    font-weight: 700;
-    font-size: 9px;
-    border-bottom: 1px dashed rgba(34, 197, 94, 0.2);
-    padding-bottom: 4px;
-  }
-  .report-pair-line {
-    font-size: 8.5px;
-    line-height: 1.45;
-    color: #dcefe5;
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: rgba(6, 15, 11, 0.85);
-    border-left: 2px solid rgba(74, 222, 128, 0.55);
-  }
   .report-pair-line strong { color: #ffffff; }
   .report-pair-line span.muted { color: var(--grok-muted); }
   .report-pair-line span.ok-tag { color: var(--grok-green-bright); font-weight: 700; }
@@ -1918,13 +2168,14 @@
   <div id="view-crypto" class="view">
     <div class="grok-shell">
       <div class="grok-topbar-strip">
-        <div class="grok-dots">
-          <span class="grok-dot r"></span>
-          <span class="grok-dot y"></span>
-          <span class="grok-dot g"></span>
+        <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+          <span class="hud-brand-beacon"></span>
+          <span id="scan-header-line" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">BrainBotCrypto · Hyperliquid · en attente de scan</span>
         </div>
-        <div id="scan-header-line">BrainBotCrypto · Cerveau &amp; Bot Trader Hyperliquid · en attente de scan</div>
-        <div class="grok-mode-pill" id="ws-badge">● live stream</div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button type="button" class="chip-btn" onclick="refreshAllTelemetry()">↻ Sync</button>
+          <div class="grok-mode-pill" id="ws-badge">● live stream</div>
+        </div>
       </div>
 
       <div class="grok-header">
@@ -1938,11 +2189,11 @@
             </svg>
           </div>
           <div>
-            <div class="grok-title-row">
-              <div class="grok-title">BrainBotCrypto</div>
-            </div>
+            <div class="grok-title">BrainBotCrypto</div>
             <div class="grok-subline">
               <span class="grok-live-dot">● running · <span id="uptime">00:00:00</span></span>
+              <span>·</span>
+              <span>Scan 30s → BrainBot</span>
             </div>
           </div>
         </div>
@@ -1978,6 +2229,27 @@
             </div>
             <div id="watchlist-container"></div>
           </div>
+
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span>EQUITY · LIVE FEED</span>
+              <span class="grok-pill-count">ws</span>
+            </div>
+            <svg class="grok-equity-svg" viewBox="0 0 240 70" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4ade80" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <polygon id="eq-area" points="4,56 236,56 236,66 4,66" fill="url(#eqGrad)"/>
+              <polyline id="eq-line" points="4,56 236,56" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="grok-kv-row" style="margin-top:6px;">
+              <span class="grok-kv-k">Solde courant</span>
+              <span class="grok-kv-v" id="eq-now" style="color:var(--grok-green-bright)">$0.00</span>
+            </div>
+          </div>
         </div>
 
         <div class="grok-col">
@@ -2008,6 +2280,11 @@
                   <div class="grok-node-title">HTF + ADX</div>
                   <div class="grok-node-sub">FILTER ON</div>
                 </div>
+                <div class="grok-node-box" style="margin-top:8px;">
+                  <div>⚡</div>
+                  <div class="grok-node-title">HL TRADER</div>
+                  <div class="grok-node-sub" id="radar-margin">Marge 0.00$</div>
+                </div>
               </div>
 
               <div class="radar-scope" id="radar-scope">
@@ -2017,20 +2294,12 @@
                 <div class="radar-cross-h"></div>
                 <div class="radar-cross-v"></div>
                 <div class="grok-radar-sweep"></div>
-                <div class="radar-blip" style="top: 26px; left: 104px; animation-delay: 0s;"></div>
-                <div class="radar-blip cyan" style="top: 112px; left: 30px; animation-delay: 0.6s;"></div>
-                <div class="radar-blip" style="top: 108px; left: 108px; animation-delay: 1.5s;"></div>
+                <div class="radar-blip" style="top: 22px; left: 86px; animation-delay: 0s;"></div>
+                <div class="radar-blip cyan" style="top: 90px; left: 24px; animation-delay: 0.6s;"></div>
+                <div class="radar-blip" style="top: 86px; left: 90px; animation-delay: 1.5s;"></div>
                 <div class="radar-center-badge">
                   <div class="radar-center-title">BRAIN CORE</div>
                   <div class="radar-center-sub" id="msg-rate">30s loop</div>
-                </div>
-              </div>
-
-              <div class="grok-radar-side-row">
-                <div class="grok-node-box">
-                  <div>⚡</div>
-                  <div class="grok-node-title">HL TRADER</div>
-                  <div class="grok-node-sub" id="radar-margin">Marge 0.00$</div>
                 </div>
               </div>
             </div>
@@ -2056,26 +2325,6 @@
                 <div class="grok-kpi-val green" id="kpi-link">WS READY</div>
                 <div class="grok-kpi-sub">/ws/planets</div>
               </div>
-            </div>
-          </div>
-
-          <div class="grok-sub-grid">
-            <div class="grok-card">
-              <div class="grok-card-head">
-                <span>EQUITY · LIVE FEED</span>
-                <span class="grok-pill-count">ws</span>
-              </div>
-              <svg class="grok-equity-svg" viewBox="0 0 240 70" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#4ade80" stop-opacity="0.35"/>
-                    <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <polygon id="eq-area" points="4,56 236,56 236,66 4,66" fill="url(#eqGrad)"/>
-                <polyline id="eq-line" points="4,56 236,56" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <div class="grok-kv-row" style="margin-top:6px"><span class="grok-kv-k">current</span><span class="grok-kv-v" id="eq-now" style="color:var(--grok-green-bright)">$0.00</span></div>
             </div>
           </div>
         </div>
@@ -2792,6 +3041,12 @@
       renderHudHome();
       refreshHomeKeysSummary();
       triggerLiveWavePulse(0.5);
+    }
+    if (viewName === 'crypto') {
+      renderWatchlist();
+      renderAnalysisReport();
+      renderDynamicFilters();
+      updateRiskAndEquityUi();
     }
     if (viewName === 'planet' && currentSelectedPlanetKey) {
       if (currentSelectedPlanetKey === 'bmed') {
