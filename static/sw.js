@@ -1,4 +1,4 @@
-const CACHE_NAME = 'brainbot-pwa-v2';
+const CACHE_NAME = 'brainbot-pwa-v3';
 const PRECACHE_URLS = [
   '/',
   '/manifest.json',
@@ -23,21 +23,23 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) return;
 
-  if (url.pathname === '/static/icon.svg' || url.pathname === '/manifest.json') {
+  if (url.pathname === '/' || url.pathname === '/manifest.json' || url.pathname === '/static/icon.svg') {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        const networkFetch = fetch(event.request).then((res) => {
+      fetch(event.request)
+        .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return res;
-        }).catch(() => cached);
-        return cached || networkFetch;
-      })
+        })
+        .catch(() => caches.match(event.request))
     );
   }
 });
