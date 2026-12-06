@@ -58,7 +58,13 @@
     --neon-secondary: #a855f7;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
 
   body {
     background-color: var(--bg);
@@ -73,8 +79,15 @@
     line-height: 1.35;
   }
 
-  .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow-y: auto; }
-  .view.active { display: flex; animation: fadeIn 0.25s ease; }
+  .view {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .view.active { display: flex; animation: fadeIn 0.2s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* ========== VUE ACCUEIL VIVANTE & NÉON (S24 ULTRA) ========== */
@@ -104,7 +117,8 @@
       var(--hud-bg);
     color: var(--hud-text);
     overflow-y: auto;
-    padding: max(12px, env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+    padding: max(12px, env(safe-area-inset-top)) 12px calc(88px + env(safe-area-inset-bottom));
   }
 
   .hud-ambient-orb {
@@ -239,7 +253,8 @@
     border: 1px solid var(--hud-cyan);
     color: #ffffff;
     border-radius: 999px;
-    padding: 4px 12px;
+    padding: 5px 12px;
+    min-height: 30px;
     font-family: var(--font-mono);
     font-size: 9.5px;
     font-weight: 700;
@@ -482,14 +497,14 @@
     gap: 11px;
   }
 
-  /* Cartes bots vivantes + néons dédiés */
   .hud-bot-tile {
     --tile-neon: #00e5ff;
     --tile-glow: rgba(0, 229, 255, 0.25);
     background: linear-gradient(155deg, rgba(6, 26, 48, 0.94), rgba(2, 11, 22, 0.97));
     border: 1.5px solid color-mix(in srgb, var(--tile-neon) 62%, transparent);
     border-radius: 13px;
-    padding: 11px 12px 13px;
+    padding: 12px 13px 14px;
+    min-height: 76px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -499,7 +514,7 @@
     position: relative;
     overflow: hidden;
     box-shadow: 0 0 14px var(--tile-glow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
   }
 
   .hud-bot-tile::after {
@@ -513,7 +528,7 @@
     opacity: 0.85;
   }
 
-  .hud-bot-tile:hover {
+  .hud-bot-tile:hover, .hud-bot-tile:active {
     transform: translateY(-2px);
     border-color: var(--tile-neon);
     box-shadow: 0 0 24px var(--tile-glow), 0 0 10px var(--tile-neon);
@@ -563,7 +578,6 @@
     gap: 7px;
   }
 
-  /* Point à côté du nom : VERT si tout va bien, ROUGE si souci */
   .hud-bot-pulse {
     width: 8px;
     height: 8px;
@@ -646,6 +660,7 @@
     max-width: 720px;
     max-height: 92dvh;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     background: #031322;
     border: 1.5px solid var(--hud-cyan);
     border-radius: 16px;
@@ -784,9 +799,10 @@
     border: 1px solid rgba(0, 229, 255, 0.32);
     border-radius: 8px;
     color: #ffffff;
-    padding: 6px 9px;
+    padding: 7px 9px;
+    min-height: 34px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     outline: none;
   }
   .key-input:focus {
@@ -801,8 +817,9 @@
     border-radius: 8px;
     color: #bae6fd;
     padding: 6px 8px;
+    min-height: 32px;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 10px;
     outline: none;
   }
   .key-label-input:focus {
@@ -825,7 +842,7 @@
     min-height: 14px;
   }
 
-  /* ========== CHAT FLOTTANT ========== */
+  /* ========== CHAT FLOTTANT OPTIMISÉ S24 ULTRA ========== */
   .brain-chat-fab {
     position: fixed;
     right: 16px;
@@ -838,15 +855,16 @@
     color: #a5f3fc;
     border: 1.5px solid var(--hud-cyan);
     border-radius: var(--radius-pill);
-    padding: 10px 15px;
+    padding: 11px 16px;
+    min-height: 42px;
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
     cursor: pointer;
     box-shadow: 0 0 22px rgba(0, 229, 255, 0.35), 0 0 14px rgba(168, 85, 247, 0.25);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
   }
-  .brain-chat-fab:hover {
+  .brain-chat-fab:hover, .brain-chat-fab:active {
     transform: translateY(-2px);
     box-shadow: 0 0 30px rgba(0, 229, 255, 0.55);
   }
@@ -854,12 +872,13 @@
   .brain-chat-bubble {
     display: none;
     position: fixed;
-    right: 16px;
+    right: 14px;
+    left: auto;
     bottom: calc(68px + env(safe-area-inset-bottom));
-    width: 360px;
+    width: 390px;
     max-width: calc(100vw - 28px);
-    height: 450px;
-    max-height: calc(100dvh - 104px);
+    height: 480px;
+    max-height: calc(100dvh - 96px);
     z-index: 95;
     background: #031220;
     border: 1.5px solid var(--hud-cyan);
@@ -869,7 +888,7 @@
     overflow: hidden;
     color: var(--hud-text);
   }
-  .brain-chat-bubble.open { display: flex; animation: fadeIn 0.2s ease; }
+  .brain-chat-bubble.open { display: flex; animation: fadeIn 0.18s ease; }
 
   .chat-bubble-head {
     display: flex;
@@ -880,34 +899,36 @@
     background: #061c30;
     border-bottom: 1px solid rgba(0, 229, 255, 0.28);
   }
-  .chat-bubble-title { font-size: 11px; font-weight: 700; color: #fff; }
-  .chat-bubble-sub { font-size: 8px; color: var(--hud-cyan); }
+  .chat-bubble-title { font-size: 11.5px; font-weight: 800; color: #fff; }
+  .chat-bubble-sub { font-size: 8.5px; color: var(--hud-cyan); }
   .chat-provider-select {
     background: #020c16;
     color: var(--hud-cyan);
     border: 1px solid rgba(0, 229, 255, 0.35);
     border-radius: 8px;
-    padding: 3px 6px;
+    padding: 4px 6px;
+    min-height: 30px;
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 9.5px;
   }
 
   .chat-messages {
     flex: 1;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 10px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    background: rgba(2, 10, 18, 0.9);
+    background: rgba(2, 10, 18, 0.92);
   }
 
   .chat-msg {
-    max-width: 88%;
-    padding: 8px 10px;
+    max-width: 90%;
+    padding: 9px 11px;
     border-radius: 12px;
-    font-size: 9.5px;
-    line-height: 1.4;
+    font-size: 10.5px;
+    line-height: 1.45;
     white-space: pre-wrap;
     word-break: break-word;
   }
@@ -943,9 +964,10 @@
     border: 1px solid rgba(0, 229, 255, 0.35);
     border-radius: 10px;
     color: #fff;
-    padding: 7px 10px;
+    padding: 8px 10px;
+    min-height: 36px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     outline: none;
   }
   .chat-input:focus { border-color: var(--hud-cyan); }
@@ -955,10 +977,11 @@
     border: 1px solid var(--hud-cyan);
     color: #e0f9ff;
     border-radius: 9px;
-    padding: 6px 10px;
+    padding: 7px 11px;
+    min-height: 34px;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
     white-space: nowrap;
   }
@@ -974,7 +997,8 @@
     border: 1px solid rgba(0, 229, 255, 0.35);
     color: #e0f9ff;
     border-radius: 10px;
-    padding: 5px 10px;
+    padding: 6px 10px;
+    min-height: 32px;
     cursor: pointer;
     font-family: var(--font-mono);
     font-size: 10px;
@@ -987,7 +1011,8 @@
     border: 1px solid rgba(0, 229, 255, 0.35);
     color: var(--hud-muted);
     border-radius: var(--radius-pill);
-    padding: 4px 10px;
+    padding: 5px 11px;
+    min-height: 30px;
     font-family: var(--font-mono);
     font-size: 9px;
     cursor: pointer;
@@ -1009,7 +1034,7 @@
       radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.06), transparent 40%),
       var(--grok-bg);
     color: var(--grok-text);
-    padding: 10px;
+    padding: max(10px, env(safe-area-inset-top)) 10px calc(84px + env(safe-area-inset-bottom));
     gap: 10px;
   }
 
@@ -1077,14 +1102,14 @@
     border: 1px solid var(--grok-border);
     border-radius: 12px;
     color: var(--grok-green-bright);
-    width: 34px;
-    height: 34px;
-    font-size: 15px;
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s ease;
+    transition: all 0.18s ease;
   }
   .back-btn:hover {
     border-color: var(--grok-green-bright);
@@ -1877,15 +1902,16 @@
           <option value="gemini">gemini</option>
           <option value="ollama">ollama</option>
         </select>
-        <button class="modal-close" onclick="toggleBrainChat()">✕</button>
+        <button type="button" class="modal-close" onclick="clearChatMessages()" title="Vider la conversation">🗑</button>
+        <button type="button" class="modal-close" onclick="toggleBrainChat()">✕</button>
       </div>
     </div>
     <div id="chat-messages" class="chat-messages">
       <div class="chat-msg bot">Chat prêt. Pose une question sur n'importe quel bot ou sujet.</div>
     </div>
     <div class="chat-input-bar">
-      <input id="chat-input" class="chat-input" type="text" placeholder="Écrire dans le Chat..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
-      <button id="chat-send-btn" class="api-btn" onclick="sendChatMessage()">Envoyer</button>
+      <input id="chat-input" class="chat-input" type="text" placeholder="Écrire dans le Chat..." enterkeyhint="send" onkeydown="if(event.key==='Enter')sendChatMessage()" />
+      <button type="button" id="chat-send-btn" class="api-btn" onclick="sendChatMessage()">Envoyer</button>
     </div>
   </div>
 
@@ -2791,7 +2817,7 @@
       role: 'Rédaction et publication d\'articles WordPress',
       repo: 'rahfka/bot-actutv09',
       active: false,
-      status: 'en attente',
+      status: 'en veille',
       view: 'planet'
     },
     {
@@ -2800,7 +2826,7 @@
       role: 'Analyste pronostics foot & tennis (1N2 & fiabilité)',
       repo: 'rahfka/BMED',
       active: false,
-      status: 'en attente',
+      status: 'en veille',
       view: 'planet'
     },
     {
@@ -2809,7 +2835,7 @@
       role: 'App web prise de rendez-vous',
       repo: 'rahfka/nailsbypam',
       active: false,
-      status: 'en attente',
+      status: 'en veille',
       view: 'planet'
     },
     {
@@ -2818,7 +2844,7 @@
       role: 'Aide aux devoirs collège (4ème)',
       repo: 'rahfka/Assistant-Perso',
       active: false,
-      status: 'en attente',
+      status: 'en veille',
       view: 'planet'
     }
   ];
@@ -2830,9 +2856,9 @@
       name: b.name,
       role: b.role,
       repo: b.repo || '',
-      status: b.status || 'en attente',
+      status: b.status || 'en veille',
       active: Boolean(b.active),
-      health: b.key === 'crypto' ? 'ok (flux /ws/planets)' : 'en attente de signal',
+      health: b.key === 'crypto' ? 'ok (flux /ws/planets)' : 'veille / prêt',
       resources_ok: null,
       resources: {},
       raw_payload: {},
@@ -2848,18 +2874,14 @@
     const healthStr = String((st && st.health) || '').toLowerCase();
     const msgStr = String((rawPayload && (rawPayload.message || rawPayload.error)) || '').toLowerCase();
     return (
-      statusStr.includes('silence') ||
-      statusStr.includes('warning') ||
       statusStr.includes('error') ||
       statusStr.includes('erreur') ||
       statusStr.includes('offline') ||
       statusStr.includes('hors ligne') ||
       statusStr.includes('down') ||
-      healthStr.includes('silence') ||
       healthStr.includes('alerte') ||
       healthStr.includes('erreur') ||
       healthStr.includes('critique') ||
-      msgStr.includes('silence') ||
       msgStr.includes('erreur')
     );
   }
@@ -2927,7 +2949,7 @@
         dotClass = 'dot-ok';
       } else {
         badgeClass = 'online';
-        badgeTxt = (st.status || 'OK').toUpperCase();
+        badgeTxt = 'VEILLE · OK';
         dotClass = 'dot-ok';
       }
 
@@ -3205,9 +3227,9 @@
         name: st.name || k,
         role: st.role || '',
         repo: st.repo || '',
-        status: 'en attente',
+        status: 'en veille',
         active: false,
-        health: 'en attente de signal',
+        health: 'veille / prêt',
         resources_ok: null,
         resources: {},
         raw_payload: {},
@@ -3264,9 +3286,9 @@
       name: botKey,
       role: '',
       repo: '',
-      status: 'en attente',
+      status: 'en veille',
       active: false,
-      health: 'en attente de signal',
+      health: 'veille / prêt',
       resources_ok: null,
       resources: {},
       raw_payload: {},
@@ -3295,8 +3317,8 @@
     const kpiStatus = document.getElementById('planet-kpi-status');
     kpiStatus.textContent = String(latestReportStatus || statusText).toUpperCase();
     const isErrStatus = isBotWarningState(info, latestPayload);
-    kpiStatus.className = `grok-kpi-val ${isErrStatus ? 'warn' : (info.active ? 'green' : 'warn')}`;
-    document.getElementById('planet-kpi-seen').textContent = `signal : ${info.predictions_generated_at || latestPayload.timestamp || info.last_seen || info.updated_at || 'aucun'}`;
+    kpiStatus.className = `grok-kpi-val ${isErrStatus ? 'warn' : 'green'}`;
+    document.getElementById('planet-kpi-seen').textContent = `signal : ${info.predictions_generated_at || latestPayload.timestamp || info.last_seen || info.updated_at || 'veille'}`;
 
     const kpiHealth = document.getElementById('planet-kpi-health');
     kpiHealth.textContent = isErrStatus ? 'ATTENTION' : 'TOUT VA BIEN';
@@ -3312,8 +3334,8 @@
       kpiRes.textContent = 'DISPONIBLES';
       kpiRes.className = 'grok-kpi-val green';
     } else {
-      kpiRes.textContent = 'EN ATTENTE';
-      kpiRes.className = 'grok-kpi-val';
+      kpiRes.textContent = 'OK · VEILLE';
+      kpiRes.className = 'grok-kpi-val green';
     }
 
     const resContainer = document.getElementById('planet-resources-list');
@@ -3331,9 +3353,9 @@
     );
 
     let resHtml = `
-      <div class="grok-kv-row"><span class="grok-kv-k">Santé</span><span class="grok-kv-v">${escapeText(info.health || 'En attente')}</span></div>
-      <div class="grok-kv-row"><span class="grok-kv-k">Dernier rapport</span><span class="grok-kv-v">${escapeText(latestMessage || 'Aucun rapport reçu')}</span></div>
-      <div class="grok-kv-row"><span class="grok-kv-k">Ressources suffisantes</span><span class="grok-kv-v">${info.resources_ok === null ? 'En attente de télémétrie' : (info.resources_ok ? 'Oui · OK' : 'Non · Vigilance')}</span></div>
+      <div class="grok-kv-row"><span class="grok-kv-k">Santé</span><span class="grok-kv-v">${escapeText(info.health || 'OK')}</span></div>
+      <div class="grok-kv-row"><span class="grok-kv-k">Dernier rapport</span><span class="grok-kv-v">${escapeText(latestMessage || 'Aucun rapport récent (normal en veille)')}</span></div>
+      <div class="grok-kv-row"><span class="grok-kv-k">Ressources suffisantes</span><span class="grok-kv-v">${info.resources_ok === null ? 'OK · Veille' : (info.resources_ok ? 'Oui · OK' : 'Non · Vigilance')}</span></div>
     `;
     if (meters.length) {
       resHtml += `<div style="margin-top:8px;">` + meters.map(m => `
@@ -3354,7 +3376,7 @@
       `).join('') + `</div>`;
     }
     if (!meters.length && !extraResEntries.length) {
-      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Aucune métrique CPU/RAM/Disque reçue pour l'instant.</div>`;
+      resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Mode événementiel : pas de ping continu nécessaire.</div>`;
     }
     resContainer.innerHTML = resHtml;
 
@@ -3419,7 +3441,7 @@
         });
         filteredPreds.sort((a, b) => {
           const tDiff = getMatchTimestamp(a) - getMatchTimestamp(b);
-          if (tDiff !== 0) return tDiff;
+          if (tDiff !== 0 && Number.isFinite(tDiff)) return tDiff;
           return getMatchReliability(b) - getMatchReliability(a);
         });
       }
@@ -3430,874 +3452,779 @@
             <button type="button" class="chip-btn ${bmedSportFilter === 'ALL' ? 'active' : ''}" onclick="setBmedSportFilter('ALL')">Tous (${preds.length})</button>
             <button type="button" class="chip-btn ${bmedSportFilter === 'FOOTBALL' ? 'active' : ''}" onclick="setBmedSportFilter('FOOTBALL')">⚽ Foot (${footCount})</button>
             <button type="button" class="chip-btn ${bmedSportFilter === 'TENNIS' ? 'active' : ''}" onclick="setBmedSportFilter('TENNIS')">🎾 Tennis (${tennisCount})</button>
-            <button type="button" class="chip-btn ${bmedSportFilter === 'SAFEST' ? 'active' : ''}" onclick="setBmedSportFilter('SAFEST')">⭐ Les plus sûrs (${safeTabCount})</button>
+            <button type="button" class="chip-btn ${bmedSportFilter === 'SAFEST' ? 'active' : ''}" onclick="setBmedSportFilter('SAFEST')">🛡️ Les plus sûrs (${safeTabCount})</button>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <span class="grok-pill-count">${escapeText(sortModeNote)}</span>
-            <button class="api-btn" onclick="fetchLatestBmedPredictions()">↻ Actualiser</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="chip-btn" onclick="triggerPlanetCommand('bmed', 'refresh_predictions')">↻ Actualiser</button>
           </div>
+        </div>
+        <div class="feed-item-meta" style="margin-bottom:8px;">
+          ${escapeText(sortModeNote)}${info.predictions_generated_at ? ` · MAJ : ${escapeText(info.predictions_generated_at)}` : ''}
         </div>
       `;
 
-      if (!filteredPreds.length) {
-        const hintMsg = reportedCount > 0 && !preds.length
-          ? `Le rapport BMED indique ${reportedCount} pronostic(s), mais le détail des matchs n'a pas encore été synchronisé.`
-          : `Aucun pronostic reçu pour le filtre sélectionné.`;
-        feedListEl.innerHTML = toolbarHtml + `<div class="feed-item-card"><div class="feed-item-title">En attente des matchs pronostiqués</div><div class="feed-item-body">${escapeText(hintMsg)}</div></div>`;
-      } else {
+      if (filteredPreds.length) {
         feedListEl.innerHTML = toolbarHtml + filteredPreds.map((p, idx) => formatProBettorMatchCard(p, idx)).join('');
+      } else {
+        feedListEl.innerHTML = toolbarHtml + `
+          <div class="feed-item-card">
+            <div class="feed-item-title">${preds.length ? 'Aucun match dans ce filtre' : 'Aucun pronostic reçu pour le moment'}</div>
+            <div class="feed-item-body">${preds.length
+              ? 'Essaie un autre onglet (Tous, Foot, Tennis ou Les plus sûrs).'
+              : 'En attente de réception des pronostics de BMED (POST /api/predictions).'}</div>
+          </div>`;
       }
     } else if (botKey === 'actu') {
-      feedTitleEl.textContent = 'RAPPORTS & ARTICLES GÉNÉRÉS (WORDPRESS)';
+      feedTitleEl.textContent = 'ARTICLES GÉNÉRÉS & PUBLIÉS';
       customLblEl.textContent = 'ARTICLES';
       customValEl.textContent = String(arts.length);
-      customSubEl.textContent = 'brouillons / publiés';
+      customSubEl.textContent = 'articles récents';
       feedCountEl.textContent = `${arts.length}`;
 
-      const reportBanner = latestMessage
-        ? `<div class="feed-item-card"><div class="feed-item-title">Dernier rapport reçu (${escapeText(latestReportStatus || 'ok')})</div><div class="feed-item-body">${escapeText(latestMessage)}</div></div>`
-        : '';
-
-      const draftBar = `
-        <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="api-btn" onclick="triggerPlanetCommand('actu', 'generate_drafts', { count: 3 })">+ Ordonner 3 brouillons à ActuTV</button>
-        </div>
-      `;
-
-      if (!arts.length) {
-        feedListEl.innerHTML = reportBanner + draftBar + `<div class="feed-item-card"><div class="feed-item-title">Aucun article listé pour le moment</div><div class="feed-item-body">Les rapports de bot-actutv09 remontent ici automatiquement.</div></div>`;
-      } else {
-        feedListEl.innerHTML = reportBanner + draftBar + arts.map((a, idx) => {
-          const artId = String(a.id || `art_${idx}`);
-          const artTitle = String(a.title || a.titre || a.headline || `Article #${idx + 1}`);
-          const isPublished = Boolean(a.wordpress_url || a.published || String(a.status || '').toLowerCase().includes('publi'));
-          const urlOrStatus = a.wordpress_url || a.url || a.status || 'Brouillon en attente';
-          const summary = a.summary || a.excerpt || a.content || '';
+      if (arts.length) {
+        feedListEl.innerHTML = arts.map((a, idx) => {
+          const item = typeof a === 'string' ? { title: a } : (a || {});
+          const title = item.title || item.headline || `Article #${idx + 1}`;
+          const status = item.published === false ? 'Brouillon / En attente' : (item.status || 'Publié');
+          const date = item.published_at || item.date || item.timestamp || '';
           return `
             <div class="feed-item-card">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <div class="feed-item-title">${escapeText(artTitle)}</div>
-                ${isPublished
-                  ? `<span class="grok-pill-count">PUBLIÉ</span>`
-                  : `<button class="api-btn" onclick="triggerPlanetCommand('actu', 'publish_article', { id: '${escapeAttr(artId)}', title: '${escapeAttr(artTitle)}' })">Publier sur WordPress</button>`
-                }
-              </div>
-              <div class="feed-item-meta">${escapeText(String(urlOrStatus))} · ${escapeText(a.timestamp || '')}</div>
-              ${summary ? `<div class="feed-item-body">${escapeText(String(summary).slice(0, 280))}</div>` : ''}
-            </div>
-          `;
+              <div class="feed-item-title">${escapeText(title)}</div>
+              <div class="feed-item-meta">${escapeText(status)}${date ? ` · ${escapeText(date)}` : ''}</div>
+            </div>`;
         }).join('');
+      } else {
+        feedListEl.innerHTML = `
+          <div class="feed-item-card">
+            <div class="feed-item-title">Aucun article récent en mémoire</div>
+            <div class="feed-item-body">${escapeText(latestMessage || 'En veille — aucun événement récent (comportement normal).')}</div>
+          </div>`;
       }
     } else {
-      feedTitleEl.textContent = botKey === 'assistant_perso'
-        ? 'SUIVI AIDE AUX DEVOIRS (4ÈME)'
-        : 'SUIVI PRISE DE RENDEZ-VOUS & ACTIVITÉ';
+      feedTitleEl.textContent = 'HISTORIQUE & ÉVÉNEMENTS REÇUS';
       customLblEl.textContent = 'ÉVÉNEMENTS';
       customValEl.textContent = String(hist.length);
-      customSubEl.textContent = 'journal récent';
+      customSubEl.textContent = 'rapports reçus';
       feedCountEl.textContent = `${hist.length}`;
 
-      if (!hist.length) {
-        feedListEl.innerHTML = `<div class="feed-item-card"><div class="feed-item-title">En attente d'activité de ${escapeText(info.name)}</div><div class="feed-item-body">${escapeText(info.role || '')}</div></div>`;
-      } else {
-        feedListEl.innerHTML = hist.slice(0, 10).map((h, idx) => {
-          const hTitle = h.title || h.message || h.subject || h.matiere || h.event || h.action || `Événement #${idx + 1}`;
+      if (hist.length) {
+        feedListEl.innerHTML = hist.slice(0, 12).map((h, idx) => {
+          const obj = h && typeof h === 'object' ? h : { message: String(h) };
+          const heading = obj.message || obj.summary || obj.status || obj.type || `Événement #${idx + 1}`;
+          const ts = obj.timestamp || obj._received_at || '';
+          const extra = obj.details && Object.keys(obj.details).length
+            ? JSON.stringify(obj.details)
+            : '';
           return `
             <div class="feed-item-card">
-              <div class="feed-item-title">${escapeText(String(hTitle))}</div>
-              <div class="feed-item-meta">${escapeText(h.timestamp || h._received_at || '')}</div>
-              <div class="feed-item-body">${escapeText(JSON.stringify(h, null, 2).slice(0, 320))}</div>
-            </div>
-          `;
+              <div class="feed-item-title">${escapeText(heading)}</div>
+              ${ts ? `<div class="feed-item-meta">${escapeText(ts)}</div>` : ''}
+              ${extra ? `<div class="feed-item-body">${escapeText(extra)}</div>` : ''}
+            </div>`;
         }).join('');
+      } else {
+        feedListEl.innerHTML = `
+          <div class="feed-item-card">
+            <div class="feed-item-title">En veille / prêt</div>
+            <div class="feed-item-body">Aucun événement récent enregistré pour ${escapeText(info.name)} (normal lorsqu'aucune action n'a été déclenchée).</div>
+          </div>`;
       }
     }
-
-    const rawObj = {
-      key: botKey,
-      name: info.name,
-      repo: info.repo,
-      status: statusText,
-      active: Boolean(info.active),
-      health: info.health,
-      resources_ok: info.resources_ok,
-      resources: info.resources || {},
-      predictions_count: preds.length,
-      last_seen: info.predictions_generated_at || info.last_seen || info.updated_at || null,
-      last_payload: latestPayload
-    };
-    document.getElementById('planet-raw-json').textContent = JSON.stringify(rawObj, null, 2);
 
     const capsEl = document.getElementById('planet-caps');
     if (capsEl) {
-      capsEl.textContent = '…';
-      fetch(`/api/bots/${encodeURIComponent(botKey)}/detail`, { credentials: 'same-origin' })
-        .then(r => r.ok ? r.json() : null)
-        .then(d => {
-          if (!d) { capsEl.textContent = 'indisponible'; return; }
-          const caps = Array.isArray(d.capabilities) ? d.capabilities : [];
-          if (caps.length) {
-            capsEl.textContent = caps.join(' · ');
-            capsEl.style.color = 'var(--grok-green-bright)';
-          } else {
-            capsEl.textContent = 'aucune (mode legacy : tout autorisé)';
-            capsEl.style.color = 'var(--grok-muted)';
-          }
-        })
-        .catch(() => { capsEl.textContent = 'erreur'; });
+      const capsList = Array.isArray(info.capabilities) ? info.capabilities : [];
+      capsEl.textContent = capsList.length ? capsList.join(', ') : 'aucune capability configurée';
     }
+
+    document.getElementById('planet-raw-json').textContent = JSON.stringify({
+      key: info.key,
+      name: info.name,
+      active: info.active,
+      status: info.status,
+      health: info.health,
+      resources_ok: info.resources_ok,
+      capabilities: info.capabilities || [],
+      resources: info.resources || {},
+      predictions_count: preds.length,
+      articles_count: arts.length,
+      latest_payload: latestPayload
+    }, null, 2);
   }
 
   async function toggleSelectedPlanetControl() {
     if (!currentSelectedPlanetKey) return;
-    const current = brainBotState[currentSelectedPlanetKey] || { active: false };
-    const nextActive = !Boolean(current.active);
-    const btn = document.getElementById('planet-toggle-btn');
-    if (btn) btn.disabled = true;
+    const cur = brainBotState[currentSelectedPlanetKey] || { active: false };
+    const nextActive = !cur.active;
+    cur.active = nextActive;
+    cur.status = nextActive ? 'actif' : 'en veille';
+    brainBotState[currentSelectedPlanetKey] = cur;
+    renderPlanetPage(currentSelectedPlanetKey);
+    renderHudHome();
+    appendHudTerminalLog(`${currentSelectedPlanetKey} : ${nextActive ? 'activé' : 'mis en veille'}`);
 
     try {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'brain_bot_control', bot: currentSelectedPlanetKey, active: nextActive }));
-      } else {
-        const res = await fetch('/api/bots/control', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ bot: currentSelectedPlanetKey, active: nextActive }),
-        });
-        if (res.ok) {
-          const data = await res.json().catch(() => null);
-          if (data && data.bot) {
-            brainManageBot(data.bot.key || currentSelectedPlanetKey, true, Boolean(data.bot.active));
-          }
-        }
-      }
-    } finally {
-      if (btn) btn.disabled = false;
+      await fetch('/api/bots/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ bot: currentSelectedPlanetKey, active: nextActive })
+      });
+    } catch (_) {}
+
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'brain_bot_control', bot: currentSelectedPlanetKey, active: nextActive }));
     }
   }
 
-  function brainManageBot(botKey, fromRemote = false, remoteActive = null) {
-    if (botKey === 'betpulse') return;
-    const info = brainBotState[botKey] || { active: false, name: botKey, role: '' };
+  function handleBrainBotEvent(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.bots_state && typeof msg.bots_state === 'object') {
+      mergeBotsStateFromServer(msg.bots_state);
+    }
 
-    if (botKey === 'crypto' && !fromRemote) {
-      brainBotState.crypto.active = true;
-      brainBotState.crypto.status = 'en ligne';
-      renderHudHome();
-      switchView('crypto');
+    if (msg.type === 'brain_bot_control') {
+      const key = msg.bot;
+      if (key && key !== 'betpulse') {
+        if (!brainBotState[key]) {
+          brainBotState[key] = {
+            key, name: key, role: '', repo: '', status: 'en veille', active: false,
+            health: 'veille / prêt', resources_ok: null, resources: {}, raw_payload: {},
+            history: [], predictions: [], articles: []
+          };
+        }
+        brainBotState[key].active = Boolean(msg.active);
+        brainBotState[key].status = msg.active ? 'actif' : 'en veille';
+        if (msg.state && typeof msg.state === 'object') {
+          Object.assign(brainBotState[key], msg.state);
+        }
+        appendHudTerminalLog(`${key} : ${msg.active ? 'ACTIF' : 'VEILLE'}`);
+        renderHudHome();
+        if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === key) {
+          renderPlanetPage(key);
+        }
+      }
       return;
     }
 
-    const nextActive = fromRemote && remoteActive !== null ? Boolean(remoteActive) : !Boolean(info.active);
-    info.active = nextActive;
-    info.status = nextActive ? 'géré' : 'en veille';
-    brainBotState[botKey] = info;
+    if (msg.type === 'bot_event') {
+      const key = msg.bot || (msg.data && (msg.data.bot || msg.data.bot_name));
+      if (!key || key === 'betpulse') return;
+      const payload = (msg.data && typeof msg.data === 'object') ? msg.data : msg;
+
+      if (!brainBotState[key]) {
+        brainBotState[key] = {
+          key, name: payload.bot_name || key, role: payload.role || '', repo: payload.repo || '',
+          status: 'en veille', active: false, health: 'veille / prêt', resources_ok: null,
+          resources: {}, raw_payload: {}, history: [], predictions: [], articles: []
+        };
+      }
+      const st = brainBotState[key];
+      if (typeof payload.active === 'boolean') st.active = payload.active;
+      else if (payload.status === 'online' || payload.status === 'actif' || payload.status === 'running' || payload.status === 'ok') {
+        st.active = true;
+      }
+      if (payload.status) st.status = payload.status;
+      if (payload.health) st.health = payload.health;
+      if (typeof payload.resources_ok === 'boolean') st.resources_ok = payload.resources_ok;
+      if (payload.resources && typeof payload.resources === 'object') {
+        st.resources = { ...st.resources, ...payload.resources };
+      }
+      const metricsSource = (payload.details && typeof payload.details === 'object') ? payload.details : payload;
+      ['cpu_percent', 'cpu', 'ram_percent', 'ram', 'memory_percent', 'memory', 'disk_percent', 'disk'].forEach(mk => {
+        if (metricsSource[mk] !== undefined) st.resources[mk] = metricsSource[mk];
+      });
+
+      const incomingPreds = extractPredictionsArray(payload);
+      if (incomingPreds.length) {
+        st.predictions = incomingPreds;
+        if (payload.generated_at) st.predictions_generated_at = payload.generated_at;
+      }
+      if (Array.isArray(payload.articles)) st.articles = payload.articles;
+      else if (payload.article) {
+        st.articles = [payload.article, ...(st.articles || [])].slice(0, 30);
+      }
+
+      st.raw_payload = payload;
+      st.last_seen = payload.timestamp || new Date().toTimeString().slice(0, 8);
+      st.history = [payload, ...(st.history || [])].slice(0, 30);
+
+      const summaryTxt = payload.message || payload.summary || payload.status || 'événement reçu';
+      appendHudTerminalLog(`${key} : ${summaryTxt}`);
+
+      renderHudHome();
+      if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === key) {
+        renderPlanetPage(key);
+      }
+    }
+  }
+
+  let watchlistData = [
+    { symbol: 'BTC/USDC:USDC', indexVal: '—', change: '3m/15m', tag: 'Suivi actif', pos: true, raw: { symbol: 'BTC/USDC:USDC' } }
+  ];
+
+  let latestPairSnapshots = {};
+  let latestScanHeader = {
+    timeStr: 'en attente de scan',
+    pairsCount: 1,
+    activePositionsCount: 0,
+    maxPositions: 2,
+    stakeUsdc: 50
+  };
+  let latestRiskState = {
+    openPositions: 0,
+    maxPositions: 2,
+    stakeUsdc: 50,
+    dailyPnl: 0,
+    activeMargin: 0
+  };
+  let equityHistory = [];
+  let currentBalance = 0;
+
+  function renderWatchlist() {
+    const container = document.getElementById('watchlist-container');
+    const countEl = document.getElementById('watchlist-count');
+    if (!container) return;
+
+    const filtered = watchlistData.filter(item => isTrackedPair(item.symbol));
+    if (countEl) countEl.textContent = `${filtered.length} paire${filtered.length > 1 ? 's' : ''}`;
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="feed-item-meta">Aucune paire suivie active.</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(item => {
+      const sym = normalizePairKey(item.symbol);
+      const isScanning = sym === currentlyScannedPairKey;
+      const idxFormatted = typeof item.indexVal === 'number'
+        ? `$${item.indexVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : (item.indexVal || '—');
+      const chgText = item.change || '3m/15m';
+      const subText = item.tag || 'Hyperliquid Perp';
+
+      const pingSvg = isScanning ? `
+        <svg class="tech-ping-svg" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true">
+          <rect class="tech-ping-wake" x="1" y="1" width="238" height="52" rx="11" ry="11" pathLength="300"></rect>
+          <rect class="tech-ping-dot" x="1" y="1" width="238" height="52" rx="11" ry="11" pathLength="300"></rect>
+        </svg>
+      ` : '';
+
+      return `
+        <div class="watchlist-item ${isScanning ? 'tech-ping-active' : ''}">
+          ${pingSvg}
+          <div class="watchlist-left">
+            <div class="watchlist-sym">${escapeText(sym)}</div>
+            <div class="watchlist-sub">${escapeText(subText)}</div>
+          </div>
+          <div class="watchlist-right">
+            <div class="watchlist-idx">${escapeText(idxFormatted)}</div>
+            <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${escapeText(chgText)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function formatFilterValue(val, fallback = '—') {
+    if (val === undefined || val === null || val === '') return fallback;
+    if (typeof val === 'boolean') return val ? 'OK' : 'KO';
+    const s = String(val).trim();
+    if (/^(ok|pass|passed|true|yes|valid|aligned|bull|bear|long|short|actif|active)$/i.test(s)) {
+      return s.toUpperCase();
+    }
+    if (/^(ko|fail|failed|false|no|invalid|blocked|flat|range|chop|no_trade|none)$/i.test(s)) {
+      return s.toUpperCase();
+    }
+    return s.length > 14 ? s.slice(0, 14) : s;
+  }
+
+  function isFilterOk(val) {
+    if (val === true) return true;
+    if (val === false || val === undefined || val === null) return false;
+    const s = String(val).trim().toLowerCase();
+    if (!s || s === '—' || s === '-' || s === 'n/a' || s === 'none' || s === 'null') return false;
+    if (s.startsWith('ko') || s.startsWith('fail') || s.includes('bloc') || s.includes('hors') || s.includes('no_trade') || s.includes('flat') || s.includes('range')) {
+      return false;
+    }
+    return true;
+  }
+
+  function buildPairFilterCardHtml(pairKey, snap) {
+    const d = snap || {};
+    const f = (d.filters && typeof d.filters === 'object') ? d.filters : d;
+
+    const htfVal = f.htf ?? f.htf_trend ?? f.trend_15m ?? f.tf15m ?? '—';
+    const adxVal = f.adx ?? f.adx_15m ?? f.adx_ok ?? '—';
+    const rsiVal = f.rsi ?? f.rsi_3m ?? f.rsi_status ?? '—';
+    const volVal = f.volume ?? f.vol ?? f.vol_ok ?? f.volume_spike ?? '—';
+    const spreadVal = f.spread ?? f.funding ?? f.session ?? '—';
+    const sigVal = d.signal ?? d.action ?? f.signal ?? 'NO_TRADE';
+
+    const rows = [
+      { name: 'HTF 15m', raw: htfVal },
+      { name: 'ADX', raw: adxVal },
+      { name: 'RSI 3m', raw: rsiVal },
+      { name: 'Volume', raw: volVal },
+      { name: 'Filtre', raw: spreadVal },
+      { name: 'Signal', raw: sigVal }
+    ];
+
+    const boxesHtml = rows.map(r => {
+      const ok = isFilterOk(r.raw);
+      const txt = formatFilterValue(r.raw);
+      return `
+        <div class="filter-box ${ok ? 'ok' : 'ko'}">
+          <span class="filter-name">${escapeText(r.name)}</span>
+          <span class="filter-val">${escapeText(txt)}</span>
+        </div>
+      `;
+    }).join('');
+
+    const priceStr = typeof d.price === 'number'
+      ? `$${d.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : (d.price ? String(d.price) : '');
+
+    return `
+      <div class="pair-filter-card">
+        <div class="filters-pair-header">
+          <span>${escapeText(pairKey)}</span>
+          <span class="pair-meta">${escapeText(priceStr || (d.reason || 'Scan actif'))}</span>
+        </div>
+        <div class="grok-filters-grid">${boxesHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderDynamicFilters() {
+    const track = document.getElementById('dyn-filters-track');
+    const badge = document.getElementById('filters-active-badge');
+    if (!track) return;
+
+    const pairs = Array.from(TRACKED_PAIRS);
+    const activePair = pairs.includes(currentlyScannedPairKey) ? currentlyScannedPairKey : (pairs[0] || 'BTC/USDC:USDC');
+    const snap = latestPairSnapshots[activePair] || {};
+
+    if (badge) badge.textContent = activePair;
+
+    const cycleHtml = `<div class="dyn-filters-cycle">${buildPairFilterCardHtml(activePair, snap)}</div>`;
+    track.innerHTML = cycleHtml;
+  }
+
+  function buildPairReportLineHtml(pairKey, snap) {
+    const d = snap || {};
+    const priceStr = typeof d.price === 'number'
+      ? `$${d.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : (d.price ? escapeText(d.price) : '—');
+    const sig = String(d.signal || d.action || 'NO_TRADE').toUpperCase();
+    const isActionable = sig === 'LONG' || sig === 'SHORT' || sig === 'BUY' || sig === 'SELL';
+    const sigClass = isActionable ? 'ok-tag' : 'warn-tag';
+    const reason = d.reason || d.detail || d.message || (isActionable ? 'Setup validé par les filtres' : 'Conditions non réunies');
+
+    const parts = [];
+    if (d.htf || (d.filters && d.filters.htf)) parts.push(`HTF:${d.htf || d.filters.htf}`);
+    if (d.adx !== undefined || (d.filters && d.filters.adx !== undefined)) parts.push(`ADX:${d.adx ?? d.filters.adx}`);
+    if (d.rsi !== undefined || (d.filters && d.filters.rsi !== undefined)) parts.push(`RSI:${d.rsi ?? d.filters.rsi}`);
+    const metricsStr = parts.length ? ` <span class="muted">[${escapeText(parts.join(' · '))}]</span>` : '';
+
+    return `
+      <div class="report-pair-line">
+        <strong>${escapeText(pairKey)}</strong> <span class="muted">(${priceStr})</span> →
+        <span class="${sigClass}">${escapeText(sig)}</span>${metricsStr} :
+        ${escapeText(String(reason))}
+      </div>
+    `;
+  }
+
+  function renderAnalysisReport() {
+    const track = document.getElementById('report-track');
+    const checkedEl = document.getElementById('checked-count');
+    const headerLine = document.getElementById('scan-header-line');
+    if (!track) return;
+
+    const pairs = Array.from(TRACKED_PAIRS);
+    const activePair = pairs.includes(currentlyScannedPairKey) ? currentlyScannedPairKey : (pairs[0] || 'BTC/USDC:USDC');
+    const snap = latestPairSnapshots[activePair] || {};
+    const timeStr = snap.timestamp || latestScanHeader.timeStr || new Date().toTimeString().slice(0, 8);
+
+    if (checkedEl) checkedEl.textContent = `checked ${pairs.length}`;
+    if (headerLine) {
+      headerLine.textContent = `BrainBotCrypto · ${activePair} · dernier scan ${timeStr}`;
+    }
+
+    const cycleHtml = `
+      <div class="report-cycle">
+        <div class="report-scan-block">
+          <div class="report-scan-head">
+            <span>[SCAN · ${escapeText(activePair)}]</span>
+            <span>${escapeText(timeStr)}</span>
+          </div>
+          ${buildPairReportLineHtml(activePair, snap)}
+        </div>
+      </div>
+    `;
+    track.innerHTML = cycleHtml;
+  }
+
+  function updateRiskAndEquityUi() {
+    const posEl = document.getElementById('risk-pos');
+    const stakeEl = document.getElementById('risk-stake');
+    const pnlEl = document.getElementById('risk-pnl');
+    const marginEl = document.getElementById('radar-margin');
+    const eqNowEl = document.getElementById('eq-now');
+
+    if (posEl) posEl.textContent = `${latestRiskState.openPositions}/${latestRiskState.maxPositions}`;
+    if (stakeEl) stakeEl.textContent = `${Number(latestRiskState.stakeUsdc || 50).toFixed(0)}$`;
+
+    const pnlVal = Number(latestRiskState.dailyPnl || 0);
+    if (pnlEl) {
+      const sign = pnlVal > 0 ? '+' : '';
+      pnlEl.textContent = `${sign}${pnlVal.toFixed(2)}$`;
+      pnlEl.className = `risk-box-val ${pnlVal >= 0 ? 'green' : 'red'}`;
+    }
+
+    if (marginEl) {
+      marginEl.textContent = `Marge ${Number(latestRiskState.activeMargin || 0).toFixed(2)}$`;
+    }
+
+    if (eqNowEl) {
+      eqNowEl.textContent = `$${Number(currentBalance || 0).toFixed(2)}`;
+    }
+
+    const linePoly = document.getElementById('eq-line');
+    const areaPoly = document.getElementById('eq-area');
+    if (linePoly && areaPoly && equityHistory.length >= 2) {
+      const vals = equityHistory.slice(-30);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const span = (maxV - minV) || 1;
+      const pts = vals.map((v, i) => {
+        const x = 4 + (i / (vals.length - 1)) * 232;
+        const y = 58 - ((v - minV) / span) * 46;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      linePoly.setAttribute('points', pts.join(' '));
+      const firstX = pts[0].split(',')[0];
+      const lastX = pts[pts.length - 1].split(',')[0];
+      areaPoly.setAttribute('points', `${pts.join(' ')} ${lastX},66 ${firstX},66`);
+    }
+  }
+
+  function handleCryptoMessage(msg) {
+    if (!msg || typeof msg !== 'object') return;
+
+    if (Array.isArray(msg.watchlist) && msg.watchlist.length) {
+      setTrackedPairsFromList(msg.watchlist);
+    } else if (Array.isArray(msg.pairs) && msg.pairs.length) {
+      setTrackedPairsFromList(msg.pairs);
+    }
+
+    if (msg.type === 'balance' || msg.balance !== undefined) {
+      const bal = parseFloat(msg.balance ?? msg.free_usdc ?? msg.equity ?? 0);
+      if (!isNaN(bal)) {
+        currentBalance = bal;
+        const balEl = document.getElementById('balance');
+        if (balEl) {
+          const intPart = Math.floor(bal).toLocaleString('en-US');
+          const decPart = (bal % 1).toFixed(2).substring(1);
+          balEl.innerHTML = `$${intPart}<span>${decPart}</span>`;
+        }
+        equityHistory.push(bal);
+        if (equityHistory.length > 40) equityHistory.shift();
+      }
+    }
+
+    if (msg.wins !== undefined) {
+      const wEl = document.getElementById('wins');
+      if (wEl) wEl.textContent = String(msg.wins);
+    }
+    if (msg.losses !== undefined) {
+      const lEl = document.getElementById('losses');
+      if (lEl) lEl.textContent = String(msg.losses);
+    }
+    if (msg.trades_count !== undefined || msg.trades !== undefined) {
+      const tVal = msg.trades_count ?? msg.trades;
+      const tEl = document.getElementById('trades-count');
+      if (tEl) tEl.textContent = String(tVal);
+    }
+
+    if (msg.wins !== undefined || msg.losses !== undefined) {
+      const w = Number(msg.wins ?? document.getElementById('wins')?.textContent ?? 0);
+      const l = Number(msg.losses ?? document.getElementById('losses')?.textContent ?? 0);
+      const total = w + l;
+      const wr = total > 0 ? `${Math.round((w / total) * 100)}%` : '0%';
+      const wrEl = document.getElementById('kpi-winrate');
+      const wlEl = document.getElementById('kpi-wl');
+      if (wrEl) wrEl.textContent = wr;
+      if (wlEl) wlEl.textContent = `${w}W / ${l}L`;
+    }
+
+    if (msg.open_positions !== undefined) latestRiskState.openPositions = Number(msg.open_positions);
+    if (msg.max_positions !== undefined) latestRiskState.maxPositions = Number(msg.max_positions);
+    if (msg.stake_usdc !== undefined) latestRiskState.stakeUsdc = Number(msg.stake_usdc);
+    if (msg.daily_pnl !== undefined) latestRiskState.dailyPnl = Number(msg.daily_pnl);
+    if (msg.active_margin !== undefined) latestRiskState.activeMargin = Number(msg.active_margin);
+
+    const pairRaw = msg.symbol || msg.pair || msg.coin;
+    if (pairRaw) {
+      const pKey = normalizePairKey(pairRaw);
+      if (isTrackedPair(pKey)) {
+        currentlyScannedPairKey = pKey;
+        const priceNum = parseFloat(msg.price ?? msg.last_price ?? msg.mark_price);
+        const existingIdx = watchlistData.findIndex(x => normalizePairKey(x.symbol) === pKey);
+        const updatedItem = {
+          symbol: pKey,
+          indexVal: !isNaN(priceNum) ? priceNum : (existingIdx >= 0 ? watchlistData[existingIdx].indexVal : '—'),
+          change: msg.signal || msg.timeframe || (existingIdx >= 0 ? watchlistData[existingIdx].change : '3m/15m'),
+          tag: msg.reason || msg.status || (existingIdx >= 0 ? watchlistData[existingIdx].tag : 'Suivi actif'),
+          pos: !/short|ko|error|erreur/i.test(String(msg.signal || msg.status || '')),
+          raw: msg
+        };
+        if (existingIdx >= 0) watchlistData[existingIdx] = updatedItem;
+        else watchlistData.push(updatedItem);
+
+        latestPairSnapshots[pKey] = {
+          ...(latestPairSnapshots[pKey] || {}),
+          ...msg,
+          price: !isNaN(priceNum) ? priceNum : (latestPairSnapshots[pKey] && latestPairSnapshots[pKey].price),
+          timestamp: msg.timestamp || new Date().toTimeString().slice(0, 8)
+        };
+        latestScanHeader.timeStr = latestPairSnapshots[pKey].timestamp;
+
+        const lastActEl = document.getElementById('kpi-last-action');
+        const lastCoinEl = document.getElementById('kpi-last-coin');
+        if (lastActEl) lastActEl.textContent = String(msg.signal || msg.action || 'SCAN').toUpperCase();
+        if (lastCoinEl) lastCoinEl.textContent = `${pKey} · ${latestScanHeader.timeStr}`;
+      }
+    }
+
+    if (Array.isArray(msg.scans)) {
+      msg.scans.forEach(sc => {
+        if (!sc || typeof sc !== 'object') return;
+        const pk = normalizePairKey(sc.symbol || sc.pair || sc.coin);
+        if (!isTrackedPair(pk)) return;
+        const pn = parseFloat(sc.price ?? sc.last_price);
+        latestPairSnapshots[pk] = {
+          ...(latestPairSnapshots[pk] || {}),
+          ...sc,
+          price: !isNaN(pn) ? pn : (latestPairSnapshots[pk] && latestPairSnapshots[pk].price),
+          timestamp: sc.timestamp || new Date().toTimeString().slice(0, 8)
+        };
+      });
+    }
+
+    if (brainBotState.crypto) {
+      brainBotState.crypto.active = true;
+      brainBotState.crypto.status = 'en ligne';
+      brainBotState.crypto.last_seen = new Date().toTimeString().slice(0, 8);
+    }
+
+    renderWatchlist();
+    renderAnalysisReport();
+    renderDynamicFilters();
+    updateRiskAndEquityUi();
     renderHudHome();
-
-    if (!fromRemote) {
-      currentSelectedPlanetKey = botKey;
-      sendBrainCommand(botKey, nextActive);
-      switchView('planet');
-    } else if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === botKey) {
-      renderPlanetPage(botKey);
-    }
   }
 
-  function sendBrainCommand(botKey, active) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'brain_bot_control', bot: botKey, active }));
-    }
-  }
+  function connectWebSockets() {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws/planets`;
 
-  renderHudHome();
-  fetch('/api/bots', { credentials: 'same-origin' })
-    .then(r => r.ok ? r.json() : null)
-    .then(data => {
-      if (!data) return;
-      if (Array.isArray(data.catalog) && data.catalog.length) {
-        botsCatalogList = data.catalog;
+    try {
+      ws = new WebSocket(wsUrl);
+    } catch (_) {
+      setTimeout(connectWebSockets, 3000);
+      return;
+    }
+
+    ws.onopen = () => {
+      const hudWs = document.getElementById('hud-ws-status');
+      const wsBadge = document.getElementById('ws-badge');
+      const planetPill = document.getElementById('planet-ws-pill');
+      const kpiLink = document.getElementById('kpi-link');
+      if (hudWs) { hudWs.textContent = 'WS LIVE'; hudWs.style.color = '#4ade80'; }
+      if (wsBadge) wsBadge.textContent = '● live stream';
+      if (planetPill) planetPill.textContent = '● live sync';
+      if (kpiLink) { kpiLink.textContent = 'WS LIVE'; kpiLink.className = 'grok-kpi-val green'; }
+      triggerLiveWavePulse(0.7);
+      appendHudTerminalLog('ws : connecté au flux temps réel /ws/planets');
+    };
+
+    ws.onmessage = (event) => {
+      let data = null;
+      try {
+        data = JSON.parse(event.data);
+      } catch (_) {
+        return;
       }
-      if (data.bots_state) {
-        mergeBotsStateFromServer(data.bots_state);
-      } else {
-        renderHudHome();
+      if (!data || typeof data !== 'object') return;
+
+      if (data.type === 'bot_event' || data.type === 'brain_bot_control' || data.bots_state) {
+        handleBrainBotEvent(data);
+        if (data.bot === 'crypto' && data.data && typeof data.data === 'object') {
+          handleCryptoMessage(data.data);
+        }
+        return;
       }
-      fetchLatestBmedPredictions();
-    })
-    .catch(() => {
-      fetchLatestBmedPredictions();
-    });
+
+      handleCryptoMessage(data);
+    };
+
+    ws.onclose = () => {
+      const hudWs = document.getElementById('hud-ws-status');
+      const wsBadge = document.getElementById('ws-badge');
+      const kpiLink = document.getElementById('kpi-link');
+      if (hudWs) { hudWs.textContent = 'WS RETRY'; hudWs.style.color = '#fcd34d'; }
+      if (wsBadge) wsBadge.textContent = '○ reconnexion...';
+      if (kpiLink) { kpiLink.textContent = 'RETRY'; kpiLink.className = 'grok-kpi-val warn'; }
+      setTimeout(connectWebSockets, 3000);
+    };
+
+    ws.onerror = () => {
+      try { ws.close(); } catch (_) {}
+    };
+  }
 
   function toggleBrainChat() {
     const bubble = document.getElementById('brain-chat-bubble');
-    bubble.classList.toggle('open');
-    if (bubble.classList.contains('open')) {
-      setTimeout(() => document.getElementById('chat-input').focus(), 50);
+    if (!bubble) return;
+    const willOpen = !bubble.classList.contains('open');
+    bubble.classList.toggle('open', willOpen);
+    if (willOpen) {
+      setTimeout(() => {
+        const inp = document.getElementById('chat-input');
+        if (inp) inp.focus();
+      }, 60);
     }
   }
 
-  function appendChatBubbleMsg(text, kind = 'bot') {
+  function clearChatMessages() {
     const box = document.getElementById('chat-messages');
-    const div = document.createElement('div');
-    div.className = `chat-msg ${kind}`;
-    div.textContent = text;
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
-    return div;
+    if (!box) return;
+    box.innerHTML = `<div class="chat-msg bot">Conversation effacée. Prêt pour une nouvelle question.</div>`;
   }
 
   async function sendChatMessage() {
     if (isSendingChat) return;
     const input = document.getElementById('chat-input');
     const sendBtn = document.getElementById('chat-send-btn');
-    const provider = document.getElementById('chat-provider').value;
-    const statusSub = document.getElementById('chat-status-sub');
-    const prompt = input.value.trim();
-    if (!prompt) return;
+    const messagesBox = document.getElementById('chat-messages');
+    const providerSel = document.getElementById('chat-provider');
+    const subEl = document.getElementById('chat-status-sub');
+    if (!input || !messagesBox) return;
 
+    const text = input.value.trim();
+    if (!text) return;
+
+    const provider = providerSel ? providerSel.value : 'auto';
+    const directKey = getActiveKeyForProvider(provider);
+
+    const userDiv = document.createElement('div');
+    userDiv.className = 'chat-msg user';
+    userDiv.textContent = text;
+    messagesBox.appendChild(userDiv);
+    messagesBox.scrollTop = messagesBox.scrollHeight;
+
+    input.value = '';
     isSendingChat = true;
     if (sendBtn) sendBtn.disabled = true;
+    if (subEl) subEl.textContent = `Réponse (${provider})...`;
 
-    const matchedKey = provider !== 'auto' ? getActiveKeyForProvider(provider) : '';
-
-    appendChatBubbleMsg(prompt, 'user');
-    input.value = '';
-    statusSub.textContent = `Réflexion (${provider})...`;
-    const pendingEl = appendChatBubbleMsg(`⏳ Analyse & réflexion en cours (${provider})...`, 'bot');
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'chat-msg bot';
+    typingDiv.textContent = 'Réflexion...';
+    messagesBox.appendChild(typingDiv);
+    messagesBox.scrollTop = messagesBox.scrollHeight;
 
     try {
-      const payload = { prompt, provider };
-      if (provider !== 'auto' && matchedKey) payload.api_key = matchedKey;
+      const payload = { prompt: text, provider };
+      if (directKey) payload.api_key = directKey;
 
-      const res = await fetch('/api/test-llm', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
-      if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+      typingDiv.remove();
 
-      if (res.status === 401) {
-        appendChatBubbleMsg("Session non connectée.", 'error');
-        statusSub.textContent = 'Connexion requise';
-        return;
+      const botDiv = document.createElement('div');
+      if (!res.ok && !data.response) {
+        botDiv.className = 'chat-msg error';
+        botDiv.textContent = `Erreur (${res.status}) : ${data.detail || 'Requête impossible'}`;
+      } else {
+        const replyText = data.response || 'Réponse vide.';
+        botDiv.className = replyText.startsWith('⚠️') ? 'chat-msg error' : 'chat-msg bot';
+        botDiv.textContent = replyText;
       }
-      if (!res.ok) {
-        appendChatBubbleMsg(data.detail || `Erreur HTTP ${res.status}`, 'error');
-        statusSub.textContent = 'Erreur';
-        return;
-      }
-      appendChatBubbleMsg(data.response || JSON.stringify(data), 'bot');
-      statusSub.textContent = `En ligne · ${data.provider || provider}`;
-    } catch (e) {
-      if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
-      appendChatBubbleMsg("Erreur réseau vers /api/test-llm.", 'error');
-      statusSub.textContent = 'Hors ligne';
+      messagesBox.appendChild(botDiv);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+      if (subEl) subEl.textContent = `Prêt (${provider})`;
+    } catch (err) {
+      typingDiv.remove();
+      const errDiv = document.createElement('div');
+      errDiv.className = 'chat-msg error';
+      errDiv.textContent = `Erreur réseau : ${err.message || err}`;
+      messagesBox.appendChild(errDiv);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+      if (subEl) subEl.textContent = 'Erreur réseau';
     } finally {
       isSendingChat = false;
       if (sendBtn) sendBtn.disabled = false;
-      setTimeout(() => {
-        const inp = document.getElementById('chat-input');
-        if (inp) inp.focus();
-      }, 30);
     }
   }
 
-  const watchlistContainer = document.getElementById('watchlist-container');
-  let watchlistData = [
-    {
-      symbol: 'BTC/USDC:USDC',
-      indexVal: '—',
-      change: '3m/15m',
-      tag: 'En attente de scan',
-      pos: true,
-      raw: { symbol: 'BTC/USDC:USDC' }
-    }
-  ];
-
-  function createTechPingSvg() {
-    return `
-      <svg class="tech-ping-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect class="tech-ping-wake" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="300" vector-effect="non-scaling-stroke" />
-        <rect class="tech-ping-dot" x="1" y="1" width="98" height="98" rx="8" ry="8" pathLength="300" vector-effect="non-scaling-stroke" />
-      </svg>
-    `;
-  }
-
-  function renderWatchlist() {
-    watchlistData = watchlistData.filter(item => isTrackedPair(item.symbol));
-    if (!watchlistData.length) {
-      const fallbackSym = [...TRACKED_PAIRS][0] || 'BTC/USDC:USDC';
-      watchlistData = [{
-        symbol: fallbackSym,
-        indexVal: '—',
-        change: '3m/15m',
-        tag: 'Suivi actif',
-        pos: true,
-        raw: { symbol: fallbackSym }
-      }];
-    }
-
-    const activeKey = normalizePairKey(currentlyScannedPairKey || watchlistData[0].symbol);
-    watchlistContainer.innerHTML = '';
-
-    watchlistData.forEach(item => {
-      const isCurrent = normalizePairKey(item.symbol) === activeKey;
-      const el = document.createElement('div');
-      el.className = `watchlist-item${isCurrent ? ' tech-ping-active' : ''}`;
-      el.innerHTML = `
-        ${isCurrent ? createTechPingSvg() : ''}
-        <div class="watchlist-left">
-          <div class="watchlist-sym">${escapeText(item.symbol)}</div>
-          <div class="watchlist-sub">${escapeText(item.tag)}</div>
-        </div>
-        <div class="watchlist-right">
-          <div class="watchlist-idx">${escapeText(item.indexVal)}</div>
-          <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${escapeText(item.change)}</span>
-        </div>
-      `;
-      watchlistContainer.appendChild(el);
-    });
-
-    const pairCount = watchlistData.length;
-    document.getElementById('watchlist-count').textContent = `${pairCount} ${pairCount > 1 ? 'paires' : 'paire'}`;
-  }
-
-  function updatePairInWatchlist(pairObj) {
-    if (!pairObj) return;
-    const sym = String(pairObj.symbol || pairObj.pair || pairObj.coin || '').trim();
-    if (!sym) return;
-
-    const normSym = normalizePairKey(sym);
-    if (!isTrackedPair(normSym)) {
-      TRACKED_PAIRS.add(normSym);
-    }
-    currentlyScannedPairKey = normSym;
-
-    const priceVal = pairObj.price ?? pairObj.last_price ?? pairObj.prix;
-    const priceStr = (priceVal !== null && priceVal !== undefined && priceVal !== '') ? `${priceVal}$` : '—';
-
-    const volVal = pairObj.vol_ratio ?? pairObj.volume_ratio ?? pairObj.vol;
-    const volStr = (volVal !== null && volVal !== undefined && volVal !== '') ? `Vol ${volVal}x` : (pairObj.status || 'SCAN');
-
-    const adxVal = pairObj.adx;
-    const rsiVal = pairObj.rsi ?? pairObj.rsi_7 ?? pairObj.rsi7;
-    const adxStr = (adxVal !== null && adxVal !== undefined && adxVal !== '') ? `ADX ${adxVal}` : '';
-    const rsiStr = (rsiVal !== null && rsiVal !== undefined && rsiVal !== '') ? `RSI7 ${rsiVal}` : '';
-
-    const metaTag = [rsiStr, adxStr, pairObj.status || ''].filter(Boolean).join(' · ') || 'Scan actif';
-    const isLowVol = String(pairObj.status || '').toLowerCase().includes('volume')
-      || String(pairObj.status || '').toLowerCase().includes('stop')
-      || String(pairObj.status || '').toLowerCase().includes('faible');
-
-    const normalized = { ...pairObj, symbol: normSym, price: priceVal };
-    const existing = watchlistData.find(x => normalizePairKey(x.symbol) === normSym);
-    if (existing) {
-      existing.symbol = normSym;
-      existing.indexVal = priceStr;
-      existing.change = volStr;
-      existing.tag = metaTag;
-      existing.pos = !isLowVol;
-      existing.raw = { ...existing.raw, ...normalized };
-    } else {
-      watchlistData.push({
-        symbol: normSym,
-        indexVal: priceStr,
-        change: volStr,
-        tag: metaTag,
-        pos: !isLowVol,
-        raw: normalized
-      });
-    }
-  }
-
-  renderWatchlist();
-
-  let hasFirstAnalysis = false;
-  const dynFiltersTrack = document.getElementById('dyn-filters-track');
-
-  function computePairFilters(pair) {
-    const p = pair || {};
-    const status = String(p.status || '').toLowerCase();
-    const adx = Number(p.adx ?? 0);
-    const rsi = Number(p.rsi ?? p.rsi_7 ?? p.rsi7 ?? 0);
-    const vol = Number(p.vol_ratio ?? p.volume_ratio ?? p.vol ?? 0);
-
-    const htfOk = !status.includes('hors') && !status.includes('htf');
-    const emaOk = !status.includes('veille') && !status.includes('ema') && !String(p.ema || '').toLowerCase().includes('mixte');
-    const rsiOk = rsi > 0 ? (rsi >= 20 && rsi <= 80) : !status.includes('rsi');
-    const adxOk = adx > 0 ? (adx >= 10) : !status.includes('adx');
-    const volOk = vol > 0 ? (vol >= 0.45) : !status.includes('volume');
-    const pbOk = !status.includes('veille') && !status.includes('pullback');
-
-    return [
-      { name: 'HTF Trend', ok: htfOk, val: p.htf || (htfOk ? 'OK' : 'KO') },
-      { name: 'EMA Cross', ok: emaOk, val: p.ema || (emaOk ? 'OK' : 'KO') },
-      { name: 'RSI Rebond', ok: rsiOk, val: rsi > 0 ? `${rsi}` : (rsiOk ? 'OK' : 'KO') },
-      { name: 'ADX Force', ok: adxOk, val: adx > 0 ? `${adx}` : (adxOk ? 'OK' : 'KO') },
-      { name: 'Volume', ok: volOk, val: vol > 0 ? `${vol}x` : (volOk ? 'OK' : 'KO') },
-      { name: 'Pullback', ok: pbOk, val: p.pullback || (pbOk ? 'OK' : 'KO') },
-    ];
-  }
-
-  function rebuildDynamicFiltersByPair() {
-    const items = watchlistData.filter(item => isTrackedPair(item.symbol));
-    if (!items.length) return;
-
-    document.getElementById('filters-active-badge').textContent = hasFirstAnalysis
-      ? `LIVE · ${items.length} ${items.length > 1 ? 'PAIRES' : 'PAIRE'}`
-      : 'ATTENTE SCAN';
-
-    const cardsHtml = items.map((item, idx) => {
-      const p = item.raw || {};
-      const fList = computePairFilters(p);
-      const px = (p.price !== undefined && p.price !== null && p.price !== '') ? `${p.price}$` : item.indexVal;
-      const st = p.status ? String(p.status) : 'en attente';
-
-      return `
-        <div class="pair-filter-card">
-          <div class="filters-pair-header">
-            <span>◆ ${escapeText(item.symbol)} (${idx + 1}/${items.length})</span>
-            <span class="pair-meta">${escapeText(px)} · ${escapeText(st)}</span>
-          </div>
-          <div class="grok-filters-grid">
-            ${fList.map(f => `
-              <div class="filter-box ${f.ok ? 'ok' : 'ko'}">
-                <span class="filter-name">${escapeText(f.name)}</span>
-                <span class="filter-val">${escapeText(f.val)}</span>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    dynFiltersTrack.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div>`;
-  }
-
-  rebuildDynamicFiltersByPair();
-
-  function setBalanceDisplay(val) {
-    const num = parseFloat(val);
-    if (isNaN(num)) return;
-    const parts = num.toFixed(2).split('.');
-    document.getElementById('balance').innerHTML = `$${parts[0]}<span>.${parts[1]}</span>`;
-    updateEquityChart(num);
-  }
-
-  const reportBox = document.getElementById('analysis-report-box');
-  let winCount = 0, lossCount = 0, tradeCount = 0, checkedCount = 0;
-  let equityPoints = [];
-
-  function updateEquityChart(newBalance) {
-    const num = parseFloat(newBalance);
-    if (isNaN(num)) return;
-    equityPoints.push(num);
-    if (equityPoints.length > 12) equityPoints.shift();
-    document.getElementById('eq-now').textContent = `$${num.toFixed(2)}`;
-    if (equityPoints.length < 2) return;
-    const minVal = Math.min(...equityPoints);
-    const maxVal = Math.max(...equityPoints);
-    const span = maxVal - minVal || 1;
-    const coords = equityPoints.map((val, i) => {
-      const x = 4 + (i / (equityPoints.length - 1)) * 232;
-      const y = 62 - ((val - minVal) / span) * 52;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    const lineStr = coords.join(' ');
-    document.getElementById('eq-line').setAttribute('points', lineStr);
-    document.getElementById('eq-area').setAttribute('points', `${lineStr} 236,66 4,66`);
-  }
-
-  function setFixedScanReport(headerLeft, headerRight, detailLines) {
-    const linesHtml = detailLines.map(l => `<div class="report-pair-line">${l}</div>`).join('');
-    reportBox.innerHTML = `
-      <div class="report-scan-block">
-        <div class="report-scan-head">
-          <span>${escapeText(headerLeft)}</span>
-          <span>${escapeText(headerRight)}</span>
-        </div>
-        ${linesHtml}
-      </div>
-    `;
-  }
-
-  function formatCleanSummary(p) {
-    const rawStatus = String(p.status || '').trim();
-    const low = rawStatus.toLowerCase();
-    if (low.includes('long') || low.includes('short') || low.includes('ouvert') || low.includes('tp') || low.includes('trailing')) {
-      return `<span class="ok-tag">${escapeText(rawStatus)}</span>`;
-    }
-    if (low.includes('volume')) return `<span class="warn-tag">Volume en dessous du seuil</span>`;
-    if (low.includes('adx')) return `<span class="warn-tag">Tendance faible (ADX bas)</span>`;
-    if (low.includes('atr')) return `<span class="warn-tag">Volatilité faible (ATR bas)</span>`;
-    if (low.includes('cooldown')) return `<span class="warn-tag">${escapeText(rawStatus)}</span>`;
-    if (low.includes('veille')) return `<span class="muted">En veille · setup non validé</span>`;
-    return `<span class="muted">${escapeText(rawStatus || 'Analysé')}</span>`;
-  }
-
-  function formatPairAnalysisLine(p) {
-    const sym = escapeText(normalizePairKey(p.symbol || p.pair || p.coin || 'BTC/USDC:USDC'));
-    const pxRaw = p.price ?? p.last_price ?? p.prix;
-    const px = (pxRaw !== undefined && pxRaw !== null && pxRaw !== '') ? `${escapeText(pxRaw)}$` : '—';
-    const rsiVal = p.rsi ?? p.rsi_7 ?? p.rsi7;
-    const volVal = p.vol_ratio ?? p.volume_ratio ?? p.vol;
-
-    const metrics = [
-      (rsiVal !== undefined && rsiVal !== null && rsiVal !== '') ? `RSI7: <b>${escapeText(rsiVal)}</b>` : null,
-      (p.adx !== undefined && p.adx !== null && p.adx !== '') ? `ADX: <b>${escapeText(p.adx)}</b>` : null,
-      (volVal !== undefined && volVal !== null && volVal !== '') ? `Vol: <b>${escapeText(volVal)}x</b>` : null,
-      (p.atr_pct !== undefined && p.atr_pct !== null && p.atr_pct !== '') ? `ATR: <b>${escapeText(p.atr_pct)}%</b>` : null,
-      (p.ema9 !== undefined && p.ema21 !== undefined && p.ema9 !== null && p.ema21 !== null)
-        ? `EMA 9/21: <b>${escapeText(p.ema9)} / ${escapeText(p.ema21)}</b>`
-        : null,
-    ].filter(Boolean).join(' · ');
-
-    return `
-      <div><strong>${sym}</strong> · <b>${px}</b> · ${formatCleanSummary(p)}</div>
-      ${metrics ? `<div style="margin-top:3px; color:var(--grok-muted);">${metrics}</div>` : ''}
-    `;
-  }
-
-  function parseScalpingLogText(text) {
-    if (!text || typeof text !== 'string') return null;
-
-    const out = { pairs: [] };
-
-    const balMatch = text.match(/Solde libre:\s*([+-]?\d+(?:\.\d+)?)/i);
-    if (balMatch) out.balance = parseFloat(balMatch[1]);
-
-    const marginMatch = text.match(/Marge:\s*([+-]?\d+(?:\.\d+)?)/i);
-    if (marginMatch) out.margin_used = parseFloat(marginMatch[1]);
-
-    const posMatch = text.match(/Pos:\s*(\d+)\s*\/\s*(\d+)/i);
-    if (posMatch) {
-      out.positions_open = parseInt(posMatch[1], 10);
-      out.max_positions = parseInt(posMatch[2], 10);
-    }
-
-    const stakeMatch = text.match(/Mise:\s*([+-]?\d+(?:\.\d+)?)/i);
-    if (stakeMatch) out.stake = parseFloat(stakeMatch[1]);
-
-    const tradesMatch = text.match(/Trades jour:\s*(\d+)/i);
-    if (tradesMatch) out.trades = parseInt(tradesMatch[1], 10);
-
-    const pnlMatch = text.match(/PnL(?:\s+net)?\s+jour:\s*([+-]?\d+(?:\.\d+)?)/i);
-    if (pnlMatch) out.pnl_day = parseFloat(pnlMatch[1]);
-
-    const lossesMatch = text.match(/Pertes jour:\s*(\d+)/i);
-    if (lossesMatch) out.losses = parseInt(lossesMatch[1], 10);
-
-    const timeMatch = text.match(/\b(\d{2}:\d{2}:\d{2})\s*UTC\b/i);
-    if (timeMatch) out.time = timeMatch[1];
-
-    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    for (const line of lines) {
-      if (line.startsWith('--- Scan')) continue;
-
-      const symMatch = line.match(/\bsur\s+([A-Z0-9_:-]+(?:\/[A-Z0-9_:-]+)?)/i)
-        || line.match(/\b([A-Z0-9_-]+\/[A-Z0-9_:-]+)\b/i);
-
-      if (symMatch) {
-        const symbol = normalizePairKey(symMatch[1]);
-        const pxMatch = line.match(/Prix:\s*([0-9]+(?:\.[0-9]+)?)\$/i);
-        const rsiMatch = line.match(/RSI7:\s*([0-9]+(?:\.[0-9]+)?)/i);
-        const adxMatch = line.match(/ADX:\s*([0-9]+(?:\.[0-9]+)?)/i);
-        const volMatch = line.match(/Vol:\s*([0-9]+(?:\.[0-9]+)?)x/i);
-
-        const cleanStatus = line
-          .replace(/^[^\wA-Za-zÀ-ÿ]+/, '')
-          .split('|')[0]
-          .trim();
-
-        out.pairs.push({
-          symbol,
-          status: cleanStatus || 'Scan',
-          price: pxMatch ? parseFloat(pxMatch[1]) : undefined,
-          rsi: rsiMatch ? parseFloat(rsiMatch[1]) : undefined,
-          adx: adxMatch ? parseFloat(adxMatch[1]) : undefined,
-          vol_ratio: volMatch ? parseFloat(volMatch[1]) : undefined,
-        });
+  const bootTime = Date.now();
+  function startClocks() {
+    setInterval(() => {
+      const now = new Date();
+      const clockEl = document.getElementById('hud-clock');
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString('fr-FR', { hour12: false });
       }
-    }
-
-    const hasAnyField = (
-      out.balance !== undefined ||
-      out.stake !== undefined ||
-      out.positions_open !== undefined ||
-      out.pnl_day !== undefined ||
-      out.pairs.length > 0
-    );
-
-    return hasAnyField ? out : null;
+      const elapsedSec = Math.floor((Date.now() - bootTime) / 1000);
+      const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(elapsedSec % 60).padStart(2, '0');
+      const upEl = document.getElementById('uptime');
+      if (upEl) upEl.textContent = `${hh}:${mm}:${ss}`;
+      const ringUpEl = document.getElementById('hud-ring-uptime');
+      if (ringUpEl) ringUpEl.textContent = `${hh}:${mm}`;
+    }, 1000);
   }
 
-  function unwrapCryptoPayload(raw) {
-    if (!raw || typeof raw !== 'object') return {};
-    if (raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) {
-      return { ...raw, ...raw.data };
-    }
-    if (raw.payload && typeof raw.payload === 'object' && !Array.isArray(raw.payload)) {
-      return { ...raw, ...raw.payload };
-    }
-    return raw;
-  }
-
-  function applyCryptoEvent(rawData) {
-    if (typeof rawData === 'string') {
-      const parsedFromStr = parseScalpingLogText(rawData);
-      if (parsedFromStr) return applyCryptoEvent(parsedFromStr);
-      return;
-    }
-
-    if (!rawData || typeof rawData !== 'object') return;
-
-    const candidateText = rawData.log ?? rawData.line ?? rawData.text ?? rawData.message ?? rawData.raw;
-    if (typeof candidateText === 'string') {
-      const parsedFromField = parseScalpingLogText(candidateText);
-      if (parsedFromField) {
-        rawData = { ...rawData, ...parsedFromField };
-      }
-    }
-
-    if (rawData.bots_state) {
-      mergeBotsStateFromServer(rawData.bots_state);
-    }
-
-    if (rawData.type === 'bots_sync' && Array.isArray(rawData.catalog)) {
-      botsCatalogList = rawData.catalog;
-      renderHudHome();
-      return;
-    }
-
-    if (rawData.type === 'brain_bot_control' && rawData.bot) {
-      brainManageBot(String(rawData.bot), true, Boolean(rawData.active));
-      return;
-    }
-
-    if (rawData.type === 'bot_event' && rawData.bot) {
-      const bKey = String(rawData.bot);
-      if (bKey === 'betpulse') return;
-
-      const prev = brainBotState[bKey] || {
-        key: bKey, name: bKey, role: '', repo: '', status: 'en attente',
-        active: false, health: 'en attente', resources_ok: null,
-        resources: {}, raw_payload: {}, history: [], predictions: [], articles: []
-      };
-      const st = rawData.bot_state || (rawData.bots_state && rawData.bots_state[bKey]) || null;
-
-      if (st) {
-        brainBotState[bKey] = {
-          ...prev,
-          ...st,
-          resources: { ...(prev.resources || {}), ...(st.resources || {}) }
-        };
-      }
-      if (rawData.data) {
-        brainBotState[bKey].raw_payload = rawData.data;
-        brainBotState[bKey].last_seen = rawData.data.timestamp || new Date().toISOString();
-        brainBotState[bKey].history = [rawData.data, ...(brainBotState[bKey].history || [])].slice(0, 25);
-
-        const pList = extractPredictionsArray(rawData.data);
-        if (pList.length) {
-          brainBotState[bKey].predictions = pList;
-          if (bKey === 'bmed') {
-            brainBotState.bmed.active = true;
-            brainBotState.bmed.status = 'actif';
-            brainBotState.bmed.predictions_generated_at = rawData.data.generated_at || rawData.data.timestamp || '';
-          }
-        }
-        if (Array.isArray(rawData.data.articles)) {
-          brainBotState[bKey].articles = rawData.data.articles;
-        }
-        if (rawData.data.resources && typeof rawData.data.resources === 'object') {
-          brainBotState[bKey].resources = { ...brainBotState[bKey].resources, ...rawData.data.resources };
-        }
-      }
-
-      if (bKey === 'bmed') {
-        fetchLatestBmedPredictions();
-      }
-
-      const logMsg = (rawData.data && (rawData.data.message || rawData.data.summary || rawData.data.type)) || 'événement reçu';
-      appendHudTerminalLog(`${bKey} : ${String(logMsg).slice(0, 72)}`);
-
-      renderHudHome();
-      if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey === bKey) {
-        renderPlanetPage(bKey);
-      }
-      if (bKey !== 'crypto') return;
-    }
-
-    const data = unwrapCryptoPayload(rawData);
-    if (!data || typeof data !== 'object') return;
-
-    if (Array.isArray(data.pairs) && data.pairs.length > 0) {
-      setTrackedPairsFromList(data.pairs);
-    } else if (Array.isArray(data.watchlist) && data.watchlist.length > 0) {
-      setTrackedPairsFromList(data.watchlist);
-    }
-
-    if (data.uptime) document.getElementById('uptime').textContent = data.uptime;
-
-    const freeBal = data.free_balance ?? data.solde_libre ?? data.balance ?? data.equity;
-    if (freeBal !== undefined && freeBal !== null) {
-      setBalanceDisplay(freeBal);
-    }
-
-    const marginUsed = data.margin_used ?? data.marge;
-    if (marginUsed !== undefined && marginUsed !== null) {
-      document.getElementById('radar-margin').textContent = `Marge ${parseFloat(marginUsed).toFixed(2)}$`;
-    }
-
-    if (data.positions_open !== undefined || data.max_positions !== undefined) {
-      const posOpen = data.positions_open ?? 0;
-      const maxPos = data.max_positions ?? 2;
-      document.getElementById('risk-pos').textContent = `${posOpen}/${maxPos}`;
-    }
-
-    if (data.stake !== undefined || data.mise !== undefined) {
-      const stakeVal = data.stake ?? data.mise;
-      document.getElementById('risk-stake').textContent = `${stakeVal}$`;
-    }
-
-    if (data.pnl_day !== undefined || data.pnl_net_jour !== undefined || data.pnl !== undefined) {
-      const pnlVal = parseFloat(data.pnl_day ?? data.pnl_net_jour ?? data.pnl ?? 0);
-      if (!isNaN(pnlVal)) {
-        const pnlEl = document.getElementById('risk-pnl');
-        const sign = pnlVal >= 0 ? '+' : '';
-        pnlEl.textContent = `${sign}${pnlVal.toFixed(2)}$`;
-        pnlEl.className = `risk-box-val ${pnlVal >= 0 ? 'green' : 'red'}`;
-      }
-    }
-
-    if (data.wins !== undefined) winCount = parseInt(data.wins, 10) || 0;
-    if (data.losses !== undefined) lossCount = parseInt(data.losses, 10) || 0;
-    if (data.trades !== undefined || data.trades_count !== undefined || data.trades_jour !== undefined) {
-      tradeCount = parseInt(data.trades ?? data.trades_count ?? data.trades_jour, 10) || 0;
-    }
-
-    if (data.type === 'trade_closed' || data.type === 'trade_result' || data.outcome) {
-      const outcome = String(data.outcome || data.result || '').toUpperCase();
-      if (outcome === 'WIN' || outcome === 'TP') winCount += 1;
-      else if (outcome === 'LOSS' || outcome === 'SL') lossCount += 1;
-      if (data.trades === undefined && data.trades_count === undefined) tradeCount += 1;
-    }
-
-    document.getElementById('wins').textContent = winCount;
-    document.getElementById('losses').textContent = lossCount;
-    document.getElementById('trades-count').textContent = tradeCount;
-    document.getElementById('kpi-wl').textContent = `${winCount}W / ${lossCount}L`;
-    const totalWL = winCount + lossCount;
-    document.getElementById('kpi-winrate').textContent = totalWL > 0 ? `${Math.round((winCount / totalWL) * 100)}%` : '0%';
-
-    let pairsToProcess = [];
-    if (Array.isArray(data.pairs) && data.pairs.length > 0) {
-      pairsToProcess = data.pairs;
-    } else if (data.symbol || data.pair || data.coin) {
-      pairsToProcess = [data];
-    }
-
-    if (pairsToProcess.length > 0) {
-      hasFirstAnalysis = true;
-      const scanTime = data.time || data.timestamp || new Date().toTimeString().slice(0, 8);
-      const filteredPairs = pairsToProcess.filter(p => isTrackedPair(p.symbol || p.pair || p.coin));
-      const activePairs = filteredPairs.length > 0 ? filteredPairs : pairsToProcess;
-
-      activePairs.forEach(p => {
-        updatePairInWatchlist(p);
-        checkedCount += 1;
-      });
-
-      const lastPair = activePairs[activePairs.length - 1];
-      const lastSym = normalizePairKey(lastPair.symbol || lastPair.pair || lastPair.coin || 'BTC/USDC:USDC');
-      currentlyScannedPairKey = lastSym;
-
-      renderWatchlist();
-      rebuildDynamicFiltersByPair();
-
-      document.getElementById('checked-count').textContent = `checked ${checkedCount}`;
-      document.getElementById('scan-header-line').textContent = `BrainBotCrypto · Cerveau & Bot Trader Hyperliquid · scan ${scanTime}`;
-      document.getElementById('kpi-last-action').textContent = lastPair.status || data.type || 'SCAN';
-      document.getElementById('kpi-last-coin').textContent = `${lastSym} · ${scanTime}`;
-
-      const detailLines = activePairs.map(p => formatPairAnalysisLine(p));
-      setFixedScanReport(`[SCAN · ${scanTime}]`, `${activePairs.length} ${activePairs.length > 1 ? 'paires' : 'paire'}`, detailLines);
-      appendHudTerminalLog(`crypto : scan ${lastSym} (${lastPair.status || 'ok'})`);
-    }
-
-    brainBotState.crypto.active = true;
-    brainBotState.crypto.status = 'en ligne';
+  (async function bootstrapApp() {
     renderHudHome();
-  }
-
-  function updateClock() {
-    const now = new Date();
-    const el = document.getElementById('hud-clock');
-    if (el) el.textContent = `UTC ${now.toISOString().slice(11, 19)}`;
-  }
-  setInterval(updateClock, 1000);
-  updateClock();
-
-  let homeSeconds = 0;
-  setInterval(() => {
-    homeSeconds += 1;
-    const h = String(Math.floor(homeSeconds / 3600)).padStart(2, '0');
-    const m = String(Math.floor((homeSeconds % 3600) / 60)).padStart(2, '0');
-    const s = String(homeSeconds % 60).padStart(2, '0');
-    const upEl = document.getElementById('uptime');
-    if (upEl) upEl.textContent = `${h}:${m}:${s}`;
-    const ringUp = document.getElementById('hud-ring-uptime');
-    if (ringUp) ringUp.textContent = `${h}:${m}`;
-  }, 1000);
-
-  function connectWebSockets() {
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
+    renderWatchlist();
+    renderAnalysisReport();
+    renderDynamicFilters();
+    updateRiskAndEquityUi();
+    startClocks();
+    connectWebSockets();
 
     try {
-      ws = new WebSocket(`${proto}//${host}/ws/planets`);
-      ws.onopen = () => {
-        triggerLiveWavePulse(0.75);
-        document.getElementById('ws-badge').textContent = '● live stream';
-        document.getElementById('kpi-link').textContent = 'WS LIVE';
-        const hudWs = document.getElementById('hud-ws-status');
-        if (hudWs) hudWs.textContent = 'WS LIVE';
-        const pPill = document.getElementById('planet-ws-pill');
-        if (pPill) pPill.textContent = '● live sync';
-      };
-      ws.onmessage = (ev) => {
-        try {
-          const parsed = JSON.parse(ev.data);
-          applyCryptoEvent(parsed);
-        } catch (_) {
-          applyCryptoEvent(ev.data);
+      const r = await fetch('/api/bots', { credentials: 'same-origin' });
+      if (r.ok) {
+        const data = await r.json().catch(() => null);
+        if (data) {
+          if (Array.isArray(data.catalog) && data.catalog.length) {
+            botsCatalogList = data.catalog;
+          }
+          if (data.bots_state) {
+            mergeBotsStateFromServer(data.bots_state);
+          }
         }
-      };
-      ws.onclose = () => {
-        document.getElementById('ws-badge').textContent = '○ reconnexion...';
-        document.getElementById('kpi-link').textContent = 'WS RETRY';
-        const hudWs = document.getElementById('hud-ws-status');
-        if (hudWs) hudWs.textContent = 'WS RETRY';
-        setTimeout(connectWebSockets, 2500);
-      };
-      ws.onerror = () => {
-        try { ws.close(); } catch (_) {}
-      };
-    } catch (_) {
-      setTimeout(connectWebSockets, 3000);
-    }
-  }
+      }
+    } catch (_) {}
 
-  connectWebSockets();
+    await fetchLatestBmedPredictions();
+    renderHudHome();
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
+    if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
-    });
-  }
+    }
+  })();
 </script>
 </body>
 </html>
