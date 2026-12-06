@@ -133,51 +133,32 @@ async def _autonomous_watchdog_loop():
     while True:
         try:
             await asyncio.sleep(300)
-            for bot_key in WATCHED_BOTS:
-                state = manager.bots_state.get(bot_key, {})
-                if not state.get("active"):
-                    continue
-                last_seen = state.get("last_seen")
-                threshold = db.SILENCE_THRESHOLDS_MIN.get(bot_key, 30)
-                if not last_seen:
-                    cmd = manager.enqueue_command(
-                        bot_key,
-                        "check_tasks",
-                        {"reason": "contrôle périodique Cerveau"},
-                        source="cerveau_watchdog",
+            # Surveillance active uniquement sur le bot continu 'crypto' pour éviter les faux positifs
+            state = manager.bots_state.get("crypto", {})
+            if not state.get("active"):
+                continue
+            last_seen = state.get("last_seen")
+            threshold = db.SILENCE_THRESHOLDS_MIN.get("crypto", 10)
+            if last_seen:
+                try:
+                    dt = datetime.strptime(last_seen, "%Y-%m-%d %H:%M:%S UTC").replace(
+                        tzinfo=timezone.utc
                     )
-                    await manager.broadcast({
-                        "type": "bot_command", "bot": bot_key, "command": cmd,
-                    })
-                else:
-                    try:
-                        dt = datetime.strptime(last_seen, "%Y-%m-%d %H:%M:%S UTC").replace(
-                            tzinfo=timezone.utc
+                    age_min = (datetime.now(timezone.utc) - dt).total_seconds() / 60.0
+                    if age_min > threshold:
+                        manager.record_brain_audit(
+                            "crypto",
+                            f"ALERTE : aucun scan crypto depuis {int(age_min)} min.",
                         )
-                        age_min = (datetime.now(timezone.utc) - dt).total_seconds() / 60.0
-                        if age_min > threshold:
-                            manager.record_brain_audit(
-                                bot_key,
-                                f"ALERTE : aucune activité de {bot_key} depuis {int(age_min)} min.",
-                            )
-                            await db.upsert_heartbeat_db(
-                                bot_key,
-                                status="WARNING_SILENCE",
-                                summary=f"Aucune activité depuis {int(age_min)} min",
-                                metrics={"age_minutes": int(age_min)},
-                                last_error=f"Silence > {threshold} min ({int(age_min)} min)",
-                            )
-                            cmd = manager.enqueue_command(
-                                bot_key,
-                                "check_tasks",
-                                {"reason": f"inactivité {int(age_min)} min"},
-                                source="cerveau_watchdog",
-                            )
-                            await manager.broadcast({
-                                "type": "bot_command", "bot": bot_key, "command": cmd,
-                            })
-                    except Exception:
-                        pass
+                        await db.upsert_heartbeat_db(
+                            "crypto",
+                            status="WARNING_SILENCE",
+                            summary=f"Aucun scan depuis {int(age_min)} min",
+                            metrics={"age_minutes": int(age_min)},
+                            last_error=f"Silence > {threshold} min ({int(age_min)} min)",
+                        )
+                except Exception:
+                    pass
         except asyncio.CancelledError:
             break
         except Exception:
@@ -197,9 +178,11 @@ async def lifespan(app):
     for bot_key, events in recent_events.items():
         if events:
             latest = events[0]
+            raw_st = str(latest.get("status", "OK")).upper()
+            clean_st = "OK" if raw_st in {"", "WARNING_SILENCE", "SILENCE"} and bot_key != "crypto" else raw_st
             await db.upsert_heartbeat_db(
                 bot_key,
-                status=str(latest.get("status", "OK")).upper(),
+                status=clean_st,
                 summary=str(latest.get("summary") or latest.get("message") or latest.get("type") or "Événement récent"),
                 metrics=latest if isinstance(latest, dict) else {},
             )
@@ -643,7 +626,7 @@ class PromptBody(BaseModel):
 async def _build_runtime_context(prompt: str = "") -> dict:
     if not llm_manager._needs_ecosystem_context(prompt, None):
         return {}
-    recent_events = await db.get_recent_bot_events_db(limit_per_bot=4)
+    recent_events = await db.get_recent_bot_events_db(limit_per_bot=3)
     stored_bmed = await _load_stored_bmed_predictions()
     bmed_preds = stored_bmed.get("predictions") or []
     return {
@@ -653,7 +636,7 @@ async def _build_runtime_context(prompt: str = "") -> dict:
         "recent_events": recent_events,
         "bmed_predictions_summary": {
             "count": len(bmed_preds),
-            "sample": bmed_preds[:8],
+            "sample": bmed_preds[:6],
         },
     }
 
@@ -705,9 +688,9 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
 
     provider = (body.provider or "auto").strip().lower()
     pedagogy_header = (
-        "Tu es un professeur particulier bienveillant et clair pour un élève de 4ème (13 ans). "
+        "Tu es un professeur particulier bienveillant, rapide et clair pour un élève de 4ème (13 ans). "
         "Si la question est courte, incomplète ou comporte des fautes, déduis l'intention probable "
-        "avec bon sens, explique étape par étape simplement, et propose une vérification ou suite courte."
+        "avec bon sens, explique étape par étape simplement, et propose une mini-vérification courte."
     )
     custom_instr = (body.system_instruction or "").strip()
     combined_instr = f"{pedagogy_header}\n{custom_instr}".strip() if custom_instr else pedagogy_header
