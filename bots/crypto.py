@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import os
 from datetime import datetime, timezone
@@ -6,6 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
 import db
+import llm_manager
 from bots.registry import manager
 
 router = APIRouter()
@@ -15,6 +17,8 @@ ORCHESTRATOR_SECRET = (
     or os.getenv("BRAIN_TOKEN", "").strip()
     or os.getenv("API_SECRET", "").strip()
 )
+
+_ALERT_KEYWORDS = ("error", "erreur", "stop", "sl", "tp", "long", "short", "alerte", "alert")
 
 
 def _extract_token(
@@ -79,6 +83,16 @@ def _extract_balance(data: dict) -> Optional[float]:
         return None
 
 
+def _should_audit_crypto_event(payload: dict) -> bool:
+    if payload.get("error") or payload.get("last_error"):
+        return True
+    blob = " ".join(
+        str(payload.get(k) or "")
+        for k in ("status", "signal", "action", "message", "summary", "type")
+    ).lower()
+    return any(kw in blob for kw in _ALERT_KEYWORDS)
+
+
 async def _persist_and_broadcast(data: dict, event_type: str) -> None:
     payload = dict(data)
     payload.setdefault("time", _now_utc_str())
@@ -110,6 +124,9 @@ async def _persist_and_broadcast(data: dict, event_type: str) -> None:
         last_error=str(err) if err else None,
     )
 
+    if _should_audit_crypto_event(payload):
+        asyncio.create_task(llm_manager.analyze_bot_event_autonomously("crypto", payload))
+
     await manager.broadcast({
         "type": "bot_event",
         "bot": "crypto",
@@ -117,7 +134,8 @@ async def _persist_and_broadcast(data: dict, event_type: str) -> None:
         "bot_state": manager.bots_state.get("crypto", {}),
         "bots_state": manager.bots_state,
     })
-    await manager.broadcast(payload)
+    if event_type == "scan" or payload.get("pairs") or bal is not None:
+        await manager.broadcast(payload)
 
 
 @router.post("/scan")
