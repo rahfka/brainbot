@@ -29,6 +29,36 @@ WATCHED_BOTS = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
 LLM_ANALYZED_BOTS = {"nailsbypam", "actu", "bmed", "crypto"}
 BMED_PREDICTIONS_FILE = "bmed_predictions.json"
 
+PROVIDER_ALIASES: dict[str, list[str]] = {
+    "football_data": ["football_data", "football_data_key", "football_api_key", "football"],
+    "football_data_key": ["football_data_key", "football_data", "football_api_key", "football"],
+    "football_api_key": ["football_api_key", "football_data", "football_data_key", "football"],
+    "live_tennis_api": ["live_tennis_api", "live_tennis_api_key", "tennis_api_key", "api_tennis_key", "tennis"],
+    "live_tennis_api_key": ["live_tennis_api_key", "live_tennis_api", "tennis_api_key", "api_tennis_key", "tennis"],
+    "tennis_api_key": ["tennis_api_key", "live_tennis_api", "live_tennis_api_key", "api_tennis_key", "tennis"],
+    "openrouter": ["openrouter", "openrouter_api_key"],
+    "openai": ["openai", "openai_api_key"],
+    "groq": ["groq", "groq_api_key"],
+    "deepseek": ["deepseek", "deepseek_api_key"],
+    "mistral": ["mistral", "mistral_api_key"],
+    "gemini": ["gemini", "gemini_api_key", "google_api_key"],
+    "hyperliquid": ["hyperliquid", "hyperliquid_api_key", "hyperliquid_secret"],
+}
+
+
+def _expand_provider_candidates(provider_clean: str) -> list[str]:
+    if not provider_clean:
+        return []
+    aliases = PROVIDER_ALIASES.get(provider_clean)
+    if aliases:
+        seen: list[str] = []
+        for a in aliases:
+            al = a.strip().lower()
+            if al and al not in seen:
+                seen.append(al)
+        return seen
+    return [provider_clean]
+
 
 def _should_use_secure_cookie(request: Request) -> bool:
     env_val = os.getenv("COOKIE_SECURE", "").strip().lower()
@@ -753,7 +783,7 @@ async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) ->
     resolved_bot = manager._resolve_key(raw_bot) if raw_bot else ""
 
     if provider_clean and provider_clean != "auto":
-        providers_to_try = [provider_clean]
+        providers_to_try = _expand_provider_candidates(provider_clean)
     else:
         if resolved_bot:
             caps = await db.get_bot_capabilities_db(resolved_bot)
