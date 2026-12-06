@@ -1,6 +1,8 @@
+import asyncio
 import uuid
 from datetime import datetime, timezone
 from typing import Any
+
 from fastapi import WebSocket
 
 DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
@@ -12,7 +14,7 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "status": "en ligne",
         "active": True,
         "accent": "#38bdf8",
-        "halo_color": 0x38bdf8,
+        "halo_color": 0x38BDDF8,
         "orbit_speed": 0.36,
         "spin_speed": 1.15,
         "size": 0.64,
@@ -28,7 +30,7 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "status": "en attente",
         "active": False,
         "accent": "#f59e0b",
-        "halo_color": 0xf59e0b,
+        "halo_color": 0xF59E0B,
         "orbit_speed": 0.24,
         "spin_speed": 0.85,
         "size": 0.78,
@@ -44,7 +46,7 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "status": "en attente",
         "active": False,
         "accent": "#4ade80",
-        "halo_color": 0x4ade80,
+        "halo_color": 0x4ADE80,
         "orbit_speed": 0.18,
         "spin_speed": 0.95,
         "size": 0.74,
@@ -60,7 +62,7 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "status": "en attente",
         "active": False,
         "accent": "#f472b6",
-        "halo_color": 0xf472b6,
+        "halo_color": 0xF472B6,
         "orbit_speed": 0.14,
         "spin_speed": 1.05,
         "size": 0.68,
@@ -76,7 +78,7 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "status": "en attente",
         "active": False,
         "accent": "#2dd4bf",
-        "halo_color": 0x2dd4bf,
+        "halo_color": 0x2DD4BF,
         "orbit_speed": 0.09,
         "spin_speed": 1.10,
         "size": 0.70,
@@ -91,6 +93,29 @@ INACTIVE_STATUSES = {
     "inactif", "inactive",
     "arrêté", "arrete", "stopped",
     "offline", "hors ligne",
+}
+
+BOT_ALIASES: dict[str, str] = {
+    "assistantperso": "assistant_perso",
+    "assistant-perso": "assistant_perso",
+    "assistant perso": "assistant_perso",
+    "assistant_perso_bot": "assistant_perso",
+    "assistant-4eme": "assistant_perso",
+    "devoirs": "assistant_perso",
+    "actutv": "actu",
+    "actutv09": "actu",
+    "bot-actutv09": "actu",
+    "actu-tv": "actu",
+    "bmed_bot": "bmed",
+    "bmed-bot": "bmed",
+    "bot-bmed": "bmed",
+    "bot_bmed": "bmed",
+    "bmed-pronostics": "bmed",
+    "nails_by_pam": "nailsbypam",
+    "nails-by-pam": "nailsbypam",
+    "nailsbypam-app": "nailsbypam",
+    "crypto-bot": "crypto",
+    "bot-crypto": "crypto",
 }
 
 
@@ -109,7 +134,7 @@ class ConnectionManager:
                 "repo": b["repo"],
                 "status": b["status"],
                 "active": b["active"],
-                "health": "inconnu (en attente de télémétrie)",
+                "health": "ok (en attente d'événement)",
                 "resources_ok": None,
                 "resources": {},
                 "raw_payload": {},
@@ -127,26 +152,10 @@ class ConnectionManager:
 
     def _resolve_key(self, bot_identifier: str) -> str:
         ident = (bot_identifier or "").strip().lower()
-        aliases = {
-            "assistantperso": "assistant_perso",
-            "assistant-perso": "assistant_perso",
-            "assistant perso": "assistant_perso",
-            "assistant_perso_bot": "assistant_perso",
-            "actutv": "actu",
-            "actutv09": "actu",
-            "bot-actutv09": "actu",
-            "actu-tv": "actu",
-            "bmed_bot": "bmed",
-            "bmed-bot": "bmed",
-            "bot-bmed": "bmed",
-            "bot_bmed": "bmed",
-            "nails_by_pam": "nailsbypam",
-            "nails-by-pam": "nailsbypam",
-            "crypto-bot": "crypto",
-            "bot-crypto": "crypto",
-        }
-        if ident in aliases:
-            return aliases[ident]
+        if not ident:
+            return ""
+        if ident in BOT_ALIASES:
+            return BOT_ALIASES[ident]
         for b in self.bots_catalog:
             if b["key"].lower() == ident or b["name"].lower() == ident:
                 return b["key"]
@@ -288,6 +297,8 @@ class ConnectionManager:
         if key != "crypto" or not isinstance(payload, dict):
             return
         bal = payload.get("balance")
+        if bal is None:
+            bal = payload.get("free_usdc")
         if bal is not None:
             try:
                 self.last_balance = float(bal)
@@ -324,8 +335,13 @@ class ConnectionManager:
         resources, resources_ok = self._extract_resources(clean_payload)
         health = self._extract_health(clean_payload, resources_ok)
 
+        light_entry = {
+            k: v
+            for k, v in clean_payload.items()
+            if k not in {"predictions", "pronostics", "articles", "posts"}
+        }
         history = list(current.get("history") or [])
-        history.insert(0, clean_payload)
+        history.insert(0, light_entry)
         current["history"] = history[:25]
 
         predictions = list(current.get("predictions") or [])
@@ -354,11 +370,6 @@ class ConnectionManager:
 
         resolved_status = str(clean_payload.get("status") or current.get("status") or "ok")
 
-        # Détermination de l'activation :
-        # 1. Si l'utilisateur a mis en veille manuellement -> on respecte.
-        # 2. Si le statut envoyé est explicitement inactif -> inactif.
-        # 3. Si le payload contient "active" -> on suit ce champ.
-        # 4. Sinon (cas typique : rapport reçu sans champ "active") -> on active.
         manual_inactive = bool(current.get("_manual_inactive", False))
         if manual_inactive:
             is_active = False
@@ -378,9 +389,9 @@ class ConnectionManager:
                     resources_ok if resources_ok is not None else current.get("resources_ok")
                 ),
                 "resources": merged_res,
-                "raw_payload": clean_payload,
+                "raw_payload": light_entry,
                 "last_seen": now_str,
-                "last_payload": clean_payload,
+                "last_payload": light_entry,
             }
         )
         self.bots_state[key] = current
@@ -452,14 +463,21 @@ class ConnectionManager:
             self.active_connections.remove(websocket)
 
     async def broadcast(self, message: dict):
-        stale: list[WebSocket] = []
-        for connection in list(self.active_connections):
+        if not self.active_connections:
+            return
+        targets = list(self.active_connections)
+
+        async def _send_one(ws: WebSocket) -> WebSocket | None:
             try:
-                await connection.send_json(message)
+                await ws.send_json(message)
+                return None
             except Exception:
-                stale.append(connection)
-        for dead in stale:
-            self.disconnect(dead)
+                return ws
+
+        results = await asyncio.gather(*(_send_one(ws) for ws in targets), return_exceptions=False)
+        for dead in results:
+            if dead is not None:
+                self.disconnect(dead)
 
 
 manager = ConnectionManager()
