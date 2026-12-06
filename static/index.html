@@ -25,10 +25,10 @@
     --text-bright: #e0f7e9;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
 
-    --grok-bg: #040b09;
-    --grok-panel: #071410;
-    --grok-panel-alt: #0b1d17;
-    --grok-border: rgba(52, 211, 153, 0.26);
+    --grok-bg: #03090c;
+    --grok-panel: #071318;
+    --grok-panel-alt: #0a1b22;
+    --grok-border: rgba(0, 229, 255, 0.26);
     --grok-border-bright: rgba(74, 222, 128, 0.62);
     --grok-green: #22c55e;
     --grok-green-bright: #4ade80;
@@ -36,9 +36,9 @@
     --grok-amber: #f59e0b;
     --grok-cyan: #00e5ff;
     --grok-purple: #a855f7;
-    --grok-muted: #7da392;
-    --grok-text: #ecfdf5;
-    --radius-card: 16px;
+    --grok-muted: #7aa6b8;
+    --grok-text: #ecfeff;
+    --radius-card: 18px;
     --radius-sub: 12px;
     --radius-pill: 999px;
 
@@ -1026,13 +1026,27 @@
     box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
   }
 
-  /* ========== VUE CRYPTO OPTIMISÉE S24 ULTRA & THÈME NÉON ========== */
+  /* ========== VUE CRYPTO 3D / PROFONDEUR & LUMIÈRE HORAIRE ========== */
   #view-crypto {
     background:
-      radial-gradient(circle at 12% 8%, rgba(0, 229, 255, 0.12), transparent 42%),
-      radial-gradient(circle at 88% 15%, rgba(168, 85, 247, 0.11), transparent 44%),
-      radial-gradient(circle at 50% 92%, rgba(74, 222, 128, 0.1), transparent 48%),
-      var(--grok-bg);
+      radial-gradient(circle at 14% 12%, rgba(0, 229, 255, 0.16), transparent 42%),
+      radial-gradient(circle at 86% 18%, rgba(168, 85, 247, 0.14), transparent 44%),
+      radial-gradient(circle at 50% 90%, rgba(34, 197, 94, 0.14), transparent 48%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(0, 229, 255, 0.025) 0px,
+        rgba(0, 229, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 32px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(74, 222, 128, 0.02) 0px,
+        rgba(74, 222, 128, 0.02) 1px,
+        transparent 1px,
+        transparent 32px
+      ),
+      #02080c;
     color: var(--grok-text);
     padding: max(10px, env(safe-area-inset-top)) 10px calc(88px + env(safe-area-inset-bottom));
     gap: 10px;
@@ -1042,17 +1056,18 @@
     width: 100%;
     max-width: 1360px;
     margin: 0 auto;
-    background: linear-gradient(170deg, rgba(8, 24, 19, 0.94), rgba(4, 13, 10, 0.98));
-    border: 1.5px solid rgba(74, 222, 128, 0.36);
-    border-radius: 18px;
-    padding: 12px;
+    background: linear-gradient(168deg, rgba(8, 24, 32, 0.92), rgba(3, 10, 14, 0.98));
+    border: 1.5px solid rgba(0, 229, 255, 0.34);
+    border-radius: 22px;
+    padding: 13px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     box-shadow:
-      0 0 28px rgba(0, 229, 255, 0.1),
-      0 0 36px rgba(34, 197, 94, 0.12),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      0 24px 60px rgba(0, 0, 0, 0.92),
+      0 0 34px rgba(0, 229, 255, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 0 rgba(0, 229, 255, 0.15);
     min-height: auto;
   }
 
@@ -1062,23 +1077,26 @@
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
-    background: rgba(6, 19, 15, 0.95);
-    border: 1px solid rgba(0, 229, 255, 0.28);
+    background: linear-gradient(180deg, rgba(10, 28, 36, 0.95), rgba(5, 16, 22, 0.98));
+    border: 1px solid rgba(0, 229, 255, 0.32);
     border-radius: var(--radius-pill);
-    padding: 7px 13px;
+    padding: 7px 14px;
     font-size: 10px;
-    color: #b7ded0;
+    color: #c5e8f2;
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
   }
 
   #view-crypto .grok-mode-pill {
-    border: 1px solid rgba(74, 222, 128, 0.55);
+    border: 1px solid rgba(74, 222, 128, 0.65);
     color: #86efac;
-    background: rgba(34, 197, 94, 0.16);
+    background: linear-gradient(180deg, rgba(34, 197, 94, 0.24), rgba(22, 101, 52, 0.24));
     border-radius: var(--radius-pill);
-    padding: 3px 10px;
+    padding: 3px 11px;
     font-size: 9.5px;
-    font-weight: 700;
-    box-shadow: 0 0 10px rgba(34, 197, 94, 0.18);
+    font-weight: 800;
+    box-shadow: 0 0 14px rgba(34, 197, 94, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
   #view-crypto .grok-header {
@@ -1087,62 +1105,74 @@
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    background: linear-gradient(130deg, rgba(11, 35, 28, 0.96), rgba(6, 18, 28, 0.96));
-    border: 1.5px solid rgba(0, 229, 255, 0.38);
+    background: linear-gradient(145deg, rgba(13, 38, 46, 0.95), rgba(6, 18, 26, 0.98));
+    border: 1.5px solid rgba(0, 229, 255, 0.45);
     border-radius: var(--radius-card);
-    padding: 13px 14px;
-    box-shadow: 0 0 18px rgba(0, 229, 255, 0.1);
+    padding: 14px 16px;
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.78),
+      0 0 24px rgba(0, 229, 255, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -2px 10px rgba(0, 0, 0, 0.45);
   }
 
   #view-crypto .grok-brand-left {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 12px;
     min-width: 0;
   }
 
   #view-crypto .back-btn {
-    background: rgba(7, 24, 38, 0.95);
-    border: 1.5px solid rgba(0, 229, 255, 0.5);
-    border-radius: 12px;
+    background: linear-gradient(180deg, #0d3042, #061824);
+    border: 1.5px solid rgba(0, 229, 255, 0.55);
+    border-radius: 13px;
     color: var(--hud-cyan);
-    width: 40px;
-    height: 40px;
-    font-size: 17px;
-    font-weight: 800;
+    width: 42px;
+    height: 42px;
+    font-size: 18px;
+    font-weight: 900;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    box-shadow:
+      0 6px 16px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
     transition: all 0.16s ease;
   }
   #view-crypto .back-btn:hover, #view-crypto .back-btn:active {
     border-color: var(--grok-green-bright);
     color: var(--grok-green-bright);
-    transform: translateX(-1px);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(0, 229, 255, 0.25);
   }
 
   #view-crypto .grok-avatar {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    background: radial-gradient(circle at 30% 25%, rgba(0, 229, 255, 0.2), rgba(7, 22, 17, 0.96));
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: radial-gradient(circle at 30% 20%, rgba(0, 229, 255, 0.32), rgba(6, 22, 20, 0.98));
     color: var(--grok-green-bright);
     display: flex;
     align-items: center;
     justify-content: center;
     border: 1.5px solid var(--grok-green-bright);
-    box-shadow: 0 0 16px rgba(74, 222, 128, 0.25);
+    box-shadow:
+      0 8px 22px rgba(0, 0, 0, 0.75),
+      0 0 18px rgba(74, 222, 128, 0.28),
+      inset 0 1px 1px rgba(255, 255, 255, 0.2);
     flex-shrink: 0;
   }
-  #view-crypto .grok-avatar svg { width: 28px; height: 28px; }
+  #view-crypto .grok-avatar svg { width: 28px; height: 28px; filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.6)); }
 
   #view-crypto .grok-title {
-    font-size: clamp(16px, 4vw, 20px);
-    font-weight: 800;
+    font-size: clamp(17px, 4vw, 22px);
+    font-weight: 900;
     color: #ffffff;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.4px;
+    text-shadow: 0 2px 10px rgba(0, 229, 255, 0.35);
   }
 
   #view-crypto .grok-subline {
@@ -1152,7 +1182,7 @@
     gap: 8px;
     margin-top: 4px;
     font-size: 10px;
-    color: #9bc7b7;
+    color: #9ec8d6;
   }
   #view-crypto .grok-live-dot {
     color: var(--grok-green-bright);
@@ -1167,7 +1197,7 @@
     flex-wrap: wrap;
     width: 100%;
     padding-top: 10px;
-    border-top: 1px dashed rgba(0, 229, 255, 0.2);
+    border-top: 1px dashed rgba(0, 229, 255, 0.22);
   }
   @media (min-width: 780px) {
     #view-crypto .grok-header-right {
@@ -1183,10 +1213,11 @@
     #view-crypto .grok-balance-box { text-align: right; }
   }
   #view-crypto .grok-balance-val {
-    font-size: clamp(20px, 5vw, 25px);
+    font-size: clamp(21px, 5vw, 27px);
     font-weight: 900;
     color: #ffffff;
     line-height: 1.1;
+    text-shadow: 0 0 18px rgba(74, 222, 128, 0.3);
   }
   #view-crypto .grok-balance-val span {
     color: var(--grok-green-bright);
@@ -1208,13 +1239,16 @@
     max-width: 280px;
   }
   #view-crypto .grok-wl-item {
-    background: rgba(5, 16, 13, 0.92);
-    border: 1px solid rgba(74, 222, 128, 0.28);
-    border-radius: 12px;
-    padding: 6px 10px;
+    background: linear-gradient(180deg, rgba(4, 14, 20, 0.98), rgba(8, 22, 28, 0.92));
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    border-radius: 13px;
+    padding: 7px 10px;
     text-align: center;
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.7),
+      0 2px 8px rgba(0, 0, 0, 0.45);
   }
-  #view-crypto .grok-wl-num { font-size: 14px; font-weight: 800; line-height: 1.15; }
+  #view-crypto .grok-wl-num { font-size: 14.5px; font-weight: 800; line-height: 1.15; }
   #view-crypto .grok-wl-num.w { color: var(--grok-green-bright); }
   #view-crypto .grok-wl-num.l { color: #ff6b8b; }
   #view-crypto .grok-wl-num.t { color: #ffffff; }
@@ -1227,18 +1261,18 @@
 
   #view-crypto .grok-grid {
     display: grid;
-    grid-template-columns: 265px minmax(0, 1fr) 300px;
-    gap: 10px;
+    grid-template-columns: 270px minmax(0, 1fr) 305px;
+    gap: 12px;
     align-items: start;
   }
 
   @media (max-width: 1100px) {
-    #view-crypto .grok-grid { grid-template-columns: 245px minmax(0, 1fr); }
+    #view-crypto .grok-grid { grid-template-columns: 250px minmax(0, 1fr); }
     #view-crypto .grok-col-right {
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
   }
 
@@ -1247,12 +1281,24 @@
     #view-crypto .grok-col-right { grid-template-columns: 1fr; }
   }
 
+  #view-crypto .grok-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Cartes principales en relief 3D */
   #view-crypto .grok-card {
-    background: linear-gradient(160deg, rgba(10, 27, 22, 0.95), rgba(5, 14, 11, 0.98));
-    border: 1px solid rgba(74, 222, 128, 0.28);
+    background: linear-gradient(165deg, rgba(12, 33, 42, 0.95), rgba(5, 15, 21, 0.98));
+    border: 1px solid rgba(0, 229, 255, 0.32);
     border-radius: var(--radius-card);
-    padding: 12px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    padding: 13px;
+    box-shadow:
+      0 14px 30px rgba(0, 0, 0, 0.78),
+      0 2px 10px rgba(0, 229, 255, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.11),
+      inset 0 -2px 8px rgba(0, 0, 0, 0.45);
+    position: relative;
   }
 
   #view-crypto .grok-card-head {
@@ -1262,42 +1308,107 @@
     gap: 8px;
     font-size: 10px;
     font-weight: 800;
-    letter-spacing: 0.7px;
+    letter-spacing: 0.8px;
     text-transform: uppercase;
-    color: #a7f3d0;
+    color: #7dd3fc;
     padding-bottom: 8px;
     margin-bottom: 10px;
-    border-bottom: 1px solid rgba(74, 222, 128, 0.16);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.18);
   }
 
   #view-crypto .grok-pill-count {
-    background: rgba(0, 229, 255, 0.12);
-    border: 1px solid rgba(0, 229, 255, 0.36);
+    background: linear-gradient(180deg, rgba(0, 229, 255, 0.18), rgba(0, 229, 255, 0.08));
+    border: 1px solid rgba(0, 229, 255, 0.42);
     color: #a5f3fc;
     border-radius: var(--radius-pill);
     padding: 2px 9px;
     font-size: 9px;
     font-weight: 700;
     white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  /* ========== CASE PAIRE SUIVIE + LUMIÈRE BRILLANTE QUI FAIT LE TOUR ========== */
+  @keyframes borderBeamSpin {
+    0%   { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
   }
 
   #view-crypto .watchlist-item {
     position: relative;
+    border-radius: 14px;
+    padding: 1.5px;
+    margin-bottom: 9px;
+    overflow: hidden;
+    background: rgba(0, 229, 255, 0.22);
+    box-shadow:
+      0 10px 24px rgba(0, 0, 0, 0.72),
+      0 0 18px rgba(0, 229, 255, 0.16);
+  }
+  #view-crypto .watchlist-item:last-child { margin-bottom: 0; }
+
+  #view-crypto .watchlist-item.tech-ping-active::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 340px;
+    height: 340px;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      transparent 285deg,
+      rgba(0, 229, 255, 0.35) 315deg,
+      #00e5ff 338deg,
+      #ffffff 350deg,
+      #4ade80 358deg,
+      transparent 360deg
+    );
+    animation: borderBeamSpin 3.4s linear infinite;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  #view-crypto .watchlist-item-inner {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     padding: 11px 12px;
-    border-radius: var(--radius-sub);
-    background: rgba(5, 14, 11, 0.95);
-    border: 1px solid rgba(74, 222, 128, 0.25);
-    margin-bottom: 8px;
-    overflow: visible;
+    border-radius: 12.5px;
+    background: linear-gradient(160deg, #09202a, #041016);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      inset 0 -2px 8px rgba(0, 0, 0, 0.65);
   }
-  #view-crypto .watchlist-item:last-child { margin-bottom: 0; }
-  #view-crypto .watchlist-sym { font-size: 11.5px; font-weight: 800; color: #ffffff; }
-  #view-crypto .watchlist-sub { font-size: 9.5px; color: var(--grok-muted); margin-top: 3px; }
-  #view-crypto .watchlist-idx { font-size: 12px; font-weight: 800; color: #ffffff; }
+
+  #view-crypto .watchlist-left { min-width: 0; }
+  #view-crypto .watchlist-sym {
+    font-size: 12px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+  }
+  #view-crypto .watchlist-sub {
+    font-size: 9.5px;
+    color: var(--grok-muted);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #view-crypto .watchlist-right {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  #view-crypto .watchlist-idx {
+    font-size: 13px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+  }
   #view-crypto .watchlist-chg {
     display: inline-block;
     margin-top: 4px;
@@ -1307,26 +1418,29 @@
     border-radius: var(--radius-pill);
   }
 
+  /* Blocs encastrés avec profondeur */
   #view-crypto .report-rotator-viewport {
     position: relative;
     min-height: 92px;
     max-height: 150px;
     overflow-y: auto;
-    margin-bottom: 10px;
+    margin-bottom: 11px;
     border-radius: var(--radius-sub);
-    background: rgba(4, 11, 8, 0.95);
-    border: 1px solid rgba(74, 222, 128, 0.25);
+    background: linear-gradient(180deg, #030b10, #06141b);
+    border: 1px solid rgba(0, 229, 255, 0.24);
     padding: 8px;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.8);
   }
 
   #view-crypto .report-scan-block {
-    background: rgba(11, 29, 23, 0.9);
-    border: 1px solid rgba(74, 222, 128, 0.24);
+    background: linear-gradient(155deg, rgba(12, 32, 40, 0.9), rgba(6, 17, 23, 0.95));
+    border: 1px solid rgba(74, 222, 128, 0.28);
     border-radius: 10px;
     padding: 8px 10px;
     display: flex;
     flex-direction: column;
     gap: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
   #view-crypto .report-scan-head {
     display: flex;
@@ -1341,55 +1455,67 @@
   #view-crypto .report-pair-line {
     font-size: 10px;
     line-height: 1.45;
-    color: #e6f4ec;
+    color: #e6fbff;
     padding: 7px 9px;
     border-radius: 8px;
-    background: rgba(5, 13, 10, 0.9);
+    background: rgba(3, 10, 14, 0.88);
     border-left: 3px solid var(--grok-green-bright);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
   }
 
+  /* Radar 3D en relief */
   #view-crypto .grok-radar-stage {
     position: relative;
-    min-height: 148px;
+    min-height: 156px;
     border-radius: var(--radius-card);
     background:
-      radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.1), rgba(4, 12, 9, 0.97) 75%);
-    border: 1px solid rgba(0, 229, 255, 0.28);
+      radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.14), rgba(3, 10, 14, 0.98) 74%);
+    border: 1px solid rgba(0, 229, 255, 0.34);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 10px 12px;
+    gap: 12px;
+    padding: 12px 14px;
     overflow: hidden;
+    box-shadow:
+      inset 0 4px 16px rgba(0, 0, 0, 0.82),
+      0 6px 18px rgba(0, 0, 0, 0.55);
   }
 
   #view-crypto .radar-scope {
     position: relative;
-    width: 128px;
-    height: 128px;
+    width: 132px;
+    height: 132px;
     border-radius: 50%;
-    border: 1.5px solid rgba(74, 222, 128, 0.45);
-    background: radial-gradient(circle, rgba(34, 197, 94, 0.16) 0%, rgba(5, 15, 11, 0.82) 76%);
+    border: 1.5px solid rgba(74, 222, 128, 0.52);
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, rgba(4, 15, 19, 0.92) 76%);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     margin: 0 auto;
-    box-shadow: 0 0 20px rgba(34, 197, 94, 0.16), inset 0 0 16px rgba(0, 229, 255, 0.12);
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.85),
+      0 0 24px rgba(34, 197, 94, 0.2),
+      inset 0 2px 12px rgba(0, 229, 255, 0.22),
+      inset 0 -4px 12px rgba(0, 0, 0, 0.8);
   }
-  #view-crypto .radar-ring.r1 { width: 42px; height: 42px; }
-  #view-crypto .radar-ring.r2 { width: 84px; height: 84px; }
-  #view-crypto .radar-ring.r3 { width: 122px; height: 122px; border-style: solid; border-color: rgba(74, 222, 128, 0.22); }
+  #view-crypto .radar-ring.r1 { width: 44px; height: 44px; }
+  #view-crypto .radar-ring.r2 { width: 88px; height: 88px; }
+  #view-crypto .radar-ring.r3 { width: 126px; height: 126px; border-style: solid; border-color: rgba(74, 222, 128, 0.26); }
 
   #view-crypto .grok-node-box {
     position: relative;
     z-index: 2;
-    background: rgba(6, 19, 26, 0.94);
-    border: 1px solid rgba(0, 229, 255, 0.34);
-    border-radius: 12px;
-    padding: 8px 9px;
+    background: linear-gradient(160deg, rgba(11, 31, 41, 0.96), rgba(5, 15, 21, 0.98));
+    border: 1px solid rgba(0, 229, 255, 0.38);
+    border-radius: 13px;
+    padding: 9px 11px;
     text-align: center;
-    min-width: 82px;
+    min-width: 92px;
+    box-shadow:
+      0 8px 18px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   #view-crypto .grok-node-title { font-size: 9.5px; font-weight: 800; color: #ffffff; margin-top: 3px; }
   #view-crypto .grok-node-sub { font-size: 9px; color: var(--grok-green-bright); font-weight: 700; margin-top: 2px; }
@@ -1403,17 +1529,20 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
-    margin-top: 10px;
+    margin-top: 11px;
   }
   @media (max-width: 640px) {
     #view-crypto .grok-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   }
 
   #view-crypto .grok-kpi-box {
-    background: rgba(5, 15, 11, 0.95);
-    border: 1px solid rgba(74, 222, 128, 0.24);
+    background: linear-gradient(180deg, rgba(4, 13, 18, 0.98), rgba(8, 22, 29, 0.94));
+    border: 1px solid rgba(0, 229, 255, 0.25);
     border-radius: var(--radius-sub);
     padding: 9px 10px;
+    box-shadow:
+      inset 0 2px 7px rgba(0, 0, 0, 0.72),
+      0 3px 10px rgba(0, 0, 0, 0.45);
   }
   #view-crypto .grok-kpi-lbl { font-size: 9px; color: var(--grok-muted); text-transform: uppercase; font-weight: 700; }
   #view-crypto .grok-kpi-val { font-size: 13.5px; font-weight: 800; color: #ffffff; margin-top: 3px; }
@@ -1422,42 +1551,37 @@
   #view-crypto .grok-equity-svg {
     width: 100%;
     height: 78px;
-    background: rgba(4, 12, 9, 0.92);
-    border: 1px solid rgba(74, 222, 128, 0.22);
+    background: linear-gradient(180deg, #030b10, #06151c);
+    border: 1px solid rgba(0, 229, 255, 0.24);
     border-radius: var(--radius-sub);
     padding: 6px;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.8);
   }
   #view-crypto .grok-kv-row {
     display: flex;
     justify-content: space-between;
     font-size: 10px;
-    padding: 5px 2px;
+    padding: 6px 2px 0;
   }
 
   #view-crypto .risk-panel-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr;
     gap: 8px;
-  }
-  @media (min-width: 781px) and (max-width: 1100px) {
-    #view-crypto .risk-panel-grid { grid-template-columns: 1fr; }
-  }
-  @media (min-width: 1101px) {
-    #view-crypto .risk-panel-grid { grid-template-columns: 1fr; }
   }
 
   #view-crypto .risk-box {
-    background: rgba(5, 14, 11, 0.95);
-    border: 1px solid rgba(74, 222, 128, 0.24);
+    background: linear-gradient(160deg, rgba(7, 21, 28, 0.96), rgba(4, 12, 17, 0.98));
+    border: 1px solid rgba(0, 229, 255, 0.26);
     border-radius: var(--radius-sub);
-    padding: 10px 11px;
+    padding: 10px 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 6px;
-  }
-  @media (max-width: 520px) {
-    #view-crypto .risk-box { flex-direction: column; align-items: flex-start; }
+    box-shadow:
+      0 6px 14px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
   #view-crypto .risk-box-lbl { font-size: 9.5px; color: var(--grok-muted); text-transform: uppercase; font-weight: 700; }
   #view-crypto .risk-box-val { font-size: 15px; font-weight: 800; color: #fff; }
@@ -1469,19 +1593,21 @@
     max-height: 240px;
     overflow-y: auto;
     border-radius: var(--radius-sub);
-    background: rgba(4, 11, 8, 0.95);
-    border: 1px solid rgba(74, 222, 128, 0.24);
-    padding: 7px;
+    background: linear-gradient(180deg, #030b10, #06141b);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    padding: 8px;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.8);
   }
 
   #view-crypto .pair-filter-card {
-    background: rgba(9, 24, 19, 0.92);
-    border: 1px solid rgba(74, 222, 128, 0.24);
-    border-radius: 10px;
-    padding: 8px;
+    background: linear-gradient(160deg, rgba(10, 28, 36, 0.92), rgba(5, 15, 21, 0.96));
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    border-radius: 11px;
+    padding: 9px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
   #view-crypto .filters-pair-header {
@@ -1493,7 +1619,7 @@
     color: var(--grok-green-bright);
     font-weight: 800;
     padding-bottom: 5px;
-    border-bottom: 1px dashed rgba(74, 222, 128, 0.22);
+    border-bottom: 1px dashed rgba(0, 229, 255, 0.22);
   }
   #view-crypto .filters-pair-header span.pair-meta {
     color: #bae6fd;
@@ -1508,8 +1634,8 @@
   }
 
   #view-crypto .filter-box {
-    background: rgba(5, 14, 11, 0.95);
-    border: 1px solid rgba(74, 222, 128, 0.2);
+    background: linear-gradient(180deg, rgba(3, 11, 15, 0.98), rgba(7, 19, 25, 0.95));
+    border: 1px solid rgba(0, 229, 255, 0.2);
     border-radius: 9px;
     padding: 6px 8px;
     display: flex;
@@ -1517,6 +1643,7 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
   }
   #view-crypto .filter-name {
     font-size: 9px;
@@ -1533,13 +1660,13 @@
     text-overflow: ellipsis;
   }
   #view-crypto .filter-box.ok {
-    border-color: rgba(74, 222, 128, 0.5);
-    background: rgba(34, 197, 94, 0.1);
+    border-color: rgba(74, 222, 128, 0.55);
+    background: linear-gradient(180deg, rgba(16, 56, 36, 0.45), rgba(6, 22, 17, 0.92));
   }
   #view-crypto .filter-box.ok .filter-val { color: var(--grok-green-bright); }
   #view-crypto .filter-box.ko {
     border-color: rgba(239, 68, 68, 0.42);
-    background: rgba(239, 68, 68, 0.08);
+    background: linear-gradient(180deg, rgba(64, 18, 28, 0.42), rgba(18, 8, 12, 0.92));
   }
   #view-crypto .filter-box.ko .filter-val { color: #fca5a5; }
 
@@ -1893,48 +2020,6 @@
     background: rgba(239, 68, 68, 0.15);
     color: #fca5a5;
     border: 1px solid rgba(239, 68, 68, 0.4);
-  }
-
-  .watchlist-item.tech-ping-active {
-    border-color: rgba(0, 229, 255, 0.35);
-    background: rgba(5, 19, 24, 0.96);
-    box-shadow: 0 0 14px rgba(0, 229, 255, 0.12);
-  }
-
-  .tech-ping-svg {
-    position: absolute;
-    inset: -1px;
-    width: calc(100% + 2px);
-    height: calc(100% + 2px);
-    pointer-events: none;
-    z-index: 3;
-    overflow: visible;
-  }
-
-  .tech-ping-wake {
-    fill: none;
-    stroke: rgba(0, 229, 255, 0.34);
-    stroke-width: 1.25;
-    stroke-linecap: round;
-    stroke-dasharray: 46 254;
-    filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.35));
-    animation: techOrbit 5.6s linear infinite;
-  }
-
-  .tech-ping-dot {
-    fill: none;
-    stroke: #e0faff;
-    stroke-width: 2.3;
-    stroke-linecap: round;
-    stroke-dasharray: 4.5 295.5;
-    stroke-dashoffset: -41.5;
-    filter: drop-shadow(0 0 6px #00e5ff);
-    animation: techOrbit 5.6s linear infinite;
-  }
-
-  @keyframes techOrbit {
-    0%   { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: -300; }
   }
 
   .report-rotator-track,
@@ -2991,6 +3076,34 @@
     return TRACKED_PAIRS.has(key);
   }
 
+  function extractNumericPrice(obj, pairKey = '') {
+    if (!obj || typeof obj !== 'object') return NaN;
+    const candidates = [
+      obj.price,
+      obj.last_price,
+      obj.mark_price,
+      obj.current_price,
+      obj.close,
+      obj.entry_price,
+      obj.oracle_price,
+      obj.mid_price,
+      obj.value
+    ];
+    for (const c of candidates) {
+      const n = parseFloat(c);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    if (pairKey && obj.prices && typeof obj.prices === 'object') {
+      const n = parseFloat(obj.prices[pairKey] ?? obj.prices[pairKey.split('/')[0]]);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    if (obj.details && typeof obj.details === 'object') {
+      const nested = extractNumericPrice(obj.details, pairKey);
+      if (!isNaN(nested) && nested > 0) return nested;
+    }
+    return NaN;
+  }
+
   function setTrackedPairsFromList(list) {
     if (!Array.isArray(list) || !list.length) return;
     const extracted = list
@@ -3006,15 +3119,20 @@
       }
       watchlistData = watchlistData.filter(x => TRACKED_PAIRS.has(normalizePairKey(x.symbol)));
       extracted.forEach(sym => {
-        if (!watchlistData.some(x => normalizePairKey(x.symbol) === sym)) {
+        const rawItem = list.find(it => it && typeof it === 'object' && normalizePairKey(it.symbol || it.pair || it.coin) === sym);
+        const pVal = rawItem ? extractNumericPrice(rawItem, sym) : NaN;
+        const existing = watchlistData.find(x => normalizePairKey(x.symbol) === sym);
+        if (!existing) {
           watchlistData.push({
             symbol: sym,
-            indexVal: '—',
+            indexVal: !isNaN(pVal) ? pVal : '—',
             change: '3m/15m',
             tag: 'Suivi actif',
             pos: true,
-            raw: { symbol: sym }
+            raw: rawItem || { symbol: sym }
           });
+        } else if (!isNaN(pVal)) {
+          existing.indexVal = pVal;
         }
       });
     }
@@ -3505,6 +3623,16 @@
         articles: Array.isArray(st.articles) && st.articles.length ? st.articles : (prev.articles || [])
       };
     });
+
+    if (botsStateObj.crypto && typeof botsStateObj.crypto === 'object') {
+      const cState = botsStateObj.crypto;
+      if (cState.raw_payload && Object.keys(cState.raw_payload).length) {
+        handleCryptoMessage(cState.raw_payload);
+      } else {
+        handleCryptoMessage(cState);
+      }
+    }
+
     renderHudHome();
     if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey) {
       renderPlanetPage(currentSelectedPlanetKey);
@@ -3952,29 +4080,27 @@
     container.innerHTML = filtered.map(item => {
       const sym = normalizePairKey(item.symbol);
       const isScanning = sym === currentlyScannedPairKey;
-      const idxFormatted = typeof item.indexVal === 'number'
-        ? `$${item.indexVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const snapPrice = latestPairSnapshots[sym] && typeof latestPairSnapshots[sym].price === 'number'
+        ? latestPairSnapshots[sym].price
+        : NaN;
+      const numericPrice = typeof item.indexVal === 'number' ? item.indexVal : snapPrice;
+      const idxFormatted = !isNaN(numericPrice) && numericPrice > 0
+        ? `$${numericPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         : (item.indexVal || '—');
       const chgText = item.change || '3m/15m';
       const subText = item.tag || 'Hyperliquid Perp';
 
-      const pingSvg = isScanning ? `
-        <svg class="tech-ping-svg" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true">
-          <rect class="tech-ping-wake" x="1" y="1" width="238" height="52" rx="11" ry="11" pathLength="300"></rect>
-          <rect class="tech-ping-dot" x="1" y="1" width="238" height="52" rx="11" ry="11" pathLength="300"></rect>
-        </svg>
-      ` : '';
-
       return `
         <div class="watchlist-item ${isScanning ? 'tech-ping-active' : ''}">
-          ${pingSvg}
-          <div class="watchlist-left">
-            <div class="watchlist-sym">${escapeText(sym)}</div>
-            <div class="watchlist-sub">${escapeText(subText)}</div>
-          </div>
-          <div class="watchlist-right">
-            <div class="watchlist-idx">${escapeText(idxFormatted)}</div>
-            <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${escapeText(chgText)}</span>
+          <div class="watchlist-item-inner">
+            <div class="watchlist-left">
+              <div class="watchlist-sym">${escapeText(sym)}</div>
+              <div class="watchlist-sub">${escapeText(subText)}</div>
+            </div>
+            <div class="watchlist-right">
+              <div class="watchlist-idx">${escapeText(idxFormatted)}</div>
+              <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${escapeText(chgText)}</span>
+            </div>
           </div>
         </div>
       `;
@@ -4167,15 +4293,17 @@
 
   function handleCryptoMessage(msg) {
     if (!msg || typeof msg !== 'object') return;
+    const det = (msg.details && typeof msg.details === 'object') ? msg.details : {};
+    const merged = { ...det, ...msg };
 
-    if (Array.isArray(msg.watchlist) && msg.watchlist.length) {
-      setTrackedPairsFromList(msg.watchlist);
-    } else if (Array.isArray(msg.pairs) && msg.pairs.length) {
-      setTrackedPairsFromList(msg.pairs);
+    if (Array.isArray(merged.watchlist) && merged.watchlist.length) {
+      setTrackedPairsFromList(merged.watchlist);
+    } else if (Array.isArray(merged.pairs) && merged.pairs.length) {
+      setTrackedPairsFromList(merged.pairs);
     }
 
-    if (msg.type === 'balance' || msg.balance !== undefined) {
-      const bal = parseFloat(msg.balance ?? msg.free_usdc ?? msg.equity ?? 0);
+    if (merged.type === 'balance' || merged.balance !== undefined || merged.free_usdc !== undefined || merged.equity !== undefined) {
+      const bal = parseFloat(merged.balance ?? merged.free_usdc ?? merged.equity ?? 0);
       if (!isNaN(bal)) {
         currentBalance = bal;
         const balEl = document.getElementById('balance');
@@ -4189,23 +4317,23 @@
       }
     }
 
-    if (msg.wins !== undefined) {
+    if (merged.wins !== undefined) {
       const wEl = document.getElementById('wins');
-      if (wEl) wEl.textContent = String(msg.wins);
+      if (wEl) wEl.textContent = String(merged.wins);
     }
-    if (msg.losses !== undefined) {
+    if (merged.losses !== undefined) {
       const lEl = document.getElementById('losses');
-      if (lEl) lEl.textContent = String(msg.losses);
+      if (lEl) lEl.textContent = String(merged.losses);
     }
-    if (msg.trades_count !== undefined || msg.trades !== undefined) {
-      const tVal = msg.trades_count ?? msg.trades;
+    if (merged.trades_count !== undefined || merged.trades !== undefined) {
+      const tVal = merged.trades_count ?? merged.trades;
       const tEl = document.getElementById('trades-count');
       if (tEl) tEl.textContent = String(tVal);
     }
 
-    if (msg.wins !== undefined || msg.losses !== undefined) {
-      const w = Number(msg.wins ?? document.getElementById('wins')?.textContent ?? 0);
-      const l = Number(msg.losses ?? document.getElementById('losses')?.textContent ?? 0);
+    if (merged.wins !== undefined || merged.losses !== undefined) {
+      const w = Number(merged.wins ?? document.getElementById('wins')?.textContent ?? 0);
+      const l = Number(merged.losses ?? document.getElementById('losses')?.textContent ?? 0);
       const total = w + l;
       const wr = total > 0 ? `${Math.round((w / total) * 100)}%` : '0%';
       const wrEl = document.getElementById('kpi-winrate');
@@ -4214,51 +4342,55 @@
       if (wlEl) wlEl.textContent = `${w}W / ${l}L`;
     }
 
-    if (msg.open_positions !== undefined) latestRiskState.openPositions = Number(msg.open_positions);
-    if (msg.max_positions !== undefined) latestRiskState.maxPositions = Number(msg.max_positions);
-    if (msg.stake_usdc !== undefined) latestRiskState.stakeUsdc = Number(msg.stake_usdc);
-    if (msg.daily_pnl !== undefined) latestRiskState.dailyPnl = Number(msg.daily_pnl);
-    if (msg.active_margin !== undefined) latestRiskState.activeMargin = Number(msg.active_margin);
+    if (merged.open_positions !== undefined) latestRiskState.openPositions = Number(merged.open_positions);
+    if (merged.max_positions !== undefined) latestRiskState.maxPositions = Number(merged.max_positions);
+    if (merged.stake_usdc !== undefined) latestRiskState.stakeUsdc = Number(merged.stake_usdc);
+    if (merged.daily_pnl !== undefined) latestRiskState.dailyPnl = Number(merged.daily_pnl);
+    if (merged.active_margin !== undefined) latestRiskState.activeMargin = Number(merged.active_margin);
 
-    const pairRaw = msg.symbol || msg.pair || msg.coin;
+    const pairRaw = merged.symbol || merged.pair || merged.coin || currentlyScannedPairKey;
     if (pairRaw) {
       const pKey = normalizePairKey(pairRaw);
       if (isTrackedPair(pKey)) {
         currentlyScannedPairKey = pKey;
-        const priceNum = parseFloat(msg.price ?? msg.last_price ?? msg.mark_price);
+        const priceNum = extractNumericPrice(merged, pKey);
         const existingIdx = watchlistData.findIndex(x => normalizePairKey(x.symbol) === pKey);
         const updatedItem = {
           symbol: pKey,
           indexVal: !isNaN(priceNum) ? priceNum : (existingIdx >= 0 ? watchlistData[existingIdx].indexVal : '—'),
-          change: msg.signal || msg.timeframe || (existingIdx >= 0 ? watchlistData[existingIdx].change : '3m/15m'),
-          tag: msg.reason || msg.status || (existingIdx >= 0 ? watchlistData[existingIdx].tag : 'Suivi actif'),
-          pos: !/short|ko|error|erreur/i.test(String(msg.signal || msg.status || '')),
-          raw: msg
+          change: merged.signal || merged.timeframe || (existingIdx >= 0 ? watchlistData[existingIdx].change : '3m/15m'),
+          tag: merged.reason || merged.status || (existingIdx >= 0 ? watchlistData[existingIdx].tag : 'Suivi actif'),
+          pos: !/short|ko|error|erreur/i.test(String(merged.signal || merged.status || '')),
+          raw: merged
         };
         if (existingIdx >= 0) watchlistData[existingIdx] = updatedItem;
         else watchlistData.push(updatedItem);
 
         latestPairSnapshots[pKey] = {
           ...(latestPairSnapshots[pKey] || {}),
-          ...msg,
+          ...merged,
           price: !isNaN(priceNum) ? priceNum : (latestPairSnapshots[pKey] && latestPairSnapshots[pKey].price),
-          timestamp: msg.timestamp || new Date().toTimeString().slice(0, 8)
+          timestamp: merged.timestamp || new Date().toTimeString().slice(0, 8)
         };
         latestScanHeader.timeStr = latestPairSnapshots[pKey].timestamp;
 
         const lastActEl = document.getElementById('kpi-last-action');
         const lastCoinEl = document.getElementById('kpi-last-coin');
-        if (lastActEl) lastActEl.textContent = String(msg.signal || msg.action || 'SCAN').toUpperCase();
+        if (lastActEl) lastActEl.textContent = String(merged.signal || merged.action || 'SCAN').toUpperCase();
         if (lastCoinEl) lastCoinEl.textContent = `${pKey} · ${latestScanHeader.timeStr}`;
       }
     }
 
-    if (Array.isArray(msg.scans)) {
-      msg.scans.forEach(sc => {
+    if (Array.isArray(merged.scans)) {
+      merged.scans.forEach(sc => {
         if (!sc || typeof sc !== 'object') return;
         const pk = normalizePairKey(sc.symbol || sc.pair || sc.coin);
         if (!isTrackedPair(pk)) return;
-        const pn = parseFloat(sc.price ?? sc.last_price);
+        const pn = extractNumericPrice(sc, pk);
+        const existingIdx = watchlistData.findIndex(x => normalizePairKey(x.symbol) === pk);
+        if (existingIdx >= 0 && !isNaN(pn)) {
+          watchlistData[existingIdx].indexVal = pn;
+        }
         latestPairSnapshots[pk] = {
           ...(latestPairSnapshots[pk] || {}),
           ...sc,
@@ -4318,6 +4450,8 @@
         handleBrainBotEvent(data);
         if (data.bot === 'crypto' && data.data && typeof data.data === 'object') {
           handleCryptoMessage(data.data);
+        } else if (data.bot === 'crypto') {
+          handleCryptoMessage(data);
         }
         return;
       }
