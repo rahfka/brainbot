@@ -1188,7 +1188,7 @@
       inset 0 1px 1px rgba(255, 255, 255, 0.22);
     flex-shrink: 0;
   }
-  #view-crypto .grok-avatar svg { width: 28px; height: 28px; filter: drop-shadow(0 0 7px rgba(0, 255, 136, 0.65)); }
+  #view-crypto .grok-avatar svg { width: 27px; height: 27px; filter: drop-shadow(0 0 7px rgba(0, 255, 136, 0.65)); }
 
   #view-crypto .grok-title {
     font-size: clamp(17px, 4vw, 22px);
@@ -1369,7 +1369,7 @@
     box-shadow: 0 0 10px color-mix(in srgb, var(--card-neon) 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
-  /* ========== CASE PAIRE SUIVIE + LUMIÈRE BRILLANTE QUI FAIT LE TOUR ========== */
+  /* ========== CASE PAIRE SUIVIE + LUMIÈRE BRILLANTE QUI FAIT LE TOUR SUR TOUTES LES PAIRES ========== */
   @keyframes borderBeamSpin {
     0%   { transform: translate(-50%, -50%) rotate(0deg); }
     100% { transform: translate(-50%, -50%) rotate(360deg); }
@@ -1388,7 +1388,7 @@
   }
   #view-crypto .watchlist-item:last-child { margin-bottom: 0; }
 
-  #view-crypto .watchlist-item.tech-ping-active::before {
+  #view-crypto .watchlist-item::before {
     content: '';
     position: absolute;
     top: 50%;
@@ -1408,6 +1408,10 @@
     animation: borderBeamSpin 3.2s linear infinite;
     z-index: 0;
     pointer-events: none;
+  }
+
+  #view-crypto .watchlist-item:nth-child(even)::before {
+    animation-delay: -1.6s;
   }
 
   #view-crypto .watchlist-item-inner {
@@ -2433,9 +2437,8 @@
           <button class="back-btn" onclick="switchView('home')" title="Retour à BRAINBOT">←</button>
           <div class="grok-avatar" title="BrainBotCrypto — Cerveau & Bot">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2a3 3 0 0 0-3 3v2a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3v2a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3v-2a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3V5a3 3 0 0 0-3-3h-2z"/>
-              <path d="M9 10h.01M15 10h.01M9 14h6"/>
-              <path d="M12 2v20"/>
+              <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/>
+              <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/>
             </svg>
           </div>
           <div>
@@ -4377,8 +4380,9 @@
     if (!box) return;
 
     const pairs = Array.from(TRACKED_PAIRS);
+    const maxPosDisplay = Math.max(2, Number(latestRiskState.maxPositions || 2));
     if (headerLine) {
-      headerLine.textContent = `BrainBotCrypto · Hyperliquid · ${latestScanHeader.timeStr} · ${pairs.length} paire · Pos ${latestRiskState.openPositions}/${latestRiskState.maxPositions}`;
+      headerLine.textContent = `BrainBotCrypto · Hyperliquid · ${latestScanHeader.timeStr} · ${pairs.length} paire · Pos ${latestRiskState.openPositions}/${maxPosDisplay}`;
     }
 
     const linesHtml = pairs.map(pairKey => {
@@ -4422,7 +4426,8 @@
     const eqLine = document.getElementById('eq-line');
     const eqArea = document.getElementById('eq-area');
 
-    if (posEl) posEl.textContent = `${latestRiskState.openPositions}/${latestRiskState.maxPositions}`;
+    const maxPosDisplay = Math.max(2, Number(latestRiskState.maxPositions || 2));
+    if (posEl) posEl.textContent = `${latestRiskState.openPositions}/${maxPosDisplay}`;
     if (stakeEl) stakeEl.textContent = `${latestRiskState.stakeUsdc}$`;
     if (pnlEl) {
       const p = Number(latestRiskState.dailyPnl || 0);
@@ -4547,7 +4552,10 @@
     updateWlDisplay();
 
     if (data.open_positions !== undefined) latestRiskState.openPositions = Number(data.open_positions) || 0;
-    if (data.max_positions !== undefined) latestRiskState.maxPositions = Number(data.max_positions) || 2;
+    if (data.max_positions !== undefined) {
+      const parsedMax = Number(data.max_positions) || 2;
+      latestRiskState.maxPositions = Math.max(2, parsedMax);
+    }
     if (data.stake_usdc !== undefined) latestRiskState.stakeUsdc = Number(data.stake_usdc) || 50;
     if (data.daily_pnl !== undefined) latestRiskState.dailyPnl = Number(data.daily_pnl) || 0;
     if (data.active_margin !== undefined) latestRiskState.activeMargin = Number(data.active_margin) || 0;
