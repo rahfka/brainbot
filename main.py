@@ -42,6 +42,8 @@ PROVIDER_ALIASES: dict[str, list[str]] = {
     "deepseek": ["deepseek", "deepseek_api_key"],
     "mistral": ["mistral", "mistral_api_key"],
     "gemini": ["gemini", "gemini_api_key", "google_api_key"],
+    "unsplash": ["unsplash", "unsplash_access_key", "unsplash_api_key"],
+    "indexnow": ["indexnow", "indexnow_key"],
     "hyperliquid": ["hyperliquid", "hyperliquid_api_key", "hyperliquid_secret"],
 }
 
@@ -774,10 +776,6 @@ class BotRequestKeyBody(BaseModel):
 
 
 async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) -> dict:
-    pool = db.get_pool()
-    if pool is None:
-        return {"status": "error", "message": "Base de données non initialisée."}
-
     provider_clean = (provider or "").strip().lower()
     raw_bot = (bot or "").strip()
     resolved_bot = manager._resolve_key(raw_bot) if raw_bot else ""
@@ -791,31 +789,37 @@ async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) ->
         else:
             providers_to_try = llm_manager.AUTO_PROVIDER_PRIORITY
 
-    async with pool.acquire() as conn:
-        for prov in providers_to_try:
-            row = await conn.fetchrow(
-                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY id DESC LIMIT 1",
-                prov.strip().lower(),
+    collected_keys: list[str] = []
+    seen_keys: set[str] = set()
+    matched_provider: Optional[str] = None
+
+    for prov in providers_to_try:
+        prov_keys = await llm_manager.get_keys_for_provider(prov)
+        if prov_keys and matched_provider is None:
+            matched_provider = prov
+        for k in prov_keys:
+            if k not in seen_keys:
+                seen_keys.add(k)
+                collected_keys.append(k)
+
+    if collected_keys:
+        primary_key = collected_keys[0]
+        if resolved_bot:
+            await db.upsert_heartbeat_db(
+                resolved_bot,
+                status="OK",
+                summary=f"Clé(s) API fournie(s) ({matched_provider or provider_clean}, {len(collected_keys)} dispo)",
+                metrics={"provider": matched_provider or provider_clean, "keys_count": len(collected_keys)},
             )
-            if row and row["encrypted_key"]:
-                try:
-                    decrypted = security.decrypt(row["encrypted_key"])
-                except Exception:
-                    continue
-                if resolved_bot:
-                    await db.upsert_heartbeat_db(
-                        resolved_bot,
-                        status="OK",
-                        summary=f"Clé API fournie ({prov})",
-                        metrics={"provider": prov},
-                    )
-                return {
-                    "status": "ok",
-                    "bot": resolved_bot or None,
-                    "provider": prov,
-                    "key": decrypted,
-                    "api_key": decrypted,
-                }
+        return {
+            "status": "ok",
+            "bot": resolved_bot or None,
+            "provider": matched_provider or provider_clean,
+            "key": primary_key,
+            "api_key": primary_key,
+            "keys": collected_keys,
+            "count": len(collected_keys),
+        }
 
     target_label = provider_clean or ", ".join(providers_to_try)
     return {
