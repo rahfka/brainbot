@@ -1466,7 +1466,7 @@
   #view-crypto .report-rotator-viewport {
     position: relative;
     min-height: 92px;
-    max-height: 156px;
+    max-height: 180px;
     overflow-y: auto;
     margin-bottom: 12px;
     border-radius: var(--radius-sub);
@@ -3265,18 +3265,32 @@
       obj.mark_price,
       obj.current_price,
       obj.close,
+      obj.close_price,
       obj.entry_price,
       obj.oracle_price,
       obj.mid_price,
+      obj.pair_price,
+      obj.last,
+      obj.mark,
+      obj.mid,
+      obj.spot,
       obj.value
     ];
     for (const c of candidates) {
-      const n = parseFloat(c);
+      if (c === undefined || c === null || c === '') continue;
+      const cleaned = typeof c === 'string' ? c.replace(/[^0-9.-]/g, '') : c;
+      const n = parseFloat(cleaned);
       if (!isNaN(n) && n > 0) return n;
     }
-    if (pairKey && obj.prices && typeof obj.prices === 'object') {
-      const n = parseFloat(obj.prices[pairKey] ?? obj.prices[pairKey.split('/')[0]]);
-      if (!isNaN(n) && n > 0) return n;
+    const normKey = normalizePairKey(pairKey);
+    const shortSym = normKey ? normKey.split('/')[0].split(':')[0] : '';
+    for (const dictKey of ['prices', 'last_prices', 'mark_prices', 'market_prices', 'pair_prices']) {
+      if (obj[dictKey] && typeof obj[dictKey] === 'object') {
+        const rawP = obj[dictKey][normKey] ?? obj[dictKey][pairKey] ?? (shortSym ? obj[dictKey][shortSym] : undefined);
+        const cleaned = typeof rawP === 'string' ? rawP.replace(/[^0-9.-]/g, '') : rawP;
+        const n = parseFloat(cleaned);
+        if (!isNaN(n) && n > 0) return n;
+      }
     }
     if (obj.details && typeof obj.details === 'object') {
       const nested = extractNumericPrice(obj.details, pairKey);
@@ -3285,12 +3299,52 @@
     return NaN;
   }
 
+  function syncWatchlistPairItem(sym, itemObj = null) {
+    const cleanSym = normalizePairKey(sym);
+    if (!cleanSym) return;
+    const snap = latestPairSnapshots[cleanSym] || {};
+    const pVal = itemObj ? extractNumericPrice(itemObj, cleanSym) : NaN;
+    const resolvedPrice = (!isNaN(pVal) && pVal > 0)
+      ? pVal
+      : ((typeof snap.price === 'number' && snap.price > 0) ? snap.price : NaN);
+
+    const sigRaw = (itemObj && (itemObj.signal || itemObj.action || itemObj.direction || itemObj.change))
+      || snap.signal
+      || snap.action
+      || '';
+    const sigUpper = sigRaw ? String(sigRaw).trim().toUpperCase() : '';
+    const tfLabel = (itemObj && (itemObj.timeframe || itemObj.tf || itemObj.change))
+      || snap.timeframe
+      || '3m/15m';
+    const badgeText = sigUpper || tfLabel;
+    const isNeg = /KO|FAIL|ERROR|BEAR|SHORT|LOSS|SELL/i.test(sigUpper);
+
+    const existingIdx = watchlistData.findIndex(w => normalizePairKey(w.symbol) === cleanSym);
+    const nextEntry = {
+      symbol: cleanSym,
+      indexVal: !isNaN(resolvedPrice) && resolvedPrice > 0
+        ? resolvedPrice
+        : (existingIdx !== -1 ? watchlistData[existingIdx].indexVal : '—'),
+      change: badgeText,
+      tag: (itemObj && (itemObj.tag || itemObj.sub || itemObj.market))
+        || (existingIdx !== -1 ? watchlistData[existingIdx].tag : 'Suivi actif'),
+      pos: !isNeg,
+      raw: itemObj || (existingIdx !== -1 ? watchlistData[existingIdx].raw : { symbol: cleanSym })
+    };
+
+    if (existingIdx !== -1) {
+      watchlistData[existingIdx] = { ...watchlistData[existingIdx], ...nextEntry };
+    } else {
+      watchlistData.push(nextEntry);
+    }
+  }
+
   function setTrackedPairsFromList(list) {
     if (!Array.isArray(list) || !list.length) return;
     const extracted = list
       .map(item => {
         if (typeof item === 'string') return normalizePairKey(item);
-        return normalizePairKey(item && (item.symbol || item.pair || item.coin));
+        return normalizePairKey(item && (item.symbol || item.pair || item.coin || item.name));
       })
       .filter(Boolean);
     if (extracted.length > 0) {
@@ -3300,21 +3354,11 @@
       }
       watchlistData = watchlistData.filter(x => TRACKED_PAIRS.has(normalizePairKey(x.symbol)));
       extracted.forEach(sym => {
-        const rawItem = list.find(it => it && typeof it === 'object' && normalizePairKey(it.symbol || it.pair || it.coin) === sym);
-        const pVal = rawItem ? extractNumericPrice(rawItem, sym) : NaN;
-        const existing = watchlistData.find(x => normalizePairKey(x.symbol) === sym);
-        if (!existing) {
-          watchlistData.push({
-            symbol: sym,
-            indexVal: !isNaN(pVal) ? pVal : '—',
-            change: '3m/15m',
-            tag: 'Suivi actif',
-            pos: true,
-            raw: rawItem || { symbol: sym }
-          });
-        } else if (!isNaN(pVal)) {
-          existing.indexVal = pVal;
+        const rawItem = list.find(it => it && typeof it === 'object' && normalizePairKey(it.symbol || it.pair || it.coin || it.name) === sym);
+        if (rawItem && typeof rawItem === 'object') {
+          applyPairSnapshot(sym, rawItem, rawItem.timestamp || '');
         }
+        syncWatchlistPairItem(sym, rawItem || null);
       });
     }
   }
@@ -3822,6 +3866,14 @@
 
     if (botsStateObj.crypto && typeof botsStateObj.crypto === 'object') {
       const cState = botsStateObj.crypto;
+      if (Array.isArray(cState.history) && cState.history.length) {
+        const chronological = [...cState.history].reverse().slice(-15);
+        chronological.forEach(item => {
+          if (item && typeof item === 'object') {
+            handleCryptoMessage(item, { fromHistory: true });
+          }
+        });
+      }
       if (cState.raw_payload && Object.keys(cState.raw_payload).length) {
         handleCryptoMessage(cState.raw_payload);
       } else {
@@ -4260,6 +4312,97 @@
   let equityHistory = [];
   let currentBalance = 0;
 
+  function applyPairSnapshot(pairKey, pairPayload, scanTimeStr = '') {
+    const cleanKey = normalizePairKey(pairKey);
+    if (!cleanKey || !pairPayload || typeof pairPayload !== 'object') return;
+
+    const prevSnap = latestPairSnapshots[cleanKey] || {};
+    const priceVal = extractNumericPrice(pairPayload, cleanKey);
+    const sigVal = pairPayload.signal || pairPayload.action || pairPayload.direction || pairPayload.status;
+    const reasonVal = pairPayload.reason || pairPayload.message || pairPayload.summary || '';
+    const filtersObj = (pairPayload.filters && typeof pairPayload.filters === 'object')
+      ? pairPayload.filters
+      : ((pairPayload.details && typeof pairPayload.details.filters === 'object') ? pairPayload.details.filters : null);
+    const tfVal = pairPayload.timeframe || pairPayload.tf || prevSnap.timeframe || '3m/15m';
+    const tsVal = pairPayload.timestamp || scanTimeStr || new Date().toTimeString().slice(0, 8);
+
+    const resolvedPrice = (!isNaN(priceVal) && priceVal > 0) ? priceVal : prevSnap.price;
+    const resolvedSignal = sigVal || prevSnap.signal || 'NO_TRADE';
+
+    latestPairSnapshots[cleanKey] = {
+      ...prevSnap,
+      price: resolvedPrice,
+      signal: resolvedSignal,
+      action: pairPayload.action || prevSnap.action,
+      reason: reasonVal || prevSnap.reason || (resolvedPrice > 0 ? 'Scan mis à jour' : 'Filtres évalués'),
+      filters: filtersObj ? { ...(prevSnap.filters || {}), ...filtersObj } : prevSnap.filters,
+      htf: pairPayload.htf ?? prevSnap.htf,
+      adx: pairPayload.adx ?? prevSnap.adx,
+      ema: pairPayload.ema ?? prevSnap.ema,
+      timeframe: tfVal,
+      updatedAt: tsVal
+    };
+
+    if (!TRACKED_PAIRS.has(cleanKey)) {
+      TRACKED_PAIRS.add(cleanKey);
+    }
+
+    syncWatchlistPairItem(cleanKey, {
+      ...pairPayload,
+      symbol: cleanKey,
+      price: resolvedPrice,
+      signal: resolvedSignal,
+      timeframe: tfVal
+    });
+  }
+
+  function extractPairEntriesFromPayload(data) {
+    const entries = [];
+    if (!data || typeof data !== 'object') return entries;
+
+    const collectionKeys = ['scans', 'results', 'pair_scans', 'pairs_data', 'market_data', 'analyses'];
+    for (const ck of collectionKeys) {
+      const col = data[ck] || (data.details && data.details[ck]);
+      if (Array.isArray(col)) {
+        col.forEach(item => {
+          if (item && typeof item === 'object') {
+            const pk = normalizePairKey(item.pair || item.symbol || item.coin || item.name);
+            if (pk) entries.push({ pairKey: pk, payload: item });
+          }
+        });
+      } else if (col && typeof col === 'object') {
+        Object.entries(col).forEach(([k, v]) => {
+          const pk = normalizePairKey(k || (v && (v.pair || v.symbol || v.coin)));
+          if (pk && v && typeof v === 'object') {
+            entries.push({ pairKey: pk, payload: { ...v, symbol: pk } });
+          }
+        });
+      }
+    }
+
+    for (const listKey of ['pairs', 'watchlist']) {
+      const arr = data[listKey];
+      if (Array.isArray(arr)) {
+        arr.forEach(item => {
+          if (item && typeof item === 'object') {
+            const pk = normalizePairKey(item.pair || item.symbol || item.coin || item.name);
+            const hasPairInfo = !isNaN(extractNumericPrice(item, pk)) || item.signal || item.action || item.filters || item.reason || item.message;
+            if (pk && hasPairInfo) {
+              entries.push({ pairKey: pk, payload: item });
+            }
+          }
+        });
+      }
+    }
+
+    const singlePair = normalizePairKey(data.pair || data.symbol || data.coin);
+    if (singlePair) {
+      entries.push({ pairKey: singlePair, payload: data });
+    }
+
+    return entries;
+  }
+
   function renderWatchlist() {
     const container = document.getElementById('watchlist-container');
     const countEl = document.getElementById('watchlist-count');
@@ -4276,15 +4419,19 @@
     container.innerHTML = filtered.map(item => {
       const sym = normalizePairKey(item.symbol);
       const isScanning = sym === currentlyScannedPairKey;
-      const snapPrice = latestPairSnapshots[sym] && typeof latestPairSnapshots[sym].price === 'number'
-        ? latestPairSnapshots[sym].price
-        : NaN;
-      const numericPrice = typeof item.indexVal === 'number' ? item.indexVal : snapPrice;
+      const snap = latestPairSnapshots[sym] || {};
+      const snapPrice = typeof snap.price === 'number' && snap.price > 0 ? snap.price : NaN;
+      const numericPrice = !isNaN(snapPrice)
+        ? snapPrice
+        : (typeof item.indexVal === 'number' && item.indexVal > 0 ? item.indexVal : NaN);
       const idxFormatted = !isNaN(numericPrice) && numericPrice > 0
         ? `$${numericPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         : (item.indexVal || '—');
-      const chgText = item.change || '3m/15m';
-      const subText = item.tag || 'Hyperliquid Perp';
+      const sigLabel = snap.signal ? String(snap.signal).toUpperCase() : (item.change || '3m/15m');
+      const isNeg = /KO|FAIL|ERROR|BEAR|SHORT|LOSS|SELL/i.test(sigLabel);
+      const subText = snap.updatedAt
+        ? `${item.tag || 'Hyperliquid Perp'} · ${snap.updatedAt}`
+        : (item.tag || 'Hyperliquid Perp');
 
       return `
         <div class="watchlist-item ${isScanning ? 'tech-ping-active' : ''}">
@@ -4295,7 +4442,7 @@
             </div>
             <div class="watchlist-right">
               <div class="watchlist-idx">${escapeText(idxFormatted)}</div>
-              <span class="watchlist-chg ${item.pos ? 'pos' : 'neg'}">${escapeText(chgText)}</span>
+              <span class="watchlist-chg ${!isNeg ? 'pos' : 'neg'}">${escapeText(sigLabel)}</span>
             </div>
           </div>
         </div>
@@ -4369,8 +4516,8 @@
 
     track.innerHTML = `<div class="dyn-filters-cycle">${cardsHtml}</div>`;
     if (badge) {
-      const activeSnap = latestPairSnapshots[currentlyScannedPairKey];
-      badge.textContent = activeSnap ? 'LIVE' : 'ATTENTE';
+      const hasAnySnap = pairs.some(pk => Boolean(latestPairSnapshots[pk]));
+      badge.textContent = hasAnySnap ? 'LIVE' : 'ATTENTE';
     }
   }
 
@@ -4381,27 +4528,34 @@
 
     const pairs = Array.from(TRACKED_PAIRS);
     const maxPosDisplay = Math.max(2, Number(latestRiskState.maxPositions || 2));
+    const pairLabel = pairs.length > 1 ? `${pairs.length} paires` : '1 paire';
     if (headerLine) {
-      headerLine.textContent = `BrainBotCrypto · Hyperliquid · ${latestScanHeader.timeStr} · ${pairs.length} paire · Pos ${latestRiskState.openPositions}/${maxPosDisplay}`;
+      headerLine.textContent = `BrainBotCrypto · Hyperliquid · ${latestScanHeader.timeStr} · ${pairLabel} · Pos ${latestRiskState.openPositions}/${maxPosDisplay}`;
     }
+
+    const hasGlobalScan = checkedScansCount > 0 && latestScanHeader.timeStr && latestScanHeader.timeStr !== 'en attente de scan';
 
     const linesHtml = pairs.map(pairKey => {
       const snap = latestPairSnapshots[pairKey];
       if (!snap) {
-        return `<div class="report-pair-line line-wait"><strong>${escapeText(pairKey)}</strong> <span class="muted">· en attente du prochain scan...</span></div>`;
+        const statusHint = hasGlobalScan
+          ? `scan en cours (${latestScanHeader.timeStr}) · attente détail paire...`
+          : 'en attente du prochain scan...';
+        return `<div class="report-pair-line line-wait"><strong>${escapeText(pairKey)}</strong> <span class="muted">· ${escapeText(statusHint)}</span></div>`;
       }
       const priceTxt = typeof snap.price === 'number' && snap.price > 0
         ? `$${snap.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         : '—';
       const sigTxt = String(snap.signal || snap.action || 'NO_TRADE').toUpperCase();
       const reasonTxt = snap.reason || snap.message || 'Filtres évalués';
+      const timeSuffix = snap.updatedAt ? ` <span class="muted">[${escapeText(snap.updatedAt)}]</span>` : '';
       const isSignal = /^(LONG|SHORT|BUY|SELL)$/.test(sigTxt);
 
       return `
         <div class="report-pair-line ${isSignal ? 'line-signal' : 'line-wait'}">
           <strong>${escapeText(pairKey)}</strong> · <span>${escapeText(priceTxt)}</span> ·
           <span class="${isSignal ? 'ok-tag' : 'warn-tag'}">${escapeText(sigTxt)}</span>
-          <span class="muted"> — ${escapeText(reasonTxt)}</span>
+          <span class="muted"> — ${escapeText(reasonTxt)}</span>${timeSuffix}
         </div>
       `;
     }).join('');
@@ -4492,9 +4646,11 @@
     }
   }
 
-  function handleCryptoMessage(msg) {
+  function handleCryptoMessage(msg, opts = {}) {
     if (!msg || typeof msg !== 'object') return;
+    const fromHistory = Boolean(opts && opts.fromHistory);
     const data = (msg.data && typeof msg.data === 'object') ? msg.data : msg;
+    const nowTime = data.timestamp || msg.timestamp || new Date().toTimeString().slice(0, 8);
 
     if (Array.isArray(data.pairs) && data.pairs.length) {
       setTrackedPairsFromList(data.pairs);
@@ -4502,41 +4658,42 @@
       setTrackedPairsFromList(data.watchlist);
     }
 
-    const pairRaw = data.pair || data.symbol || data.coin || currentlyScannedPairKey;
-    const pairKey = normalizePairKey(pairRaw);
-    if (pairKey && isTrackedPair(pairKey)) {
-      currentlyScannedPairKey = pairKey;
+    const pairEntries = extractPairEntriesFromPayload(data);
+    const explicitPairKey = normalizePairKey(data.pair || data.symbol || data.coin);
+    if (explicitPairKey) {
+      currentlyScannedPairKey = explicitPairKey;
+      if (!TRACKED_PAIRS.has(explicitPairKey) && !Array.isArray(data.pairs) && !Array.isArray(data.watchlist)) {
+        TRACKED_PAIRS.add(explicitPairKey);
+        syncWatchlistPairItem(explicitPairKey, data);
+      }
+    } else if (pairEntries.length > 0) {
+      currentlyScannedPairKey = pairEntries[0].pairKey;
     }
 
-    const priceVal = extractNumericPrice(data, currentlyScannedPairKey);
-    const signalVal = data.signal || data.action || data.direction || data.status;
-    const reasonVal = data.reason || data.message || data.summary || '';
-    const filtersObj = (data.filters && typeof data.filters === 'object')
-      ? data.filters
-      : ((data.details && typeof data.details.filters === 'object') ? data.details.filters : null);
+    let anyPriceUpdated = false;
+    let lastUpdatedPrice = NaN;
+    let lastUpdatedSignal = '';
 
-    if (currentlyScannedPairKey) {
-      const prevSnap = latestPairSnapshots[currentlyScannedPairKey] || {};
-      latestPairSnapshots[currentlyScannedPairKey] = {
-        ...prevSnap,
-        price: !isNaN(priceVal) && priceVal > 0 ? priceVal : prevSnap.price,
-        signal: signalVal || prevSnap.signal || 'NO_TRADE',
-        action: data.action || prevSnap.action,
-        reason: reasonVal || prevSnap.reason || '',
-        filters: filtersObj ? { ...(prevSnap.filters || {}), ...filtersObj } : prevSnap.filters,
-        htf: data.htf ?? prevSnap.htf,
-        adx: data.adx ?? prevSnap.adx,
-        ema: data.ema ?? prevSnap.ema
-      };
-
-      const wIdx = watchlistData.findIndex(w => normalizePairKey(w.symbol) === currentlyScannedPairKey);
-      if (wIdx !== -1 && !isNaN(priceVal) && priceVal > 0) {
-        watchlistData[wIdx].indexVal = priceVal;
-        if (signalVal) {
-          watchlistData[wIdx].change = String(signalVal).toUpperCase();
-          watchlistData[wIdx].pos = !/KO|FAIL|ERROR|BEAR|SHORT|LOSS/i.test(String(signalVal));
+    if (pairEntries.length > 0) {
+      pairEntries.forEach(entry => {
+        applyPairSnapshot(entry.pairKey, entry.payload, nowTime);
+        const pNum = extractNumericPrice(entry.payload, entry.pairKey);
+        if (!isNaN(pNum) && pNum > 0) {
+          anyPriceUpdated = true;
+          lastUpdatedPrice = pNum;
         }
+        const sVal = entry.payload.signal || entry.payload.action || entry.payload.direction || entry.payload.status;
+        if (sVal) lastUpdatedSignal = String(sVal);
+      });
+    } else if (currentlyScannedPairKey) {
+      applyPairSnapshot(currentlyScannedPairKey, data, nowTime);
+      const pNum = extractNumericPrice(data, currentlyScannedPairKey);
+      if (!isNaN(pNum) && pNum > 0) {
+        anyPriceUpdated = true;
+        lastUpdatedPrice = pNum;
       }
+      const sVal = data.signal || data.action || data.direction || data.status;
+      if (sVal) lastUpdatedSignal = String(sVal);
     }
 
     const balCandidate = data.balance ?? data.free_usdc ?? data.equity ?? (data.details && (data.details.balance ?? data.details.free_usdc));
@@ -4560,20 +4717,26 @@
     if (data.daily_pnl !== undefined) latestRiskState.dailyPnl = Number(data.daily_pnl) || 0;
     if (data.active_margin !== undefined) latestRiskState.activeMargin = Number(data.active_margin) || 0;
 
-    if (data.type === 'scan' || signalVal || !isNaN(priceVal)) {
-      checkedScansCount += 1;
+    const hasScanSignal = Boolean(data.type === 'scan' || lastUpdatedSignal || anyPriceUpdated || pairEntries.length > 0);
+    if (hasScanSignal) {
+      if (!fromHistory) {
+        checkedScansCount += 1;
+      }
       const checkedEl = document.getElementById('checked-count');
       if (checkedEl) checkedEl.textContent = `checked ${checkedScansCount}`;
 
-      const nowTime = data.timestamp || new Date().toTimeString().slice(0, 8);
       latestScanHeader.timeStr = nowTime;
 
       const kpiAct = document.getElementById('kpi-last-action');
       const kpiCoin = document.getElementById('kpi-last-coin');
-      if (kpiAct) kpiAct.textContent = String(signalVal || 'SCAN').toUpperCase();
+      if (kpiAct) kpiAct.textContent = String(lastUpdatedSignal || 'SCAN').toUpperCase();
       if (kpiCoin) kpiCoin.textContent = currentlyScannedPairKey;
 
-      appendHudTerminalLog(`crypto : ${currentlyScannedPairKey} · ${String(signalVal || 'scan').toUpperCase()}${!isNaN(priceVal) ? ` @ $${priceVal.toFixed(2)}` : ''}`);
+      if (!fromHistory) {
+        appendHudTerminalLog(
+          `crypto : ${currentlyScannedPairKey} · ${String(lastUpdatedSignal || 'scan').toUpperCase()}${!isNaN(lastUpdatedPrice) ? ` @ $${lastUpdatedPrice.toFixed(2)}` : ''}`
+        );
+      }
     }
 
     if (document.getElementById('view-crypto').classList.contains('active')) {
@@ -4713,38 +4876,25 @@
   const bootTimeMs = Date.now();
   setInterval(() => {
     const elapsedSec = Math.floor((Date.now() - bootTimeMs) / 1000);
-    const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
-    const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
-    const ss = String(elapsedSec % 60).padStart(2, '0');
+    const hrs = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+    const mins = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+    const secs = String(elapsedSec % 60).padStart(2, '0');
 
-    const upHome = document.getElementById('hud-ring-uptime');
-    const upCrypto = document.getElementById('uptime');
+    const upShort = document.getElementById('hud-ring-uptime');
+    const upLong = document.getElementById('uptime');
     const clockEl = document.getElementById('hud-clock');
 
-    if (upHome) upHome.textContent = `${hh}:${mm}`;
-    if (upCrypto) upCrypto.textContent = `${hh}:${mm}:${ss}`;
-    if (clockEl) {
-      const nowFr = new Intl.DateTimeFormat('fr-FR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      }).format(new Date());
-      clockEl.textContent = `ONLINE · ${nowFr}`;
-    }
+    if (upShort) upShort.textContent = hrs !== '00' ? `${hrs}:${mins}` : `${mins}:${secs}`;
+    if (upLong) upLong.textContent = `${hrs}:${mins}:${secs}`;
+    if (clockEl) clockEl.textContent = new Date().toTimeString().slice(0, 8);
   }, 1000);
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
-    });
-  }
 
   renderHudHome();
   renderWatchlist();
   renderAnalysisReport();
   renderDynamicFilters();
   updateRiskAndEquityUi();
-  refreshAllTelemetry();
+  fetchLatestBmedPredictions();
   connectWebSockets();
 </script>
 </body>
