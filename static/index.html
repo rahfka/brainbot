@@ -4780,8 +4780,10 @@
           mergeBotsStateFromServer(msg.bots_state);
         }
 
-        if (msg.bot === 'crypto' || msg.channel === 'crypto' || (msg.data && msg.data.bot === 'crypto')) {
+        const isCryptoMsg = msg.bot === 'crypto' || msg.channel === 'crypto' || (msg.data && msg.data.bot === 'crypto');
+        if (isCryptoMsg) {
           handleCryptoMessage(msg.data || msg);
+          return;
         }
 
         handleBrainBotEvent(msg);
