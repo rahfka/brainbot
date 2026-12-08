@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -17,6 +18,59 @@ SILENCE_THRESHOLDS_MIN: dict[str, int] = {
 }
 
 KNOWN_BOTS: list[str] = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
+
+ENV_PROVIDER_PREFIXES: dict[str, tuple[str, ...]] = {
+    "groq": ("GROQ_API_KEY", "GROQ_KEY"),
+    "gemini": ("GEMINI_API_KEY", "GEMINI_KEY", "GOOGLE_API_KEY"),
+    "deepseek": ("DEEPSEEK_API_KEY", "DEEPSEEK_KEY"),
+    "mistral": ("MISTRAL_API_KEY", "MISTRAL_KEY"),
+    "openai": ("OPENAI_API_KEY", "OPENAI_KEY"),
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_KEY"),
+    "unsplash": ("UNSPLASH_ACCESS_KEY", "UNSPLASH_API_KEY", "UNSPLASH_KEY"),
+    "indexnow": ("INDEXNOW_KEY", "INDEXNOW_API_KEY"),
+    "football_data": ("FOOTBALL_DATA_API_KEY", "FOOTBALL_DATA_KEY", "FOOTBALL_API_KEY"),
+    "live_tennis_api": ("LIVE_TENNIS_API_KEY", "TENNIS_API_KEY", "API_TENNIS_KEY"),
+}
+
+
+def get_env_keys_for_provider(provider: str) -> list[str]:
+    """
+    Récupère dynamiquement toutes les clés d'un fournisseur depuis les variables d'environnement Render.
+    Supporte les noms exacts (ex. GROQ_API_KEY) et les suffixes/variantes (ex. GROQ_API_KEY_2, GROQ_KEY_3).
+    """
+    prov = (provider or "").strip().lower()
+    if not prov:
+        return []
+
+    prefixes = ENV_PROVIDER_PREFIXES.get(prov)
+    if not prefixes:
+        upper_prov = re.sub(r"[^A-Z0-9]+", "_", prov.upper()).strip("_")
+        prefixes = (f"{upper_prov}_API_KEY", f"{upper_prov}_KEY", upper_prov)
+
+    matched: list[tuple[int, str, str]] = []
+    for env_name, raw_val in os.environ.items():
+        val = (raw_val or "").strip()
+        if not val:
+            continue
+        upper_name = env_name.strip().upper()
+        for prefix in prefixes:
+            if upper_name == prefix:
+                matched.append((0, upper_name, val))
+                break
+            if re.match(rf"^{re.escape(prefix)}(?:[_-]?[A-Z0-9]+)+$", upper_name):
+                num_match = re.search(r"(\d+)$", upper_name)
+                order = int(num_match.group(1)) if num_match else 50
+                matched.append((order, upper_name, val))
+                break
+
+    matched.sort(key=lambda item: (item[0], item[1]))
+    unique_keys: list[str] = []
+    seen: set[str] = set()
+    for _, _, val in matched:
+        if val not in seen:
+            seen.add(val)
+            unique_keys.append(val)
+    return unique_keys
 
 
 async def init_db():
