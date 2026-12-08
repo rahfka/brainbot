@@ -26,7 +26,7 @@ PROVIDER_URLS = {
 }
 
 DEFAULT_MODELS = {
-    "groq": "llama-3.3-70b-versatile",
+    "groq": "llama-3.1-8b-instant",
     "gemini": "gemini-2.5-flash",
     "deepseek": "deepseek-chat",
     "mistral": "mistral-small-latest",
@@ -331,54 +331,55 @@ def _get_ollama_config() -> tuple[str, str]:
 
 
 async def get_keys_for_provider(provider: str) -> list[str]:
-    pool = db.get_pool()
-    if pool is None:
-        return []
+    """
+    Combine toutes les clés d'un fournisseur depuis l'environnement Render (prioritaires)
+    et depuis la base de données PostgreSQL (dédupliquées).
+    """
     prov_clean = _as_text(provider).strip().lower()
     if not prov_clean:
         return []
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY id DESC",
-            prov_clean,
-        )
-    keys: list[str] = []
-    for r in rows:
-        try:
-            dec = security.decrypt(_as_text(r["encrypted_key"]))
-            if dec:
-                keys.append(dec)
-        except Exception:
-            continue
-    return keys
 
+    combined: list[str] = []
+    seen: set[str] = set()
 
-async def get_all_provider_keys() -> list[tuple[str, str]]:
-    """Retourne les paires (provider, decrypted_key) ordonnées selon AUTO_PROVIDER_PRIORITY."""
+    for env_key in db.get_env_keys_for_provider(prov_clean):
+        if env_key not in seen:
+            seen.add(env_key)
+            combined.append(env_key)
+
     pool = db.get_pool()
-    if pool is None:
-        return []
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT TRIM(LOWER(provider)) AS provider, encrypted_key FROM api_keys ORDER BY id DESC"
-        )
-
-    grouped: dict[str, list[str]] = {}
-    for r in rows:
-        p = _as_text(r["provider"]).strip().lower()
-        enc = _as_text(r["encrypted_key"])
-        if p in PROVIDER_URLS and enc:
+    if pool is not None:
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY id DESC",
+                prov_clean,
+            )
+        for r in rows:
             try:
-                dec = security.decrypt(enc)
-                if dec:
-                    grouped.setdefault(p, []).append(dec)
+                dec = security.decrypt(_as_text(r["encrypted_key"]))
+                if dec and dec not in seen:
+                    seen.add(dec)
+                    combined.append(dec)
             except Exception:
                 continue
 
+    return combined
+
+
+async def get_all_provider_keys() -> list[tuple[str, str]]:
+    """Retourne les paires (provider, key) ordonnées selon AUTO_PROVIDER_PRIORITY."""
+    grouped: dict[str, list[str]] = {}
+    seen_global: set[str] = set()
+
+    for prov in PROVIDER_URLS:
+        for k in await get_keys_for_provider(prov):
+            if k not in seen_global:
+                seen_global.add(k)
+                grouped.setdefault(prov, []).append(k)
+
     ordered: list[tuple[str, str]] = []
     for p in AUTO_PROVIDER_PRIORITY:
-        keys = grouped.pop(p, [])
-        for k in keys:
+        for k in grouped.pop(p, []):
             ordered.append((p, k))
 
     for p, keys in grouped.items():
@@ -626,7 +627,7 @@ async def _call_single_model(
                     erreurs.append(f"{p_name}: {e}")
                     continue
         elif not erreurs:
-            erreurs.append("Aucune clé API trouvée en base de données.")
+            erreurs.append("Aucune clé API trouvée dans l'environnement ni en base.")
     else:
         resolved_model = model or DEFAULT_MODELS.get(provider, "gpt-4o-mini")
         keys = await get_keys_for_provider(provider)
@@ -645,7 +646,7 @@ async def _call_single_model(
 
         if not keys and not erreurs:
             raise Exception(
-                f"Aucune clé API trouvée pour '{provider}'. Ajoute-la via la gestion des clés."
+                f"Aucune clé API trouvée pour '{provider}'. Ajoute-la dans Render ou via la gestion des clés."
             )
 
     if os.environ.get("OLLAMA_URL", "").strip():
