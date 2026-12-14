@@ -561,11 +561,24 @@ async def list_bots():
                 copy_st["predictions"] = existing_preds
             elif stored.get("predictions"):
                 copy_st["predictions"] = stored["predictions"]
+        elif k == "crypto":
+            if manager.last_balance is not None:
+                copy_st["balance"] = manager.last_balance
+                copy_st["free_usdc"] = manager.last_balance
+                raw_p = dict(copy_st.get("raw_payload") or {})
+                raw_p.setdefault("balance", manager.last_balance)
+                raw_p.setdefault("free_usdc", manager.last_balance)
+                copy_st["raw_payload"] = raw_p
+            if isinstance(manager.last_scan, dict):
+                copy_st["last_scan"] = manager.last_scan
         enriched_state[k] = copy_st
     return {
         "catalog": manager.bots_catalog,
         "bots_state": enriched_state,
+        "last_balance": manager.last_balance,
+        "last_scan": manager.last_scan,
     }
+
 
 
 @app.get("/api/bots/telemetry")
