@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
 import db
 import llm_manager
-from bots.registry import manager
+from bots.registry import extract_crypto_balance, manager
 
 router = APIRouter()
 
@@ -72,15 +72,7 @@ def _now_utc_str() -> str:
 
 
 def _extract_balance(data: dict) -> Optional[float]:
-    bal = data.get("balance")
-    if bal is None:
-        bal = data.get("free_usdc")
-    if bal is None:
-        return None
-    try:
-        return float(bal)
-    except (TypeError, ValueError):
-        return None
+    return extract_crypto_balance(data)
 
 
 def _should_audit_crypto_event(payload: dict) -> bool:
@@ -101,12 +93,22 @@ async def _persist_and_broadcast(data: dict, event_type: str) -> None:
     bal = _extract_balance(payload)
     if bal is not None:
         manager.last_balance = bal
-
-    if event_type == "scan" or payload.get("pairs"):
-        manager.last_scan = payload
+        payload.setdefault("balance", bal)
+        payload.setdefault("free_usdc", bal)
+    elif manager.last_balance is not None:
+        payload.setdefault("balance", manager.last_balance)
+        payload.setdefault("free_usdc", manager.last_balance)
 
     manager.record_bot_event("crypto", payload)
     await db.record_bot_event_db("crypto", payload)
+
+    if event_type == "scan" or payload.get("pairs"):
+        merged_scan = dict(manager.last_scan) if isinstance(manager.last_scan, dict) else {}
+        merged_scan.update(payload)
+        if manager.last_balance is not None:
+            merged_scan.setdefault("balance", manager.last_balance)
+            merged_scan.setdefault("free_usdc", manager.last_balance)
+        manager.last_scan = merged_scan
 
     summary = str(
         payload.get("summary")
