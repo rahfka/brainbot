@@ -1369,7 +1369,6 @@
     box-shadow: 0 0 10px color-mix(in srgb, var(--card-neon) 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
-  /* ========== CASE PAIRE SUIVIE + LUMIÈRE BRILLANTE QUI FAIT LE TOUR SUR TOUTES LES PAIRES ========== */
   @keyframes borderBeamSpin {
     0%   { transform: translate(-50%, -50%) rotate(0deg); }
     100% { transform: translate(-50%, -50%) rotate(360deg); }
@@ -1514,7 +1513,6 @@
     border-left-color: #ffbe0b;
   }
 
-  /* Radar centré entre les deux nœuds d'activité */
   #view-crypto .grok-radar-stage {
     position: relative;
     min-height: 158px;
@@ -2251,7 +2249,7 @@
         </div>
         <div class="hud-sys-meta">
           <span id="hud-clock">SYSTEM ONLINE</span>
-          <button type="button" class="chip-btn" onclick="refreshAllTelemetry()">↻ Sync</button>
+          <button type="button" class="chip-btn" onclick="refreshAllTelemetry(true)">↻ Sync</button>
           <button type="button" class="hud-keys-btn" id="hud-install-btn" onclick="installPwaApp()" style="display:none;">
             <span>📲 Installer</span>
           </button>
@@ -2427,7 +2425,7 @@
           <span id="scan-header-line" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">BrainBotCrypto · Hyperliquid · en attente de scan</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
-          <button type="button" class="chip-btn" onclick="refreshAllTelemetry()">↻ Sync</button>
+          <button type="button" class="chip-btn" onclick="refreshAllTelemetry(true)">↻ Sync</button>
           <div class="grok-mode-pill" id="ws-badge">● live stream</div>
         </div>
       </div>
@@ -2634,7 +2632,7 @@
           <span id="planet-topbar-line" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">BRAINBOT · Télémétrie Module</span>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
-          <button type="button" class="chip-btn" onclick="refreshAllTelemetry()">↻ Sync</button>
+          <button type="button" class="chip-btn" onclick="refreshAllTelemetry(true)">↻ Sync</button>
           <div class="grok-mode-pill" id="planet-ws-pill">● live sync</div>
         </div>
       </div>
@@ -3597,7 +3595,7 @@
     const strLine = String(line || '');
     const isCryptoScan = /^crypto\s*:/i.test(strLine);
     const now = Date.now();
-    if (isCryptoScan && now - lastCryptoTerminalTs < 25000) {
+    if (isCryptoScan && now - lastCryptoTerminalTs < 8000) {
       triggerLiveWavePulse(0.35);
       return;
     }
@@ -3612,9 +3610,9 @@
     term.textContent = lines.join('\n');
   }
 
-  async function refreshAllTelemetry() {
+  async function refreshAllTelemetry(forceReconnectWs = false) {
     triggerLiveWavePulse(0.8);
-    appendHudTerminalLog('sync : actualisation /api/bots et pronostics...');
+    appendHudTerminalLog('sync : actualisation des données en cours...');
     try {
       const r = await fetch('/api/bots', { cache: 'no-store', credentials: 'same-origin' });
       if (r.ok) {
@@ -3625,13 +3623,29 @@
           }
           if (data.bots_state) {
             mergeBotsStateFromServer(data.bots_state);
+          } else if (data.bots && typeof data.bots === 'object') {
+            mergeBotsStateFromServer(data.bots);
+          } else if (data.state && typeof data.state === 'object') {
+            mergeBotsStateFromServer(data.state);
           }
         }
       }
     } catch (_) {}
+
     await fetchLatestBmedPredictions();
     renderHudHome();
-    if (!ws || ws.readyState === WebSocket.CLOSED) {
+
+    if (document.getElementById('view-crypto').classList.contains('active')) {
+      renderWatchlist();
+      renderAnalysisReport();
+      renderDynamicFilters();
+      updateRiskAndEquityUi();
+    } else if (document.getElementById('view-planet').classList.contains('active') && currentSelectedPlanetKey) {
+      renderPlanetPage(currentSelectedPlanetKey);
+    }
+
+    if (forceReconnectWs || !ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      try { if (ws) ws.close(); } catch (_) {}
       connectWebSockets();
     }
   }
@@ -4317,14 +4331,19 @@
     if (!cleanKey || !pairPayload || typeof pairPayload !== 'object') return;
 
     const prevSnap = latestPairSnapshots[cleanKey] || {};
+    const det = (pairPayload.details && typeof pairPayload.details === 'object') ? pairPayload.details : {};
     const priceVal = extractNumericPrice(pairPayload, cleanKey);
-    const sigVal = pairPayload.signal || pairPayload.action || pairPayload.direction || pairPayload.status;
-    const reasonVal = pairPayload.reason || pairPayload.message || pairPayload.summary || '';
+    const sigVal = pairPayload.signal || pairPayload.action || pairPayload.direction || pairPayload.status || det.signal || det.action;
+    const reasonVal = pairPayload.reason || pairPayload.message || pairPayload.summary || det.reason || det.message || '';
     const filtersObj = (pairPayload.filters && typeof pairPayload.filters === 'object')
       ? pairPayload.filters
-      : ((pairPayload.details && typeof pairPayload.details.filters === 'object') ? pairPayload.details.filters : null);
-    const tfVal = pairPayload.timeframe || pairPayload.tf || prevSnap.timeframe || '3m/15m';
+      : ((det.filters && typeof det.filters === 'object') ? det.filters : null);
+    const tfVal = pairPayload.timeframe || pairPayload.tf || det.timeframe || prevSnap.timeframe || '3m/15m';
     const tsVal = pairPayload.timestamp || scanTimeStr || new Date().toTimeString().slice(0, 8);
+
+    const htfVal = pairPayload.htf ?? pairPayload.htf_trend ?? pairPayload.htf_ok ?? pairPayload.trend_15m ?? det.htf ?? det.htf_trend ?? det.htf_ok ?? det.trend_15m ?? prevSnap.htf;
+    const adxVal = pairPayload.adx ?? pairPayload.adx_14 ?? pairPayload.adx_val ?? det.adx ?? det.adx_14 ?? det.adx_val ?? prevSnap.adx;
+    const emaVal = pairPayload.ema ?? pairPayload.ema_cross ?? pairPayload.ema_filter ?? pairPayload.rsi ?? pairPayload.rsi_14 ?? det.ema ?? det.ema_cross ?? det.ema_filter ?? det.rsi ?? det.rsi_14 ?? prevSnap.ema;
 
     const resolvedPrice = (!isNaN(priceVal) && priceVal > 0) ? priceVal : prevSnap.price;
     const resolvedSignal = sigVal || prevSnap.signal || 'NO_TRADE';
@@ -4333,12 +4352,12 @@
       ...prevSnap,
       price: resolvedPrice,
       signal: resolvedSignal,
-      action: pairPayload.action || prevSnap.action,
+      action: pairPayload.action || det.action || prevSnap.action,
       reason: reasonVal || prevSnap.reason || (resolvedPrice > 0 ? 'Scan mis à jour' : 'Filtres évalués'),
       filters: filtersObj ? { ...(prevSnap.filters || {}), ...filtersObj } : prevSnap.filters,
-      htf: pairPayload.htf ?? prevSnap.htf,
-      adx: pairPayload.adx ?? prevSnap.adx,
-      ema: pairPayload.ema ?? prevSnap.ema,
+      htf: htfVal,
+      adx: adxVal,
+      ema: emaVal,
       timeframe: tfVal,
       updatedAt: tsVal
     };
@@ -4453,6 +4472,10 @@
   function formatFilterValue(val, fallback = '—') {
     if (val === undefined || val === null || val === '') return fallback;
     if (typeof val === 'boolean') return val ? 'OK' : 'KO';
+    const num = parseFloat(val);
+    if (!isNaN(num) && String(val).trim() !== '' && !/^(true|false)$/i.test(String(val).trim())) {
+      return Number.isInteger(num) ? String(num) : num.toFixed(1);
+    }
     const s = String(val).trim();
     if (/^(ok|pass|passed|true|yes|valid|aligned|bull|bear|long|short|actif|active)$/i.test(s)) {
       return s.toUpperCase();
@@ -4480,9 +4503,9 @@
       const snap = latestPairSnapshots[pairKey] || {};
       const f = (snap.filters && typeof snap.filters === 'object') ? snap.filters : {};
 
-      const htfVal = f.htf ?? f.htf_trend ?? f.trend_15m ?? f.h1 ?? snap.htf ?? '—';
-      const adxVal = f.adx ?? f.adx_14 ?? snap.adx ?? '—';
-      const emaVal = f.ema ?? f.ema_cross ?? f.ema_filter ?? snap.ema ?? '—';
+      const htfVal = f.htf ?? f.htf_trend ?? f.htf_ok ?? f.trend_15m ?? f.h1 ?? snap.htf ?? '—';
+      const adxVal = f.adx ?? f.adx_14 ?? f.adx_val ?? snap.adx ?? '—';
+      const emaVal = f.ema ?? f.ema_cross ?? f.ema_filter ?? f.rsi ?? f.rsi_14 ?? snap.ema ?? '—';
       const sigVal = f.signal ?? f.setup ?? f.direction ?? snap.signal ?? 'NO_TRADE';
 
       const items = [
@@ -4650,7 +4673,8 @@
     if (!msg || typeof msg !== 'object') return;
     const fromHistory = Boolean(opts && opts.fromHistory);
     const data = (msg.data && typeof msg.data === 'object') ? msg.data : msg;
-    const nowTime = data.timestamp || msg.timestamp || new Date().toTimeString().slice(0, 8);
+    const det = (data.details && typeof data.details === 'object') ? data.details : {};
+    const nowTime = data.timestamp || msg.timestamp || det.timestamp || new Date().toTimeString().slice(0, 8);
 
     if (Array.isArray(data.pairs) && data.pairs.length) {
       setTrackedPairsFromList(data.pairs);
@@ -4659,7 +4683,7 @@
     }
 
     const pairEntries = extractPairEntriesFromPayload(data);
-    const explicitPairKey = normalizePairKey(data.pair || data.symbol || data.coin);
+    const explicitPairKey = normalizePairKey(data.pair || data.symbol || data.coin || det.pair || det.symbol);
     if (explicitPairKey) {
       currentlyScannedPairKey = explicitPairKey;
       if (!TRACKED_PAIRS.has(explicitPairKey) && !Array.isArray(data.pairs) && !Array.isArray(data.watchlist)) {
@@ -4692,30 +4716,37 @@
         anyPriceUpdated = true;
         lastUpdatedPrice = pNum;
       }
-      const sVal = data.signal || data.action || data.direction || data.status;
+      const sVal = data.signal || data.action || data.direction || data.status || det.signal || det.action;
       if (sVal) lastUpdatedSignal = String(sVal);
     }
 
-    const balCandidate = data.balance ?? data.free_usdc ?? data.equity ?? (data.details && (data.details.balance ?? data.details.free_usdc));
+    const balCandidate = data.balance ?? data.free_usdc ?? data.equity ?? det.balance ?? det.free_usdc ?? det.equity;
     if (balCandidate !== undefined && balCandidate !== null && !isNaN(parseFloat(balCandidate))) {
       updateBalanceDisplay(parseFloat(balCandidate));
     }
 
-    if (data.wins !== undefined) winsCount = Number(data.wins) || winsCount;
-    if (data.losses !== undefined) lossesCount = Number(data.losses) || lossesCount;
-    if (data.trades_count !== undefined || data.trades !== undefined) {
-      totalTradesCount = Number(data.trades_count ?? data.trades) || totalTradesCount;
-    }
+    const wCand = data.wins ?? det.wins;
+    const lCand = data.losses ?? det.losses;
+    const tCand = data.trades_count ?? data.trades ?? det.trades_count ?? det.trades;
+    if (wCand !== undefined) winsCount = Number(wCand) || winsCount;
+    if (lCand !== undefined) lossesCount = Number(lCand) || lossesCount;
+    if (tCand !== undefined) totalTradesCount = Number(tCand) || totalTradesCount;
     updateWlDisplay();
 
-    if (data.open_positions !== undefined) latestRiskState.openPositions = Number(data.open_positions) || 0;
-    if (data.max_positions !== undefined) {
-      const parsedMax = Number(data.max_positions) || 2;
+    const posCand = data.open_positions ?? data.positions_count ?? det.open_positions ?? det.positions_count;
+    const maxPosCand = data.max_positions ?? det.max_positions;
+    const stakeCand = data.stake_usdc ?? data.stake ?? det.stake_usdc ?? det.stake;
+    const pnlCand = data.daily_pnl ?? data.pnl_day ?? det.daily_pnl ?? det.pnl_day;
+    const marginCand = data.active_margin ?? data.margin_used ?? data.margin ?? det.active_margin ?? det.margin_used ?? det.margin;
+
+    if (posCand !== undefined) latestRiskState.openPositions = Number(posCand) || 0;
+    if (maxPosCand !== undefined) {
+      const parsedMax = Number(maxPosCand) || 2;
       latestRiskState.maxPositions = Math.max(2, parsedMax);
     }
-    if (data.stake_usdc !== undefined) latestRiskState.stakeUsdc = Number(data.stake_usdc) || 50;
-    if (data.daily_pnl !== undefined) latestRiskState.dailyPnl = Number(data.daily_pnl) || 0;
-    if (data.active_margin !== undefined) latestRiskState.activeMargin = Number(data.active_margin) || 0;
+    if (stakeCand !== undefined) latestRiskState.stakeUsdc = Number(stakeCand) || 50;
+    if (pnlCand !== undefined) latestRiskState.dailyPnl = Number(pnlCand) || 0;
+    if (marginCand !== undefined) latestRiskState.activeMargin = Number(marginCand) || 0;
 
     const hasScanSignal = Boolean(data.type === 'scan' || lastUpdatedSignal || anyPriceUpdated || pairEntries.length > 0);
     if (hasScanSignal) {
@@ -4896,7 +4927,7 @@
   renderAnalysisReport();
   renderDynamicFilters();
   updateRiskAndEquityUi();
-  fetchLatestBmedPredictions();
+  refreshAllTelemetry(false);
   connectWebSockets();
 </script>
 </body>
