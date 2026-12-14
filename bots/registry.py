@@ -118,6 +118,37 @@ BOT_ALIASES: dict[str, str] = {
     "bot-crypto": "crypto",
 }
 
+BALANCE_KEYS = (
+    "balance",
+    "free_usdc",
+    "available_balance",
+    "usdc_balance",
+    "free_balance",
+    "withdrawable",
+    "account_value",
+    "equity",
+    "usdc",
+)
+
+
+def extract_crypto_balance(payload: Any) -> float | None:
+    if not isinstance(payload, dict):
+        return None
+    for k in BALANCE_KEYS:
+        val = payload.get(k)
+        if val is not None and val != "":
+            try:
+                return float(str(val).replace("$", "").replace("USDC", "").strip())
+            except (TypeError, ValueError):
+                pass
+    for nested_key in ("details", "account", "wallet", "portfolio", "risk", "data"):
+        nested = payload.get(nested_key)
+        if isinstance(nested, dict):
+            found = extract_crypto_balance(nested)
+            if found is not None:
+                return found
+    return None
+
 
 class ConnectionManager:
     def __init__(self):
@@ -296,16 +327,18 @@ class ConnectionManager:
     def _sync_crypto_summary(self, key: str, payload: dict[str, Any]) -> None:
         if key != "crypto" or not isinstance(payload, dict):
             return
-        bal = payload.get("balance")
-        if bal is None:
-            bal = payload.get("free_usdc")
+        bal = extract_crypto_balance(payload)
         if bal is not None:
-            try:
-                self.last_balance = float(bal)
-            except (TypeError, ValueError):
-                pass
-        if payload.get("type") == "scan" or payload.get("pairs"):
-            self.last_scan = dict(payload)
+            self.last_balance = bal
+
+        base_scan = dict(self.last_scan) if isinstance(self.last_scan, dict) else {}
+        base_scan.update(payload)
+        if self.last_balance is not None and extract_crypto_balance(base_scan) is None:
+            base_scan["balance"] = self.last_balance
+            base_scan["free_usdc"] = self.last_balance
+
+        if payload.get("type") == "scan" or payload.get("pairs") or bal is not None or self.last_scan is not None:
+            self.last_scan = base_scan
 
     def record_bot_event(self, bot_name: str, payload: dict[str, Any]):
         key = self._resolve_key(bot_name)
@@ -331,6 +364,16 @@ class ConnectionManager:
         now_str = self._now_utc_str()
         clean_payload = dict(payload) if isinstance(payload, dict) else {"raw": payload}
         clean_payload.setdefault("_received_at", now_str)
+
+        if key == "crypto":
+            bal = extract_crypto_balance(clean_payload)
+            if bal is not None:
+                clean_payload.setdefault("balance", bal)
+                clean_payload.setdefault("free_usdc", bal)
+                self.last_balance = bal
+            elif self.last_balance is not None:
+                clean_payload.setdefault("balance", self.last_balance)
+                clean_payload.setdefault("free_usdc", self.last_balance)
 
         resources, resources_ok = self._extract_resources(clean_payload)
         health = self._extract_health(clean_payload, resources_ok)
@@ -380,6 +423,9 @@ class ConnectionManager:
         else:
             is_active = True
 
+        merged_raw = dict(current.get("raw_payload") or {})
+        merged_raw.update(light_entry)
+
         current.update(
             {
                 "active": is_active,
@@ -389,11 +435,15 @@ class ConnectionManager:
                     resources_ok if resources_ok is not None else current.get("resources_ok")
                 ),
                 "resources": merged_res,
-                "raw_payload": light_entry,
+                "raw_payload": merged_raw,
                 "last_seen": now_str,
-                "last_payload": light_entry,
+                "last_payload": merged_raw,
             }
         )
+        if key == "crypto" and self.last_balance is not None:
+            current["balance"] = self.last_balance
+            current["free_usdc"] = self.last_balance
+
         self.bots_state[key] = current
         self._sync_crypto_summary(key, clean_payload)
 
@@ -443,18 +493,29 @@ class ConnectionManager:
                     "type": "bots_sync",
                     "catalog": self.bots_catalog,
                     "bots_state": self.bots_state,
+                    "last_balance": self.last_balance,
+                    "last_scan": self.last_scan,
                 }
             )
         except Exception:
             pass
         if self.last_scan is not None:
             try:
-                await websocket.send_json(self.last_scan)
+                scan_msg = dict(self.last_scan)
+                if self.last_balance is not None and extract_crypto_balance(scan_msg) is None:
+                    scan_msg["balance"] = self.last_balance
+                    scan_msg["free_usdc"] = self.last_balance
+                await websocket.send_json(scan_msg)
             except Exception:
                 pass
         elif self.last_balance is not None:
             try:
-                await websocket.send_json({"type": "balance", "balance": self.last_balance})
+                await websocket.send_json({
+                    "type": "balance",
+                    "bot": "crypto",
+                    "balance": self.last_balance,
+                    "free_usdc": self.last_balance,
+                })
             except Exception:
                 pass
 
