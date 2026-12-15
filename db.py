@@ -151,6 +151,19 @@ async def init_db():
             );
             CREATE INDEX IF NOT EXISTS idx_key_access_log_bot
                 ON key_access_log (bot_key, id DESC);
+            ALTER TABLE api_keys
+                ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE;
+            CREATE TABLE IF NOT EXISTS bot_commands (
+                id BIGSERIAL PRIMARY KEY,
+                bot_key TEXT NOT NULL,
+                command TEXT NOT NULL,
+                params JSONB NOT NULL DEFAULT '{}'::jsonb,
+                source TEXT NOT NULL DEFAULT 'dashboard',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                delivered_at TIMESTAMPTZ
+            );
+            CREATE INDEX IF NOT EXISTS idx_bot_commands_pending
+                ON bot_commands (bot_key, delivered_at, id);
             CREATE TABLE IF NOT EXISTS bmed_predictions (
                 id INTEGER PRIMARY KEY,
                 payload JSONB NOT NULL,
@@ -632,4 +645,65 @@ async def log_key_access_db(bot_key: str, provider: str, granted: bool, reason: 
             (provider or "").strip().lower()[:64],
             bool(granted),
             (reason or "").strip()[:200],
+        )
+
+
+async def create_bot_command_db(bot_key: str, command: str, params: dict, source: str = "dashboard") -> int | None:
+    """Persiste une commande satellite ; renvoie son id, ou None sans base."""
+    if _pool is None:
+        return None
+    async with _pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "INSERT INTO bot_commands (bot_key, command, params, source) VALUES ($1, $2, $3::jsonb, $4) RETURNING id",
+            (bot_key or "").strip().lower()[:64],
+            (command or "").strip()[:120],
+            json.dumps(params or {}),
+            (source or "dashboard").strip()[:64],
+        )
+    return int(row["id"]) if row else None
+
+
+async def list_pending_commands_db(bot_key: str | None = None) -> list[dict]:
+    """Commandes non livrées (toutes, ou celles d'un bot), plus anciennes d'abord."""
+    if _pool is None:
+        return []
+    async with _pool.acquire() as conn:
+        if bot_key:
+            rows = await conn.fetch(
+                "SELECT id, bot_key, command, params, source, created_at FROM bot_commands "
+                "WHERE delivered_at IS NULL AND bot_key = $1 ORDER BY id ASC",
+                (bot_key or "").strip().lower()[:64],
+            )
+        else:
+            rows = await conn.fetch(
+                "SELECT id, bot_key, command, params, source, created_at FROM bot_commands "
+                "WHERE delivered_at IS NULL ORDER BY id ASC"
+            )
+    out: list[dict] = []
+    for r in rows:
+        params = r["params"]
+        if isinstance(params, str):
+            try:
+                params = json.loads(params)
+            except Exception:
+                params = {}
+        out.append({
+            "db_id": int(r["id"]),
+            "bot": r["bot_key"],
+            "command": r["command"],
+            "params": params if isinstance(params, dict) else {},
+            "source": r["source"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else "",
+        })
+    return out
+
+
+async def mark_commands_delivered_db(db_ids: list[int]) -> None:
+    ids = [int(i) for i in (db_ids or []) if i]
+    if _pool is None or not ids:
+        return
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE bot_commands SET delivered_at = NOW() WHERE id = ANY($1::bigint[]) AND delivered_at IS NULL",
+            ids,
         )

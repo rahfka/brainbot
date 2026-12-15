@@ -351,7 +351,7 @@ async def get_keys_for_provider(provider: str) -> list[str]:
     if pool is not None:
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 ORDER BY id DESC",
+                "SELECT encrypted_key FROM api_keys WHERE TRIM(LOWER(provider)) = $1 AND enabled = TRUE ORDER BY id DESC",
                 prov_clean,
             )
         for r in rows:
@@ -568,7 +568,7 @@ async def _traiter_et_sauvegarder_memoire(reponse_ia: Any, allow_actions: bool =
         for bot_key, command_name, params in commands:
             if not _llm_command_allowed(bot_key, command_name):
                 continue
-            cmd_obj = manager.enqueue_command(bot_key, command_name, params, source="cerveau_llm")
+            cmd_obj = await manager.enqueue_command(bot_key, command_name, params, source="cerveau_llm")
             await manager.broadcast({
                 "type": "bot_command",
                 "bot": cmd_obj["bot"],
@@ -578,11 +578,35 @@ async def _traiter_et_sauvegarder_memoire(reponse_ia: Any, allow_actions: bool =
     return clean_rep
 
 
+# Analyses autonomes : au plus 2 en parallèle, jamais deux pour le même bot.
+_AUTONOMOUS_SEMAPHORE = asyncio.Semaphore(2)
+_AUTONOMOUS_RUNNING: set[str] = set()
+
+# Délais LLM : chaque appel fournisseur est borné, et la recherche globale aussi.
+_LLM_CALL_TIMEOUT_SECONDS = 30.0
+_LLM_GLOBAL_DEADLINE_SECONDS = 90.0
+
+
+async def _call_provider_bounded(coro):
+    return await asyncio.wait_for(coro, timeout=_LLM_CALL_TIMEOUT_SECONDS)
+
+
 async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) -> str | None:
     """Analyse autonome d'un événement reçu (Crypto, Nailsbypam, ActuTV ou BMED)."""
     resolved = manager._resolve_key(_as_text(bot_key))
     if resolved not in {"crypto", "nailsbypam", "actu", "bmed"}:
         return None
+    if resolved in _AUTONOMOUS_RUNNING:
+        return None
+    _AUTONOMOUS_RUNNING.add(resolved)
+    try:
+        async with _AUTONOMOUS_SEMAPHORE:
+            return await _analyze_bot_event_inner(resolved, payload)
+    finally:
+        _AUTONOMOUS_RUNNING.discard(resolved)
+
+
+async def _analyze_bot_event_inner(resolved: str, payload: dict[str, Any]) -> str | None:
     if resolved == "crypto":
         status_low = str(payload.get("status") or "").lower()
         has_alert = bool(payload.get("error")) or any(
@@ -628,16 +652,20 @@ async def _call_single_model(
     erreurs: list[str] = []
     tried = failed_keys if failed_keys is not None else set()
     clean_direct_key = _as_text(direct_api_key).strip()
+    deadline = asyncio.get_event_loop().time() + _LLM_GLOBAL_DEADLINE_SECONDS
+
+    def _deadline_exceeded() -> bool:
+        return asyncio.get_event_loop().time() >= deadline
 
     if provider == "ollama":
-        return await _call_ollama(prompt, model, system_prompt, history_messages)
+        return await _call_provider_bounded(_call_ollama(prompt, model, system_prompt, history_messages))
 
     if clean_direct_key and provider in PROVIDER_URLS and clean_direct_key not in tried:
         resolved_model = model or DEFAULT_MODELS.get(provider, "gpt-4o-mini")
         try:
-            return await _call_openai_format(
+            return await _call_provider_bounded(_call_openai_format(
                 provider, clean_direct_key, prompt, resolved_model, system_prompt, history_messages
-            )
+            ))
         except Exception as e:
             tried.add(clean_direct_key)
             erreurs.append(f"{provider} (clé directe): {e}")
@@ -648,11 +676,14 @@ async def _call_single_model(
             for p_name, api_key in pool_candidates:
                 if api_key in tried:
                     continue
+                if _deadline_exceeded():
+                    erreurs.append("Délai global LLM dépassé")
+                    break
                 resolved_model = model or DEFAULT_MODELS.get(p_name, "gpt-4o-mini")
                 try:
-                    return await _call_openai_format(
+                    return await _call_provider_bounded(_call_openai_format(
                         p_name, api_key, prompt, resolved_model, system_prompt, history_messages
-                    )
+                    ))
                 except Exception as e:
                     tried.add(api_key)
                     erreurs.append(f"{p_name}: {e}")
@@ -666,10 +697,13 @@ async def _call_single_model(
         for key in keys:
             if key in tried:
                 continue
+            if _deadline_exceeded():
+                erreurs.append("Délai global LLM dépassé")
+                break
             try:
-                return await _call_openai_format(
+                return await _call_provider_bounded(_call_openai_format(
                     provider, key, prompt, resolved_model, system_prompt, history_messages
-                )
+                ))
             except Exception as e:
                 tried.add(key)
                 erreurs.append(str(e))
@@ -682,7 +716,7 @@ async def _call_single_model(
 
     if os.environ.get("OLLAMA_URL", "").strip():
         try:
-            return await _call_ollama(prompt, None, system_prompt, history_messages)
+            return await _call_provider_bounded(_call_ollama(prompt, None, system_prompt, history_messages))
         except Exception as e:
             err_details = " | ".join(erreurs) if erreurs else "Aucune source disponible"
             raise Exception(
