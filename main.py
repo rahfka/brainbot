@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import json
 import os
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -77,9 +78,9 @@ def _extract_secret(
     x_orchestrator_secret: Optional[str],
     x_brain_token: Optional[str],
     x_api_key: Optional[str],
-    query_secret: Optional[str],
-    query_token: Optional[str],
 ) -> str:
+    # En-têtes uniquement : un secret en paramètre d'URL finit dans les logs
+    # et l'historique du navigateur.
     if authorization and authorization.lower().startswith("bearer "):
         return authorization[7:].strip()
     if authorization and authorization.strip():
@@ -88,8 +89,6 @@ def _extract_secret(
         x_orchestrator_secret,
         x_brain_token,
         x_api_key,
-        query_secret,
-        query_token,
     ):
         if candidate and candidate.strip():
             return candidate.strip()
@@ -101,18 +100,19 @@ def _verify_orchestrator_secret(
     x_orchestrator_secret: Optional[str] = Header(default=None),
     x_brain_token: Optional[str] = Header(default=None),
     x_api_key: Optional[str] = Header(default=None),
-    secret: Optional[str] = Query(default=None),
-    token: Optional[str] = Query(default=None),
 ) -> None:
     if not ORCHESTRATOR_SECRET:
-        return
+        # Fail-closed : sans secret configuré, les endpoints protégés sont
+        # fermés (503), jamais ouverts.
+        raise HTTPException(
+            status_code=503,
+            detail="Secret orchestrateur non configuré (ORCHESTRATOR_SECRET / BRAIN_TOKEN / API_SECRET)",
+        )
     provided = _extract_secret(
         authorization,
         x_orchestrator_secret,
         x_brain_token,
         x_api_key,
-        secret,
-        token,
     )
     if not provided or not hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
@@ -199,6 +199,11 @@ async def _autonomous_watchdog_loop():
 
 @asynccontextmanager
 async def lifespan(app):
+    if not ORCHESTRATOR_SECRET:
+        raise RuntimeError(
+            "Aucun secret orchestrateur configuré (ORCHESTRATOR_SECRET / BRAIN_TOKEN / API_SECRET) : "
+            "démarrage refusé. Définis-en un dans les variables d'environnement, puis redéploie."
+        )
     await db.init_db()
     security.init_fernet()
     security.init_serializer()
@@ -286,6 +291,52 @@ class LoginBody(BaseModel):
     password: str
 
 
+# --- Protection du setup admin et du login ---
+
+_LOGIN_FAILURES: dict[str, list[float]] = {}
+LOGIN_MAX_FAILURES = 5
+LOGIN_WINDOW_SEC = 300
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "inconnu"
+
+
+def _login_rate_limited(ip: str) -> bool:
+    now = time.time()
+    recent = [t for t in _LOGIN_FAILURES.get(ip, []) if now - t < LOGIN_WINDOW_SEC]
+    _LOGIN_FAILURES[ip] = recent
+    return len(recent) >= LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(ip: str) -> None:
+    _LOGIN_FAILURES.setdefault(ip, []).append(time.time())
+
+
+def _clear_login_failures(ip: str) -> None:
+    _LOGIN_FAILURES.pop(ip, None)
+
+
+def _verify_setup_token(x_setup_token: Optional[str]) -> None:
+    """Le premier mot de passe admin exige un token d'installation (env).
+
+    Sans BRAINBOT_SETUP_TOKEN, le setup est désactivé : le premier visiteur
+    ne peut plus devenir administrateur du coffre.
+    """
+    expected = os.getenv("BRAINBOT_SETUP_TOKEN", "").strip()
+    if not expected:
+        raise HTTPException(
+            503,
+            "Setup désactivé : définis BRAINBOT_SETUP_TOKEN dans les variables "
+            "d'environnement pour créer le mot de passe admin, puis retire-le.",
+        )
+    if not x_setup_token or not hmac.compare_digest(x_setup_token.strip(), expected):
+        raise HTTPException(403, "Token d'installation invalide")
+
+
 @app.get("/api/auth/status")
 async def auth_status(request: Request):
     token = request.cookies.get(SESSION_COOKIE)
@@ -305,7 +356,13 @@ async def auth_status(request: Request):
 
 
 @app.post("/api/auth/setup")
-async def auth_setup(body: LoginBody, request: Request, response: Response):
+async def auth_setup(
+    body: LoginBody,
+    request: Request,
+    response: Response,
+    x_setup_token: Optional[str] = Header(default=None),
+):
+    _verify_setup_token(x_setup_token)
     pool = db.get_pool()
     if pool is None:
         raise HTTPException(503, "Base de données non initialisée")
@@ -329,6 +386,11 @@ async def auth_setup(body: LoginBody, request: Request, response: Response):
 
 @app.post("/api/auth/login")
 async def auth_login(body: LoginBody, request: Request, response: Response):
+    ip = _client_ip(request)
+    if _login_rate_limited(ip):
+        raise HTTPException(
+            429, "Trop de tentatives de connexion échouées, réessaie dans quelques minutes"
+        )
     pool = db.get_pool()
     if pool is None:
         raise HTTPException(503, "Base de données non initialisée")
@@ -337,7 +399,9 @@ async def auth_login(body: LoginBody, request: Request, response: Response):
     if not row:
         raise HTTPException(400, "Aucun mot de passe défini")
     if not security.verify_password(body.password, row["value"]):
+        _record_login_failure(ip)
         raise HTTPException(401, "Mot de passe incorrect")
+    _clear_login_failures(ip)
     token = security.create_session()
     response.set_cookie(
         SESSION_COOKIE,
