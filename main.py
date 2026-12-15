@@ -269,6 +269,7 @@ async def lifespan(app):
             "démarrage refusé. Définis-en un dans les variables d'environnement, puis redéploie."
         )
     await db.init_db()
+    await manager.load_pending_commands()
     security.init_fernet()
     security.init_serializer()
     recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
@@ -310,6 +311,60 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+def _generate_icon_png(size: int) -> bytes:
+    """Icône PWA générée en mémoire (aucun fichier binaire dans le dépôt)."""
+    import struct
+    import zlib
+
+    bg = (5, 7, 13)
+    ring = (0, 229, 255)
+    core = (124, 77, 255)
+    cx = cy = size / 2
+    r_out = size * 0.36
+    r_in = size * 0.27
+    r_core = size * 0.13
+    raw = bytearray()
+    for y in range(size):
+        raw.append(0)
+        for x in range(size):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            if d <= r_core:
+                px = core
+            elif r_in <= d <= r_out:
+                px = ring
+            else:
+                px = bg
+            raw.extend(px)
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", ihdr)
+        + _chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+        + _chunk(b"IEND", b"")
+    )
+
+
+_ICON_CACHE: dict[int, bytes] = {}
+
+
+@app.get("/static/icon-192.png")
+async def icon_192():
+    if 192 not in _ICON_CACHE:
+        _ICON_CACHE[192] = _generate_icon_png(192)
+    return Response(content=_ICON_CACHE[192], media_type="image/png")
+
+
+@app.get("/static/icon-512.png")
+async def icon_512():
+    if 512 not in _ICON_CACHE:
+        _ICON_CACHE[512] = _generate_icon_png(512)
+    return Response(content=_ICON_CACHE[512], media_type="image/png")
+
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(crypto_router, prefix="/api/crypto", tags=["Crypto Bot"])
@@ -541,6 +596,7 @@ def _serialize_key(row):
         "id": row["id"],
         "provider": row["provider"],
         "label": row["label"],
+        "enabled": bool(row["enabled"]) if "enabled" in row else True,
         "created_at": row["created_at"].isoformat(),
     }
 
@@ -552,7 +608,7 @@ async def list_keys(_=Depends(require_auth)):
         raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT id, provider, label, created_at FROM api_keys ORDER BY provider, created_at DESC"
+            "SELECT id, provider, label, enabled, created_at FROM api_keys ORDER BY provider, created_at DESC"
         )
     return [_serialize_key(r) for r in rows]
 
@@ -592,12 +648,20 @@ async def delete_key(key_id: int, _=Depends(require_auth)):
     return {"ok": True}
 
 
-@app.get("/api/keys/{key_id}/reveal")
-async def reveal_key(key_id: int, _=Depends(require_auth)):
+class RevealKeyBody(BaseModel):
+    password: str
+
+
+@app.post("/api/keys/{key_id}/reveal")
+async def reveal_key(key_id: int, body: RevealKeyBody, _=Depends(require_auth)):
+    """Révélation d'une clé : session + mot de passe admin redemandé."""
     pool = db.get_pool()
     if pool is None:
         raise HTTPException(503, "Base de données non initialisée")
     async with pool.acquire() as conn:
+        pw_row = await conn.fetchrow("SELECT value FROM app_config WHERE key = 'password_hash'")
+        if not pw_row or not security.verify_password(body.password, pw_row["value"]):
+            raise HTTPException(403, "Mot de passe incorrect")
         row = await conn.fetchrow("SELECT encrypted_key FROM api_keys WHERE id = $1", key_id)
     if not row:
         raise HTTPException(404, "Clé introuvable")
@@ -610,22 +674,38 @@ async def sync_settings_keys(body: SettingsKeysSyncBody, _=Depends(require_auth)
     if pool is None:
         raise HTTPException(503, "Base de données non initialisée")
 
-    valid_items: list[tuple[str, str, str]] = []
+    # Contrat : chaque item peut porter server_id (clé déjà au coffre),
+    # value (nouvelle valeur à chiffrer), provider/label/enabled.
+    # Le coffre serveur est la source de vérité ; le navigateur ne garde
+    # que les métadonnées.
+    items: list[dict] = []
     for item in body.keys_list or []:
         if not isinstance(item, dict):
-            continue
-        if item.get("enabled") is False:
             continue
         prov = str(item.get("provider") or "").strip().lower()
         lbl = str(item.get("label") or "").strip()
         raw_val = str(item.get("value") or "").strip()
-        if prov and raw_val:
-            valid_items.append((prov, lbl, raw_val))
+        enabled = item.get("enabled") is not False
+        server_id = item.get("server_id")
+        try:
+            server_id = int(server_id) if server_id is not None else None
+        except Exception:
+            server_id = None
+        if prov or server_id:
+            items.append({
+                "provider": prov,
+                "label": lbl,
+                "value": raw_val,
+                "enabled": enabled,
+                "server_id": server_id,
+            })
 
     async with pool.acquire() as conn:
         existing_rows = await conn.fetch("SELECT id, provider, label, encrypted_key FROM api_keys")
         existing_by_secret: dict[str, int] = {}
+        existing_ids: set[int] = set()
         for r in existing_rows:
+            existing_ids.add(int(r["id"]))
             try:
                 dec = security.decrypt(r["encrypted_key"])
                 if dec:
@@ -634,26 +714,37 @@ async def sync_settings_keys(body: SettingsKeysSyncBody, _=Depends(require_auth)
                 continue
 
         synced_ids: list[int] = []
-        for prov, lbl, raw_val in valid_items:
-            if raw_val in existing_by_secret:
-                kid = existing_by_secret[raw_val]
-                await conn.execute(
-                    "UPDATE api_keys SET provider = $1, label = $2 WHERE id = $3",
-                    prov,
-                    lbl,
-                    kid,
-                )
-                synced_ids.append(kid)
-            else:
-                encrypted = security.encrypt(raw_val)
-                row = await conn.fetchrow(
-                    "INSERT INTO api_keys (provider, label, encrypted_key) VALUES ($1, $2, $3) RETURNING id",
-                    prov,
-                    lbl,
-                    encrypted,
-                )
-                if row:
-                    synced_ids.append(row["id"])
+        for it in items:
+            prov, lbl, raw_val = it["provider"], it["label"], it["value"]
+            enabled, server_id = it["enabled"], it["server_id"]
+            if server_id and server_id in existing_ids:
+                if raw_val:
+                    await conn.execute(
+                        "UPDATE api_keys SET provider = $1, label = $2, enabled = $3, encrypted_key = $4 WHERE id = $5",
+                        prov or None, lbl, enabled, security.encrypt(raw_val), server_id,
+                    )
+                else:
+                    await conn.execute(
+                        "UPDATE api_keys SET label = $1, enabled = $2 WHERE id = $3",
+                        lbl, enabled, server_id,
+                    )
+                synced_ids.append(server_id)
+            elif raw_val and prov:
+                if raw_val in existing_by_secret:
+                    kid = existing_by_secret[raw_val]
+                    await conn.execute(
+                        "UPDATE api_keys SET provider = $1, label = $2, enabled = $3 WHERE id = $4",
+                        prov, lbl, enabled, kid,
+                    )
+                    synced_ids.append(kid)
+                else:
+                    row = await conn.fetchrow(
+                        "INSERT INTO api_keys (provider, label, encrypted_key, enabled) VALUES ($1, $2, $3, $4) RETURNING id",
+                        prov, lbl, security.encrypt(raw_val), enabled,
+                    )
+                    if row:
+                        synced_ids.append(row["id"])
+                        existing_by_secret[raw_val] = row["id"]
 
     return {"ok": True, "synced_count": len(synced_ids), "ids": synced_ids}
 
@@ -896,7 +987,7 @@ class BotCommandBody(BaseModel):
 @app.post("/api/bots/{bot_name}/command")
 async def send_bot_command(bot_name: str, body: BotCommandBody, _=Depends(require_auth)):
     resolved_key = manager._resolve_key(bot_name)
-    cmd = manager.enqueue_command(resolved_key, body.command, body.params, source="dashboard")
+    cmd = await manager.enqueue_command(resolved_key, body.command, body.params, source="dashboard")
     await manager.broadcast({
         "type": "bot_command", "bot": resolved_key, "command": cmd,
     })
@@ -906,7 +997,7 @@ async def send_bot_command(bot_name: str, body: BotCommandBody, _=Depends(requir
 @app.get("/api/bots/{bot_name}/commands")
 async def poll_bot_commands(bot_name: str, _=Depends(_verify_orchestrator_secret)):
     resolved_key = manager._resolve_key(bot_name)
-    commands = manager.pop_commands(resolved_key)
+    commands = await manager.pop_commands(resolved_key)
     await db.upsert_heartbeat_db(
         resolved_key,
         status="OK",

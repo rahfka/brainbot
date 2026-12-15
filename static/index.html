@@ -2898,10 +2898,12 @@
             .filter(item => item && typeof item === 'object')
             .map((item, idx) => ({
               id: String(item.id || createKeyId() + '_' + idx),
+              server_id: item.server_id || null,
               provider: normalizeProviderName(item.provider),
               label: String(item.label || `Clé #${idx + 1}`).trim(),
               value: String(item.value || '').trim(),
-              enabled: item.enabled !== false
+              enabled: item.enabled !== false,
+              stored: Boolean(item.stored || item.server_id)
             }));
         }
       }
@@ -2947,9 +2949,57 @@
   }
 
   function saveKeysArray(arr) {
+    // Le navigateur ne conserve que les métadonnées : les valeurs des clés
+    // vivent uniquement dans le coffre serveur (chiffrées en base).
     try {
-      const clean = Array.isArray(arr) ? arr : [];
+      const clean = (Array.isArray(arr) ? arr : []).map(k => ({
+        id: k.id,
+        server_id: k.server_id || null,
+        provider: k.provider,
+        label: k.label,
+        enabled: k.enabled !== false,
+        stored: Boolean(k.stored || k.server_id)
+      }));
       localStorage.setItem(KEYS_STORE_V3, JSON.stringify(clean));
+    } catch (_) {}
+  }
+
+  let keysVaultSynced = false;
+
+  async function migrateKeysToVault() {
+    if (keysVaultSynced) return;
+    keysVaultSynced = true;
+    try {
+      const local = loadKeysArray();
+      const withValues = local.filter(k => k.value && k.value.trim());
+      if (withValues.length) {
+        const res = await syncKeysToServer(withValues.map(k => ({
+          provider: k.provider, label: k.label, value: k.value, enabled: k.enabled
+        })));
+        if (!res) { keysVaultSynced = false; return; }
+      }
+      await refreshKeysFromServer();
+    } catch (_) { keysVaultSynced = false; }
+  }
+
+  async function refreshKeysFromServer() {
+    try {
+      const res = await fetch('/api/keys', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return;
+      const list = rows.map(r => ({
+        id: 'srv_' + r.id,
+        server_id: r.id,
+        provider: normalizeProviderName(r.provider),
+        label: r.label || '',
+        value: '',
+        enabled: r.enabled !== false,
+        stored: true
+      }));
+      saveKeysArray(list);
+      refreshHomeKeysSummary();
+      renderKeysModalList();
     } catch (_) {}
   }
 
@@ -2969,21 +3019,14 @@
   }
 
   function getActiveKeyForProvider(provider) {
-    const rawProv = String(provider || '').trim().toLowerCase();
-    const prov = normalizeProviderName(rawProv);
-    const list = loadKeysArray();
-    const match = list.find(k => k.enabled && k.value && k.value.trim() && k.provider === prov);
-    if (match) return match.value.trim();
-    const fallback = list.find(k => k.enabled && k.value && k.value.trim() && (
-      String(k.label).toLowerCase().includes(prov) ||
-      (rawProv && String(k.label).toLowerCase().includes(rawProv))
-    ));
-    return fallback ? fallback.value.trim() : '';
+    // Les valeurs ne transitent plus par le navigateur : le serveur utilise
+    // directement les clés du coffre.
+    return '';
   }
 
   function refreshHomeKeysSummary() {
     const list = loadKeysArray();
-    const activeKeys = list.filter(k => k.enabled && k.value && k.value.trim());
+    const activeKeys = list.filter(k => k.enabled && (k.stored || (k.value && k.value.trim())));
 
     const badgeEl = document.getElementById('hud-keys-badge');
     if (badgeEl) {
@@ -3003,7 +3046,7 @@
       const p = k.provider || 'custom';
       if (!byProv[p]) byProv[p] = { total: 0, active: 0 };
       byProv[p].total += 1;
-      if (k.enabled && k.value) byProv[p].active += 1;
+      if (k.enabled && (k.stored || k.value)) byProv[p].active += 1;
     });
 
     chipsBox.innerHTML = Object.entries(byProv).map(([prov, counts]) => {
@@ -3029,7 +3072,7 @@
     if (!listEl) return;
 
     const allKeys = loadKeysArray();
-    const activeCount = allKeys.filter(k => k.enabled && k.value && k.value.trim()).length;
+    const activeCount = allKeys.filter(k => k.enabled && (k.stored || (k.value && k.value.trim()))).length;
     const orCount = allKeys.filter(k => k.provider === 'openrouter').length;
 
     if (statsEl) {
@@ -3054,9 +3097,9 @@
     }
 
     listEl.innerHTML = filtered.map((item, idx) => {
-      const hasVal = Boolean(item.value && item.value.trim());
+      const hasVal = Boolean(item.stored || (item.value && item.value.trim()));
       const stateClass = !hasVal ? '' : (item.enabled ? 'saved' : 'paused');
-      const stateText = !hasVal ? 'Vide' : (item.enabled ? 'Active' : 'En pause');
+      const stateText = !hasVal ? 'Vide' : (item.enabled ? 'Au coffre' : 'En pause');
       const valInputId = `key-val-${item.id}`;
 
       return `
@@ -3094,10 +3137,10 @@
               id="${valInputId}"
               class="key-input"
               type="password"
-              value="${escapeAttr(item.value)}"
-              placeholder="Coller la clé API..."
+              value=""
+              placeholder="${item.stored ? 'Clé au coffre serveur — colle une nouvelle valeur pour la remplacer' : 'Coller la clé API...'}"
               autocomplete="off"
-              oninput="updateKeyField('${escapeAttr(item.id)}', 'value', this.value)"
+              onchange="replaceKeyValue('${escapeAttr(item.id)}', this.value)"
             />
             <button type="button" class="modal-close" onclick="toggleKeyVisibility('${escapeAttr(valInputId)}')" title="Afficher / Masquer">👁</button>
             <button type="button" class="modal-close" onclick="copyKeyValueById('${escapeAttr(item.id)}')" title="Copier">Copier</button>
@@ -3144,46 +3187,72 @@
       return;
     }
 
-    const newItem = {
-      id: createKeyId(),
-      provider,
-      label: rawLabel,
-      value: rawValue,
-      enabled: true
-    };
-
-    const updated = [...list, newItem];
-    saveKeysArray(updated);
-    await syncKeysToServer(updated);
+    try {
+      const res = await fetch('/api/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ provider, label: rawLabel, key: rawValue })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+    } catch (_) {
+      if (fb) fb.textContent = 'Échec de l’enregistrement au coffre serveur. Réessaie.';
+      return;
+    }
 
     if (labelInp) labelInp.value = '';
     if (valInp) valInp.value = '';
 
+    await refreshKeysFromServer();
     if (currentKeyFilter !== 'ALL' && currentKeyFilter !== provider) {
       setKeyFilter('ALL');
-    } else {
-      renderKeysModalList();
     }
-    refreshHomeKeysSummary();
-    if (fb) fb.textContent = `Clé "${rawLabel}" ajoutée et synchronisée (${updated.length} clé(s)).`;
+    if (fb) fb.textContent = `Clé "${rawLabel}" ajoutée au coffre serveur.`;
   }
 
-  function updateKeyField(keyId, field, newVal) {
+  async function updateKeyField(keyId, field, newVal) {
     const list = loadKeysArray();
-    const idx = list.findIndex(k => k.id === keyId);
-    if (idx === -1) return;
-    list[idx][field] = field === 'value' ? String(newVal || '').trim() : String(newVal || '');
+    const item = list.find(k => k.id === keyId);
+    if (!item || field !== 'label') return;
+    item.label = String(newVal || '');
     saveKeysArray(list);
+    if (item.server_id) {
+      await syncKeysToServer([{ server_id: item.server_id, provider: item.provider, label: item.label, enabled: item.enabled }]);
+    }
     refreshHomeKeysSummary();
+  }
+
+  async function replaceKeyValue(keyId, newVal) {
+    const value = String(newVal || '').trim();
+    if (!value) return;
+    const list = loadKeysArray();
+    const item = list.find(k => k.id === keyId);
+    if (!item) return;
+    const fb = document.getElementById('keys-feedback');
+    const res = await syncKeysToServer([{
+      server_id: item.server_id || null,
+      provider: item.provider,
+      label: item.label,
+      value,
+      enabled: true
+    }]);
+    if (res) {
+      await refreshKeysFromServer();
+      if (fb) fb.textContent = `Valeur de "${item.label}" remplacée au coffre.`;
+    } else if (fb) {
+      fb.textContent = 'Échec du remplacement. Réessaie.';
+    }
   }
 
   async function toggleKeyEnabled(keyId) {
     const list = loadKeysArray();
-    const idx = list.findIndex(k => k.id === keyId);
-    if (idx === -1) return;
-    list[idx].enabled = !list[idx].enabled;
+    const item = list.find(k => k.id === keyId);
+    if (!item) return;
+    item.enabled = !item.enabled;
     saveKeysArray(list);
-    await syncKeysToServer(list);
+    if (item.server_id) {
+      await syncKeysToServer([{ server_id: item.server_id, provider: item.provider, label: item.label, enabled: item.enabled }]);
+    }
     renderKeysModalList();
     refreshHomeKeysSummary();
   }
@@ -3193,26 +3262,40 @@
     const target = list.find(k => k.id === keyId);
     const filtered = list.filter(k => k.id !== keyId);
     saveKeysArray(filtered);
-    await syncKeysToServer(filtered);
+    if (target && target.server_id) {
+      try {
+        await fetch('/api/keys/' + target.server_id, { method: 'DELETE', credentials: 'same-origin' });
+      } catch (_) {}
+    }
     renderKeysModalList();
     refreshHomeKeysSummary();
     const fb = document.getElementById('keys-feedback');
-    if (fb) fb.textContent = `Clé "${target ? target.label : keyId}" supprimée.`;
+    if (fb) fb.textContent = `Clé "${target ? target.label : keyId}" supprimée du coffre.`;
   }
 
   async function copyKeyValueById(keyId) {
     const list = loadKeysArray();
     const item = list.find(k => k.id === keyId);
     const fb = document.getElementById('keys-feedback');
-    if (!item || !item.value) {
-      if (fb) fb.textContent = 'Aucune valeur à copier pour cette clé.';
+    if (!item || !item.server_id) {
+      if (fb) fb.textContent = 'Cette clé n’est pas encore au coffre serveur.';
       return;
     }
+    const password = window.prompt('Mot de passe admin pour révéler la clé :');
+    if (!password) return;
     try {
-      await navigator.clipboard.writeText(item.value);
+      const res = await fetch('/api/keys/' + item.server_id + '/reveal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.key) throw new Error(data.detail || 'HTTP ' + res.status);
+      await navigator.clipboard.writeText(data.key);
       if (fb) fb.textContent = `Clé "${item.label}" copiée dans le presse-papiers.`;
-    } catch (_) {
-      if (fb) fb.textContent = 'Copie non autorisée par le navigateur.';
+    } catch (err) {
+      if (fb) fb.textContent = 'Révélation refusée : ' + (err && err.message ? err.message : 'erreur');
     }
   }
 
@@ -3232,15 +3315,23 @@
   }
 
   async function clearAllApiKeys() {
+    const list = loadKeysArray();
+    for (const item of list) {
+      if (item.server_id) {
+        try {
+          await fetch('/api/keys/' + item.server_id, { method: 'DELETE', credentials: 'same-origin' });
+        } catch (_) {}
+      }
+    }
     saveKeysArray([]);
-    await syncKeysToServer([]);
     renderKeysModalList();
     refreshHomeKeysSummary();
     const fb = document.getElementById('keys-feedback');
-    if (fb) fb.textContent = 'Toutes les clés locales ont été effacées.';
+    if (fb) fb.textContent = 'Toutes les clés ont été effacées du coffre.';
   }
 
   refreshHomeKeysSummary();
+  migrateKeysToVault();
 
   let TRACKED_PAIRS = new Set(['BTC/USDC:USDC']);
   let currentlyScannedPairKey = 'BTC/USDC:USDC';

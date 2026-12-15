@@ -5,6 +5,8 @@ from typing import Any
 
 from fastapi import WebSocket
 
+import db
+
 DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
     {
         "key": "crypto",
@@ -233,13 +235,14 @@ class ConnectionManager:
                 return k
         return ident
 
-    def enqueue_command(
+    async def enqueue_command(
         self,
         bot_identifier: str,
         command: str,
         params: dict[str, Any] | None = None,
         source: str = "user",
     ) -> dict[str, Any]:
+        """File une commande satellite, persistée en base pour survivre aux redéploiements."""
         key = self._resolve_key(bot_identifier)
         cmd_item = {
             "id": str(uuid.uuid4())[:8],
@@ -249,16 +252,48 @@ class ConnectionManager:
             "source": source,
             "created_at": self._now_utc_str(),
         }
+        try:
+            db_id = await db.create_bot_command_db(key, command, cmd_item["params"], source)
+            if db_id:
+                cmd_item["db_id"] = db_id
+        except Exception:
+            pass
         queue = self.pending_commands.setdefault(key, [])
         queue.append(cmd_item)
         self.pending_commands[key] = queue[-20:]
         return cmd_item
 
-    def pop_commands(self, bot_identifier: str) -> list[dict[str, Any]]:
+    async def pop_commands(self, bot_identifier: str) -> list[dict[str, Any]]:
+        """Livre les commandes en attente (mémoire + base) et les marque livrées."""
         key = self._resolve_key(bot_identifier)
         cmds = list(self.pending_commands.get(key, []))
         self.pending_commands[key] = []
+        seen_db_ids = {c.get("db_id") for c in cmds if c.get("db_id")}
+        try:
+            for stored in await db.list_pending_commands_db(key):
+                if stored.get("db_id") not in seen_db_ids:
+                    stored = dict(stored)
+                    stored.setdefault("id", str(stored.get("db_id")))
+                    cmds.append(stored)
+            await db.mark_commands_delivered_db([c["db_id"] for c in cmds if c.get("db_id")])
+        except Exception:
+            pass
         return cmds
+
+    async def load_pending_commands(self) -> None:
+        """Au démarrage : recharge en mémoire les commandes non livrées de la base."""
+        try:
+            stored_all = await db.list_pending_commands_db()
+        except Exception:
+            return
+        for stored in stored_all:
+            key = self._resolve_key(stored.get("bot", ""))
+            item = dict(stored)
+            item.setdefault("id", str(item.get("db_id")))
+            queue = self.pending_commands.setdefault(key, [])
+            if not any(c.get("db_id") == item.get("db_id") for c in queue):
+                queue.append(item)
+            self.pending_commands[key] = queue[-20:]
 
     def record_brain_audit(self, bot_identifier: str, verdict: str) -> dict[str, Any]:
         key = self._resolve_key(bot_identifier)
