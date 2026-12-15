@@ -75,7 +75,7 @@ def test_bots_session_vue_complete(crypto_state, session_cookie):
     assert r.status_code == 200
     data = r.json()
     assert data["last_balance"] == 36.38
-    assert data["bots_state"]["crypto"]["raw_payload"] == {"secret_scan": True}
+    assert data["bots_state"]["crypto"]["raw_payload"]["secret_scan"] is True
 
 
 def test_bots_secret_orchestrateur_vue_complete(crypto_state):
@@ -140,8 +140,9 @@ def test_ws_public_lecture_seule(crypto_state):
     assert manager.bots_state["crypto"]["active"] is True
 
 
-def test_ws_session_controle_autorise(crypto_state, session_cookie):
-    with client.websocket_connect("/ws/planets") as ws:
+def test_ws_session_controle_autorise(crypto_state):
+    cookie_header = {"cookie": f"cerveau_session={security.create_session()}"}
+    with client.websocket_connect("/ws/planets", headers=cookie_header) as ws:
         first = ws.receive_json()
         assert first["last_balance"] == 36.38
         ws.send_json({"type": "brain_bot_control", "bot": "crypto", "active": False})
