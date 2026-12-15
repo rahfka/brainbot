@@ -1,0 +1,16 @@
+# Secrets et environnement local
+.env
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Fichiers runtime (régénérés par le service)
+bmed_predictions.json
+
+# Éditeurs / OS
+.vscode/
+.idea/
+.DS_Store

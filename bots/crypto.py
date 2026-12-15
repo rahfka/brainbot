@@ -4,7 +4,7 @@ import os
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 import db
 import llm_manager
@@ -26,9 +26,8 @@ def _extract_token(
     x_orchestrator_secret: Optional[str],
     x_brain_token: Optional[str],
     x_api_key: Optional[str],
-    secret: Optional[str],
-    token: Optional[str],
 ) -> str:
+    # En-têtes uniquement : un secret en paramètre d'URL finit dans les logs.
     if authorization and authorization.lower().startswith("bearer "):
         return authorization[7:].strip()
     if authorization and authorization.strip():
@@ -37,8 +36,6 @@ def _extract_token(
         x_orchestrator_secret,
         x_brain_token,
         x_api_key,
-        secret,
-        token,
     ):
         if candidate and candidate.strip():
             return candidate.strip()
@@ -50,18 +47,18 @@ def _verify_crypto_secret(
     x_orchestrator_secret: Optional[str] = Header(default=None),
     x_brain_token: Optional[str] = Header(default=None),
     x_api_key: Optional[str] = Header(default=None),
-    secret: Optional[str] = Query(default=None),
-    token: Optional[str] = Query(default=None),
 ) -> None:
     if not ORCHESTRATOR_SECRET:
-        return
+        # Fail-closed : sans secret configuré, les endpoints sont fermés (503).
+        raise HTTPException(
+            status_code=503,
+            detail="Secret orchestrateur non configuré (ORCHESTRATOR_SECRET / BRAIN_TOKEN / API_SECRET)",
+        )
     provided = _extract_token(
         authorization,
         x_orchestrator_secret,
         x_brain_token,
         x_api_key,
-        secret,
-        token,
     )
     if not provided or not hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
