@@ -19,11 +19,28 @@ DELEGATION_DEFAULT_TTL = 900  # 15 minutes
 DELEGATION_MAX_TTL = 3600  # 1 heure
 
 
+def _is_production_env() -> bool:
+    """Production = base de données configurée ou plateforme Render détectée."""
+    return bool(os.environ.get("DATABASE_URL", "").strip()) or bool(
+        os.environ.get("RENDER", "").strip()
+    )
+
+
 def _get_app_secret() -> str:
     global _fallback_secret
     env_secret = os.environ.get("APP_SECRET", "").strip()
     if env_secret:
         return env_secret
+    if _is_production_env():
+        # Fail-closed : sans APP_SECRET stable, les clés chiffrées du coffre
+        # deviendraient illisibles au prochain redémarrage. Mieux vaut refuser
+        # de démarrer que perdre le coffre en silence.
+        raise RuntimeError(
+            "APP_SECRET est absent de l'environnement alors qu'une base de données "
+            "est configurée : démarrage refusé pour protéger les clés chiffrées. "
+            "Définis APP_SECRET (valeur longue et aléatoire) dans les variables "
+            "d'environnement, puis redéploie."
+        )
     if _fallback_secret is None:
         _fallback_secret = secrets.token_urlsafe(32)
         warnings.warn(
