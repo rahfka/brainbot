@@ -26,26 +26,32 @@ ENV_PROVIDER_PREFIXES: dict[str, tuple[str, ...]] = {
     "mistral": ("MISTRAL_API_KEY", "MISTRAL_KEY"),
     "openai": ("OPENAI_API_KEY", "OPENAI_KEY"),
     "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_KEY"),
+    "ollama": ("OLLAMA_API_KEY",),
     "unsplash": ("UNSPLASH_ACCESS_KEY", "UNSPLASH_API_KEY", "UNSPLASH_KEY"),
     "indexnow": ("INDEXNOW_KEY", "INDEXNOW_API_KEY"),
     "football_data": ("FOOTBALL_DATA_API_KEY", "FOOTBALL_DATA_KEY", "FOOTBALL_API_KEY"),
     "live_tennis_api": ("LIVE_TENNIS_API_KEY", "TENNIS_API_KEY", "API_TENNIS_KEY"),
 }
 
+# Liste blanche stricte : seuls ces providers peuvent résoudre des clés
+# depuis l'environnement. Tout autre nom (database, app, orchestrator...)
+# ne correspond à rien, jamais à une variable d'infrastructure.
+ALLOWED_PROVIDERS: frozenset[str] = frozenset(ENV_PROVIDER_PREFIXES)
+
 
 def get_env_keys_for_provider(provider: str) -> list[str]:
     """
-    Récupère dynamiquement toutes les clés d'un fournisseur depuis les variables d'environnement Render.
-    Supporte les noms exacts (ex. GROQ_API_KEY) et les suffixes/variantes (ex. GROQ_API_KEY_2, GROQ_KEY_3).
+    Récupère les clés d'un fournisseur depuis les variables d'environnement.
+
+    Liste blanche uniquement : un provider inconnu ne renvoie rien. Pour un
+    provider connu, seuls les noms exacts et leurs variantes numérotées sont
+    acceptés (ex. GROQ_API_KEY, GROQ_API_KEY_2) — jamais de correspondance
+    par préfixe libre qui pourrait atteindre DATABASE_URL ou APP_SECRET.
     """
     prov = (provider or "").strip().lower()
-    if not prov:
-        return []
-
     prefixes = ENV_PROVIDER_PREFIXES.get(prov)
     if not prefixes:
-        upper_prov = re.sub(r"[^A-Z0-9]+", "_", prov.upper()).strip("_")
-        prefixes = (f"{upper_prov}_API_KEY", f"{upper_prov}_KEY", upper_prov)
+        return []
 
     matched: list[tuple[int, str, str]] = []
     for env_name, raw_val in os.environ.items():
@@ -57,10 +63,9 @@ def get_env_keys_for_provider(provider: str) -> list[str]:
             if upper_name == prefix:
                 matched.append((0, upper_name, val))
                 break
-            if re.match(rf"^{re.escape(prefix)}(?:[_-]?[A-Z0-9]+)+$", upper_name):
-                num_match = re.search(r"(\d+)$", upper_name)
-                order = int(num_match.group(1)) if num_match else 50
-                matched.append((order, upper_name, val))
+            num_match = re.match(rf"^{re.escape(prefix)}_(\d+)$", upper_name)
+            if num_match:
+                matched.append((int(num_match.group(1)), upper_name, val))
                 break
 
     matched.sort(key=lambda item: (item[0], item[1]))
@@ -126,6 +131,26 @@ async def init_db():
             );
             CREATE INDEX IF NOT EXISTS idx_bot_capabilities_bot
                 ON bot_capabilities (bot_key);
+            CREATE TABLE IF NOT EXISTS bot_tokens (
+                id SERIAL PRIMARY KEY,
+                bot_key TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                label TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                revoked_at TIMESTAMPTZ
+            );
+            CREATE INDEX IF NOT EXISTS idx_bot_tokens_bot
+                ON bot_tokens (bot_key);
+            CREATE TABLE IF NOT EXISTS key_access_log (
+                id SERIAL PRIMARY KEY,
+                bot_key TEXT NOT NULL DEFAULT '',
+                provider TEXT NOT NULL DEFAULT '',
+                granted BOOLEAN NOT NULL DEFAULT FALSE,
+                reason TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_key_access_log_bot
+                ON key_access_log (bot_key, id DESC);
             CREATE TABLE IF NOT EXISTS bmed_predictions (
                 id INTEGER PRIMARY KEY,
                 payload JSONB NOT NULL,
@@ -528,19 +553,83 @@ async def delete_bot_capability_db(bot_key: str, provider: str):
 
 
 async def is_bot_capable_db(bot_key: str, provider: str) -> bool:
+    """Capability explicite requise : sans base ou sans ligne activée, refus."""
     if _pool is None:
-        return True
+        return False
     clean_bot = bot_key.strip().lower()
     clean_provider = provider.strip().lower()
     async with _pool.acquire() as conn:
-        has_any = await conn.fetchval(
-            "SELECT EXISTS (SELECT 1 FROM bot_capabilities WHERE bot_key = $1)",
-            clean_bot,
-        )
-        if not has_any:
-            return True
         return bool(await conn.fetchval(
             "SELECT EXISTS (SELECT 1 FROM bot_capabilities WHERE bot_key = $1 AND provider = $2 AND enabled = TRUE)",
             clean_bot,
             clean_provider,
         ))
+
+
+# ─── Tokens par bot (hash SHA-256 en base, révocables) ─────────────────────
+
+async def create_bot_token_db(bot_key: str, token_hash: str, label: str = "") -> Optional[int]:
+    if _pool is None:
+        return None
+    async with _pool.acquire() as conn:
+        return await conn.fetchval(
+            "INSERT INTO bot_tokens (bot_key, token_hash, label) VALUES ($1, $2, $3) RETURNING id",
+            bot_key.strip().lower(),
+            token_hash,
+            (label or "").strip()[:120],
+        )
+
+
+async def get_bot_by_token_hash_db(token_hash: str) -> Optional[str]:
+    if _pool is None or not token_hash:
+        return None
+    async with _pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT bot_key FROM bot_tokens WHERE token_hash = $1 AND revoked_at IS NULL",
+            token_hash,
+        )
+    return row["bot_key"] if row else None
+
+
+async def list_bot_tokens_db() -> list[dict[str, Any]]:
+    if _pool is None:
+        return []
+    async with _pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT id, bot_key, label, created_at, revoked_at FROM bot_tokens ORDER BY id DESC"
+        )
+    return [
+        {
+            "id": r["id"],
+            "bot_key": r["bot_key"],
+            "label": r["label"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "revoked": r["revoked_at"] is not None,
+        }
+        for r in rows
+    ]
+
+
+async def revoke_bot_token_db(token_id: int) -> bool:
+    if _pool is None:
+        return False
+    async with _pool.acquire() as conn:
+        result = await conn.execute(
+            "UPDATE bot_tokens SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL",
+            token_id,
+        )
+    return result.endswith("1")
+
+
+async def log_key_access_db(bot_key: str, provider: str, granted: bool, reason: str = ""):
+    """Journal d'accès aux clés : bot, provider, décision — jamais la valeur."""
+    if _pool is None:
+        return
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO key_access_log (bot_key, provider, granted, reason) VALUES ($1, $2, $3, $4)",
+            (bot_key or "").strip().lower()[:64],
+            (provider or "").strip().lower()[:64],
+            bool(granted),
+            (reason or "").strip()[:200],
+        )

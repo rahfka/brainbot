@@ -1,7 +1,9 @@
 import asyncio
+import hashlib
 import hmac
 import json
 import os
+import secrets
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -30,37 +32,52 @@ WATCHED_BOTS = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
 LLM_ANALYZED_BOTS = {"nailsbypam", "actu", "bmed", "crypto"}
 BMED_PREDICTIONS_FILE = "bmed_predictions.json"
 
-PROVIDER_ALIASES: dict[str, list[str]] = {
-    "football_data": ["football_data", "football_data_key", "football_api_key", "football"],
-    "football_data_key": ["football_data_key", "football_data", "football_api_key", "football"],
-    "football_api_key": ["football_api_key", "football_data", "football_data_key", "football"],
-    "live_tennis_api": ["live_tennis_api", "live_tennis_api_key", "tennis_api_key", "api_tennis_key", "tennis"],
-    "live_tennis_api_key": ["live_tennis_api_key", "live_tennis_api", "tennis_api_key", "api_tennis_key", "tennis"],
-    "tennis_api_key": ["tennis_api_key", "live_tennis_api", "live_tennis_api_key", "api_tennis_key", "tennis"],
-    "openrouter": ["openrouter", "openrouter_api_key"],
-    "openai": ["openai", "openai_api_key"],
-    "groq": ["groq", "groq_api_key"],
-    "deepseek": ["deepseek", "deepseek_api_key"],
-    "mistral": ["mistral", "mistral_api_key"],
-    "gemini": ["gemini", "gemini_api_key", "google_api_key"],
-    "unsplash": ["unsplash", "unsplash_access_key", "unsplash_api_key"],
-    "indexnow": ["indexnow", "indexnow_key"],
-    "hyperliquid": ["hyperliquid", "hyperliquid_api_key", "hyperliquid_secret"],
+# Providers canoniques distribuables aux satellites. Tout nom hors de cette
+# liste (et de ses alias connus) est refusé : aucun provider libre ne peut
+# atteindre une variable d'environnement d'infrastructure.
+CANONICAL_PROVIDERS: frozenset[str] = frozenset({
+    "groq", "gemini", "deepseek", "mistral", "openai", "openrouter",
+    "ollama", "unsplash", "indexnow", "football_data", "live_tennis_api",
+})
+
+PROVIDER_ALIAS_TO_CANONICAL: dict[str, str] = {
+    "google": "gemini",
+    "google_api_key": "gemini",
+    "gemini_api_key": "gemini",
+    "groq_api_key": "groq",
+    "deepseek_api_key": "deepseek",
+    "mistral_api_key": "mistral",
+    "openai_api_key": "openai",
+    "openrouter_api_key": "openrouter",
+    "unsplash_access_key": "unsplash",
+    "unsplash_api_key": "unsplash",
+    "indexnow_key": "indexnow",
+    "football": "football_data",
+    "football_data_key": "football_data",
+    "football_api_key": "football_data",
+    "tennis": "live_tennis_api",
+    "live_tennis_api_key": "live_tennis_api",
+    "tennis_api_key": "live_tennis_api",
+    "api_tennis_key": "live_tennis_api",
 }
 
+# Providers financiers : jamais distribués aux satellites via request-key
+# ni via le proxy. Leurs secrets restent là où ils sont utilisés.
+FINANCIAL_PROVIDERS: frozenset[str] = frozenset({
+    "hyperliquid", "hyperliquid_api_key", "hyperliquid_secret",
+})
 
-def _expand_provider_candidates(provider_clean: str) -> list[str]:
-    if not provider_clean:
-        return []
-    aliases = PROVIDER_ALIASES.get(provider_clean)
-    if aliases:
-        seen: list[str] = []
-        for a in aliases:
-            al = a.strip().lower()
-            if al and al not in seen:
-                seen.append(al)
-        return seen
-    return [provider_clean]
+
+def _canonical_provider(raw: Optional[str]) -> Optional[str]:
+    """Résout un nom de provider vers sa forme canonique, ou None si inconnu."""
+    p = (raw or "").strip().lower()
+    if not p:
+        return None
+    if p in FINANCIAL_PROVIDERS:
+        return "hyperliquid"
+    if p in CANONICAL_PROVIDERS:
+        return p
+    return PROVIDER_ALIAS_TO_CANONICAL.get(p)
 
 
 def _should_use_secure_cookie(request: Request) -> bool:
@@ -116,6 +133,53 @@ def _verify_orchestrator_secret(
     )
     if not provided or not hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
+
+
+# ─── Tokens par bot ─────────────────────────────────────────────────────────
+# L'identité d'un satellite vient de son token (stocké haché en base,
+# révocable), jamais d'un paramètre libre. Le secret partagé historique
+# reste accepté par les endpoints de rapport, mais il ne donne plus accès
+# aux clés ni au proxy LLM.
+
+def _hash_bot_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def require_bot_token(
+    authorization: Optional[str] = Header(default=None),
+    x_bot_token: Optional[str] = Header(default=None),
+) -> str:
+    """Retourne la clé du bot déduite de son token, ou lève 401/403/503."""
+    token = (x_bot_token or "").strip()
+    if not token and authorization:
+        auth = authorization.strip()
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else auth
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Token de bot requis (en-tête X-Bot-Token ou Authorization: Bearer)",
+        )
+    if ORCHESTRATOR_SECRET and hmac.compare_digest(token, ORCHESTRATOR_SECRET):
+        raise HTTPException(
+            status_code=403,
+            detail="Le secret partagé ne donne plus accès aux clés : utilise un token par bot (POST /api/bots/tokens)",
+        )
+    if db.get_pool() is None:
+        raise HTTPException(status_code=503, detail="Base de données indisponible")
+    bot_key = await db.get_bot_by_token_hash_db(_hash_bot_token(token))
+    if not bot_key:
+        raise HTTPException(status_code=401, detail="Token de bot invalide ou révoqué")
+    return bot_key
+
+
+async def _bot_capabilities_canonical(bot_key: str) -> set[str]:
+    """Capabilities du bot, normalisées en providers canoniques distribuables."""
+    caps: set[str] = set()
+    for raw in await db.get_bot_capabilities_db(bot_key):
+        canon = _canonical_provider(raw)
+        if canon and canon != "hyperliquid":
+            caps.add(canon)
+    return caps
 
 
 def _extract_predictions_list(raw: Any) -> list[dict[str, Any]]:
@@ -565,8 +629,13 @@ async def list_capabilities(_=Depends(require_auth)):
 
 @app.post("/api/vault/capabilities")
 async def upsert_capability(body: CapabilityBody, _=Depends(require_auth)):
-    await db.upsert_bot_capability_db(body.bot_key, body.provider, body.enabled)
-    return {"ok": True, "capability": body.model_dump()}
+    canon = _canonical_provider(body.provider)
+    if canon is None:
+        raise HTTPException(400, f"Provider inconnu : '{body.provider}'")
+    if canon == "hyperliquid":
+        raise HTTPException(403, "Les providers financiers ne sont pas distribuables aux satellites")
+    await db.upsert_bot_capability_db(body.bot_key, canon, body.enabled)
+    return {"ok": True, "capability": {"bot_key": body.bot_key, "provider": canon, "enabled": body.enabled}}
 
 
 @app.delete("/api/vault/capabilities/{bot_key}/{provider}")
@@ -584,33 +653,77 @@ class DelegateBody(BaseModel):
 @app.post("/api/vault/delegate")
 async def delegate_key(
     body: DelegateBody,
-    bot: str,
-    _=Depends(_verify_orchestrator_secret),
+    bot: Optional[str] = Query(default=None),
+    bot_key: str = Depends(require_bot_token),
 ):
-    provider_clean = (body.provider or "").strip().lower()
-    if not provider_clean:
-        raise HTTPException(400, "Paramètre 'provider' requis")
-    resolved_bot = manager._resolve_key(bot)
-    allowed = await db.is_bot_capable_db(resolved_bot, provider_clean)
-    if not allowed:
+    canon = _canonical_provider(body.provider)
+    if canon is None:
+        raise HTTPException(400, f"Provider inconnu : '{body.provider}'")
+    if canon == "hyperliquid":
+        raise HTTPException(403, "Les providers financiers ne sont pas distribuables aux satellites")
+    if bot and manager._resolve_key(bot) != bot_key:
+        raise HTTPException(403, "Le bot déclaré ne correspond pas au token présenté")
+    caps = await _bot_capabilities_canonical(bot_key)
+    if canon not in caps:
+        await db.log_key_access_db(bot_key, canon, False, "delegate sans capability")
         raise HTTPException(
             403,
-            f"Le bot '{resolved_bot}' n'a pas la capability '{provider_clean}'. "
+            f"Le bot '{bot_key}' n'a pas la capability '{canon}'. "
             f"Ajoute-la via POST /api/vault/capabilities.",
         )
     token = security.create_delegation_token(
-        bot_key=resolved_bot,
-        provider=provider_clean,
+        bot_key=bot_key,
+        provider=canon,
         scope=body.scope,
         ttl_seconds=body.ttl_seconds,
     )
+    await db.log_key_access_db(bot_key, canon, True, "delegate")
     return {
         "status": "ok",
-        "bot": resolved_bot,
-        "provider": provider_clean,
+        "bot": bot_key,
+        "provider": canon,
         "token": token,
         "expires_in": body.ttl_seconds,
     }
+
+
+# ─── Administration des tokens par bot (session admin requise) ─────────────
+
+class BotTokenBody(BaseModel):
+    bot_key: str
+    label: str = ""
+
+
+@app.post("/api/bots/tokens")
+async def create_bot_token(body: BotTokenBody, _=Depends(require_auth)):
+    resolved_bot = manager._resolve_key((body.bot_key or "").strip())
+    if resolved_bot not in db.KNOWN_BOTS:
+        raise HTTPException(400, f"Bot inconnu : '{body.bot_key}'")
+    token = "bb_" + secrets.token_urlsafe(32)
+    token_id = await db.create_bot_token_db(resolved_bot, _hash_bot_token(token), body.label)
+    if token_id is None:
+        raise HTTPException(503, "Base de données indisponible")
+    return {
+        "ok": True,
+        "id": token_id,
+        "bot_key": resolved_bot,
+        "label": body.label,
+        "token": token,
+        "note": "Token affiché une seule fois : mets-le dans l'environnement du satellite (ex. BRAINBOT_BOT_TOKEN), jamais dans le code.",
+    }
+
+
+@app.get("/api/bots/tokens")
+async def list_bot_tokens(_=Depends(require_auth)):
+    return {"tokens": await db.list_bot_tokens_db()}
+
+
+@app.delete("/api/bots/tokens/{token_id}")
+async def revoke_bot_token(token_id: int, _=Depends(require_auth)):
+    revoked = await db.revoke_bot_token_db(token_id)
+    if not revoked:
+        raise HTTPException(404, "Token introuvable ou déjà révoqué")
+    return {"ok": True, "revoked_id": token_id}
 
 
 @app.get("/api/bots")
@@ -852,57 +965,65 @@ class BotRequestKeyBody(BaseModel):
     bot_key: Optional[str] = None
 
 
-async def _resolve_requested_key(provider: Optional[str], bot: Optional[str]) -> dict:
+async def _resolve_requested_key(provider: Optional[str], bot_key: str) -> dict:
+    """
+    Distribue UNE clé au bot authentifié par token.
+
+    Règles : provider canonique uniquement, capability explicite requise
+    (aucun repli automatique), providers financiers exclus, une seule clé
+    par réponse, chaque accès journalisé.
+    """
     provider_clean = (provider or "").strip().lower()
-    raw_bot = (bot or "").strip()
-    resolved_bot = manager._resolve_key(raw_bot) if raw_bot else ""
+    caps = await _bot_capabilities_canonical(bot_key)
 
     if provider_clean and provider_clean != "auto":
-        providers_to_try = _expand_provider_candidates(provider_clean)
+        canon = _canonical_provider(provider_clean)
+        if canon is None:
+            await db.log_key_access_db(bot_key, provider_clean, False, "provider inconnu")
+            raise HTTPException(400, f"Provider inconnu : '{provider_clean}'")
+        if canon == "hyperliquid":
+            await db.log_key_access_db(bot_key, canon, False, "provider financier exclu")
+            raise HTTPException(403, "Les providers financiers ne sont pas distribuables aux satellites")
+        if canon not in caps:
+            await db.log_key_access_db(bot_key, canon, False, "capability absente")
+            raise HTTPException(
+                403,
+                f"Le bot '{bot_key}' n'a pas la capability '{canon}'. "
+                f"Ajoute-la via POST /api/vault/capabilities.",
+            )
+        providers_to_try = [canon]
     else:
-        if resolved_bot:
-            caps = await db.get_bot_capabilities_db(resolved_bot)
-            providers_to_try = caps if caps else llm_manager.AUTO_PROVIDER_PRIORITY
-        else:
-            providers_to_try = llm_manager.AUTO_PROVIDER_PRIORITY
-
-    collected_keys: list[str] = []
-    seen_keys: set[str] = set()
-    matched_provider: Optional[str] = None
+        if not caps:
+            await db.log_key_access_db(bot_key, "auto", False, "aucune capability configurée")
+            raise HTTPException(
+                403,
+                f"Le bot '{bot_key}' n'a aucune capability configurée. "
+                f"Ajoute-en via POST /api/vault/capabilities.",
+            )
+        providers_to_try = [p for p in llm_manager.AUTO_PROVIDER_PRIORITY if p in caps]
+        providers_to_try += sorted(caps - set(providers_to_try))
 
     for prov in providers_to_try:
         prov_keys = await llm_manager.get_keys_for_provider(prov)
-        if prov_keys and matched_provider is None:
-            matched_provider = prov
-        for k in prov_keys:
-            if k not in seen_keys:
-                seen_keys.add(k)
-                collected_keys.append(k)
-
-    if collected_keys:
-        primary_key = collected_keys[0]
-        if resolved_bot:
-            await db.upsert_heartbeat_db(
-                resolved_bot,
-                status="OK",
-                summary=f"Clé(s) API fournie(s) ({matched_provider or provider_clean}, {len(collected_keys)} dispo)",
-                metrics={"provider": matched_provider or provider_clean, "keys_count": len(collected_keys)},
-            )
+        if not prov_keys:
+            continue
+        await db.log_key_access_db(bot_key, prov, True, "request-key")
+        await db.upsert_heartbeat_db(
+            bot_key,
+            status="OK",
+            summary=f"Clé API fournie ({prov})",
+            metrics={"provider": prov},
+        )
         return {
             "status": "ok",
-            "bot": resolved_bot or None,
-            "provider": matched_provider or provider_clean,
-            "key": primary_key,
-            "api_key": primary_key,
-            "keys": collected_keys,
-            "count": len(collected_keys),
+            "bot": bot_key,
+            "provider": prov,
+            "key": prov_keys[0],
+            "api_key": prov_keys[0],
         }
 
-    target_label = provider_clean or ", ".join(providers_to_try)
-    return {
-        "status": "error",
-        "message": f"Aucune clé disponible pour '{target_label}'.",
-    }
+    await db.log_key_access_db(bot_key, providers_to_try[0], False, "aucune clé disponible")
+    raise HTTPException(404, f"Aucune clé disponible pour '{', '.join(providers_to_try)}'.")
 
 
 @app.get("/api/bots/request-key")
@@ -911,11 +1032,13 @@ async def request_key_get(
     key_name: Optional[str] = Query(default=None),
     service: Optional[str] = Query(default=None),
     bot: Optional[str] = Query(default=None),
-    bot_key: Optional[str] = Query(default=None),
-    _=Depends(_verify_orchestrator_secret),
+    bot_key_param: Optional[str] = Query(default=None, alias="bot_key"),
+    bot_key: str = Depends(require_bot_token),
 ):
-    eff_provider = provider or key_name or service
-    return await _resolve_requested_key(eff_provider, bot or bot_key)
+    declared = bot or bot_key_param
+    if declared and manager._resolve_key(declared) != bot_key:
+        raise HTTPException(403, "Le bot déclaré ne correspond pas au token présenté")
+    return await _resolve_requested_key(provider or key_name or service, bot_key)
 
 
 @app.post("/api/bots/request-key")
@@ -925,8 +1048,8 @@ async def request_key_post(
     key_name: Optional[str] = Query(default=None),
     service: Optional[str] = Query(default=None),
     bot: Optional[str] = Query(default=None),
-    bot_key: Optional[str] = Query(default=None),
-    _=Depends(_verify_orchestrator_secret),
+    bot_key_param: Optional[str] = Query(default=None, alias="bot_key"),
+    bot_key: str = Depends(require_bot_token),
 ):
     eff_provider = (
         (body.provider if body and body.provider else None)
@@ -936,13 +1059,86 @@ async def request_key_post(
         or key_name
         or service
     )
-    eff_bot = (
+    declared = (
         (body.bot if body and body.bot else None)
         or (body.bot_key if body and body.bot_key else None)
         or bot
-        or bot_key
+        or bot_key_param
     )
-    return await _resolve_requested_key(eff_provider, eff_bot)
+    if declared and manager._resolve_key(declared) != bot_key:
+        raise HTTPException(403, "Le bot déclaré ne correspond pas au token présenté")
+    return await _resolve_requested_key(eff_provider, bot_key)
+
+
+# ─── Proxy LLM : brainbot appelle le fournisseur, le satellite ne voit
+# jamais la clé. Même règles que request-key (token par bot + capability).
+
+class LlmProxyBody(BaseModel):
+    prompt: str
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    system_prompt: Optional[str] = None
+
+
+@app.post("/api/llm/chat")
+async def llm_proxy_chat(
+    body: LlmProxyBody,
+    bot_key: str = Depends(require_bot_token),
+):
+    prompt = (body.prompt or "").strip()
+    if not prompt:
+        raise HTTPException(400, "Paramètre 'prompt' requis")
+    if len(prompt) > 8000:
+        raise HTTPException(400, "Prompt trop long (8000 caractères max)")
+    system_prompt = (body.system_prompt or "Tu es un assistant utile.").strip()[:2000]
+
+    caps = await _bot_capabilities_canonical(bot_key)
+    llm_caps = caps & (set(llm_manager.PROVIDER_URLS) | {"ollama"})
+    provider_clean = (body.provider or "").strip().lower()
+    if provider_clean and provider_clean != "auto":
+        canon = _canonical_provider(provider_clean)
+        if canon is None or canon not in llm_caps:
+            await db.log_key_access_db(bot_key, provider_clean, False, "proxy sans capability")
+            raise HTTPException(403, f"Le bot '{bot_key}' n'a pas accès au provider '{provider_clean}'")
+        candidates = [canon]
+    else:
+        if not llm_caps:
+            await db.log_key_access_db(bot_key, "auto", False, "proxy sans capability LLM")
+            raise HTTPException(403, f"Le bot '{bot_key}' n'a aucune capability LLM configurée")
+        candidates = [p for p in llm_manager.AUTO_PROVIDER_PRIORITY if p in llm_caps]
+        candidates += sorted(llm_caps - set(candidates))
+
+    last_provider = candidates[0]
+    for prov in candidates:
+        last_provider = prov
+        model = body.model or llm_manager.DEFAULT_MODELS.get(prov, "gpt-4o-mini")
+        try:
+            if prov == "ollama":
+                text = await asyncio.wait_for(
+                    llm_manager._call_ollama(prompt, body.model, system_prompt, None),
+                    timeout=60,
+                )
+            else:
+                keys = await llm_manager.get_keys_for_provider(prov)
+                if not keys:
+                    continue
+                text = await asyncio.wait_for(
+                    llm_manager._call_openai_format(prov, keys[0], prompt, model, system_prompt, None),
+                    timeout=60,
+                )
+        except Exception:
+            continue
+        await db.log_key_access_db(bot_key, prov, True, "proxy llm")
+        return {
+            "status": "ok",
+            "bot": bot_key,
+            "provider": prov,
+            "model": model,
+            "response": text,
+        }
+
+    await db.log_key_access_db(bot_key, last_provider, False, "proxy : fournisseurs en échec")
+    raise HTTPException(502, "Les fournisseurs LLM autorisés n'ont pas répondu")
 
 
 @app.post("/api/predictions")
