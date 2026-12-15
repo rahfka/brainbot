@@ -4930,5 +4930,59 @@
   refreshAllTelemetry(false);
   connectWebSockets();
 </script>
+<!-- Écran de connexion : sans session, l'app n'affiche que la vue publique
+     expurgée et le contrôle des bots est désactivé côté serveur. -->
+<div id="bb-login-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,16,.92);align-items:center;justify-content:center;padding:20px;box-sizing:border-box;">
+  <div style="background:#0b1220;border:1px solid #1e293b;border-radius:16px;padding:24px;max-width:360px;width:100%;color:#e2e8f0;font-family:system-ui,sans-serif;box-sizing:border-box;">
+    <div style="font-size:20px;font-weight:700;margin-bottom:6px;">BrainBot</div>
+    <div id="bb-login-subtitle" style="font-size:13px;color:#94a3b8;margin-bottom:16px;">Connecte-toi pour voir l'état complet et piloter tes bots.</div>
+    <input id="bb-login-token" type="password" placeholder="Token d'installation (première fois uniquement)" autocomplete="off" style="display:none;width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#e2e8f0;box-sizing:border-box;">
+    <input id="bb-login-password" type="password" placeholder="Mot de passe" autocomplete="current-password" style="width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#e2e8f0;box-sizing:border-box;">
+    <button id="bb-login-submit" style="width:100%;padding:11px;border-radius:8px;border:none;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer;">Se connecter</button>
+    <div id="bb-login-error" style="font-size:12px;color:#f87171;margin-top:10px;min-height:14px;"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var overlay = document.getElementById('bb-login-overlay');
+  var passwordInput = document.getElementById('bb-login-password');
+  var tokenInput = document.getElementById('bb-login-token');
+  var errorBox = document.getElementById('bb-login-error');
+  var subtitle = document.getElementById('bb-login-subtitle');
+  var setupMode = false;
+  function show() { overlay.style.display = 'flex'; passwordInput.focus(); }
+  fetch('/api/auth/status', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (st) {
+      if (st && st.authenticated) return;
+      if (st && !st.password_set) {
+        setupMode = true;
+        tokenInput.style.display = 'block';
+        subtitle.textContent = "Première installation : saisis le token d'installation (BRAINBOT_SETUP_TOKEN) et choisis un mot de passe.";
+        document.getElementById('bb-login-submit').textContent = 'Créer le mot de passe';
+      }
+      show();
+    })
+    .catch(function () { /* hors ligne : l'app reste en vue publique */ });
+  function submit() {
+    errorBox.textContent = '';
+    var pw = passwordInput.value || '';
+    if (!pw) { errorBox.textContent = 'Mot de passe requis.'; return; }
+    var url = setupMode ? '/api/auth/setup' : '/api/auth/login';
+    var headers = { 'Content-Type': 'application/json' };
+    if (setupMode) headers['X-Setup-Token'] = tokenInput.value || '';
+    fetch(url, { method: 'POST', credentials: 'same-origin', headers: headers, body: JSON.stringify({ password: pw }) })
+      .then(function (r) {
+        if (r.ok) { window.location.reload(); return; }
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          errorBox.textContent = (d && d.detail) ? d.detail : 'Échec de la connexion.';
+        });
+      })
+      .catch(function () { errorBox.textContent = 'Serveur injoignable.'; });
+  }
+  document.getElementById('bb-login-submit').addEventListener('click', submit);
+  passwordInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+})();
+</script>
 </body>
 </html>

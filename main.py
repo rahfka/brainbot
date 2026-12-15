@@ -19,7 +19,7 @@ import db
 import llm_manager
 import security
 from bots.crypto import router as crypto_router
-from bots.registry import manager
+from bots.registry import manager, redact_bot_state, redact_bots_state
 
 SESSION_COOKIE = "cerveau_session"
 ORCHESTRATOR_SECRET = (
@@ -324,6 +324,48 @@ async def require_auth(request: Request):
     except Exception:
         raise HTTPException(401, "Session invalide")
     return True
+
+
+def _session_ok(cookies: Any) -> bool:
+    try:
+        token = cookies.get(SESSION_COOKIE) if cookies else None
+    except Exception:
+        return False
+    if not token:
+        return False
+    try:
+        security.verify_session(token)
+        return True
+    except Exception:
+        return False
+
+
+async def _full_access(request: Request) -> bool:
+    """
+    Accès complet aux lectures sensibles : session du propriétaire, secret
+    orchestrateur en en-tête, ou token de bot valide. Sinon, les endpoints
+    de lecture renvoient la vue publique expurgée.
+    """
+    if _session_ok(request.cookies):
+        return True
+    provided = _extract_secret(
+        request.headers.get("authorization"),
+        request.headers.get("x-orchestrator-secret"),
+        request.headers.get("x-brain-token"),
+        request.headers.get("x-api-key"),
+    )
+    if provided and ORCHESTRATOR_SECRET and hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
+        return True
+    bot_token = (request.headers.get("x-bot-token") or "").strip()
+    if not bot_token and provided:
+        bot_token = provided
+    if bot_token and db.get_pool() is not None:
+        try:
+            if await db.get_bot_by_token_hash_db(_hash_bot_token(bot_token)):
+                return True
+        except Exception:
+            return False
+    return False
 
 
 @app.get("/")
@@ -727,7 +769,15 @@ async def revoke_bot_token(token_id: int, _=Depends(require_auth)):
 
 
 @app.get("/api/bots")
-async def list_bots():
+async def list_bots(request: Request):
+    if not await _full_access(request):
+        return {
+            "catalog": manager.bots_catalog,
+            "bots_state": redact_bots_state(manager.bots_state),
+            "last_balance": None,
+            "last_scan": None,
+            "redacted": True,
+        }
     enriched_state = {}
     stored = await _load_stored_bmed_predictions()
     for k, st in manager.bots_state.items():
@@ -759,8 +809,24 @@ async def list_bots():
 
 
 @app.get("/api/bots/telemetry")
-async def get_bots_telemetry():
+async def get_bots_telemetry(request: Request):
     heartbeats = await db.get_all_heartbeats_db()
+    if not await _full_access(request):
+        public_heartbeats = []
+        if isinstance(heartbeats, list):
+            for hb in heartbeats:
+                if isinstance(hb, dict):
+                    public_heartbeats.append({
+                        "bot_key": hb.get("bot_key"),
+                        "status": hb.get("status"),
+                        "last_ping": hb.get("last_ping"),
+                    })
+        return {
+            "heartbeats": public_heartbeats,
+            "bots_state": redact_bots_state(manager.bots_state),
+            "capabilities": {},
+            "redacted": True,
+        }
     caps = await db.get_all_bot_capabilities_db()
     return {
         "heartbeats": heartbeats,
@@ -770,9 +836,20 @@ async def get_bots_telemetry():
 
 
 @app.get("/api/bots/{bot_name}/detail")
-async def get_bot_detail(bot_name: str):
+async def get_bot_detail(bot_name: str, request: Request):
     key = manager._resolve_key(bot_name)
     spec = next((b for b in manager.bots_catalog if b["key"] == key), None)
+    if not await _full_access(request):
+        state = redact_bot_state(manager.bots_state.get(key) or {})
+        if not spec and not state:
+            raise HTTPException(404, "Bot introuvable")
+        return {
+            "key": key,
+            "catalog": spec or {},
+            "state": state,
+            "capabilities": [],
+            "redacted": True,
+        }
     state = dict(manager.bots_state.get(key) or {})
     if key == "bmed":
         existing_preds = _extract_predictions_list(state)
@@ -902,22 +979,81 @@ class AssistantPersoAskBody(BaseModel):
     history: Optional[list[dict[str, str]]] = None
 
 
+_ASSISTANT_RATE_LIMIT = 20
+_ASSISTANT_RATE_WINDOW_S = 60.0
+_ASSISTANT_RATE: dict[str, list[float]] = {}
+
+
+def _assistant_rate_ok(identity: str) -> bool:
+    now = time.monotonic()
+    hits = [t for t in _ASSISTANT_RATE.get(identity, []) if now - t < _ASSISTANT_RATE_WINDOW_S]
+    if len(hits) >= _ASSISTANT_RATE_LIMIT:
+        _ASSISTANT_RATE[identity] = hits
+        return False
+    hits.append(now)
+    _ASSISTANT_RATE[identity] = hits
+    return True
+
+
+async def require_assistant_access(request: Request) -> str:
+    """
+    Accès réservé au satellite Assistant-Perso (son token par bot) ou à la
+    session du propriétaire. Retourne l'identité pour le rate-limit.
+    """
+    if _session_ok(request.cookies):
+        return "session"
+    bot_token = (request.headers.get("x-bot-token") or "").strip()
+    if not bot_token:
+        auth = (request.headers.get("authorization") or "").strip()
+        bot_token = auth[7:].strip() if auth.lower().startswith("bearer ") else auth
+    if not bot_token:
+        raise HTTPException(401, "Token du bot assistant_perso requis")
+    if ORCHESTRATOR_SECRET and hmac.compare_digest(bot_token, ORCHESTRATOR_SECRET):
+        raise HTTPException(403, "Le secret partagé ne donne plus accès à cet endpoint : utilise le token du bot assistant_perso")
+    if db.get_pool() is None:
+        raise HTTPException(503, "Base de données indisponible")
+    bot_key = await db.get_bot_by_token_hash_db(_hash_bot_token(bot_token))
+    if bot_key != "assistant_perso":
+        raise HTTPException(403, "Cet endpoint est réservé au bot assistant_perso")
+    return "assistant_perso"
+
+
 @app.post("/api/assistant-perso/ask")
-async def assistant_perso_ask(body: AssistantPersoAskBody):
+async def assistant_perso_ask(
+    body: AssistantPersoAskBody,
+    request: Request,
+    identity: str = Depends(require_assistant_access),
+):
+    if not _assistant_rate_ok(identity):
+        raise HTTPException(429, "Trop de demandes, réessaie dans une minute")
+
     clean_prompt = (body.prompt or "").strip()
     if not clean_prompt:
         raise HTTPException(400, "Le champ 'prompt' est requis.")
+    if len(clean_prompt) > 4000:
+        raise HTTPException(400, "Question trop longue (4000 caractères max)")
+
+    history: list[dict[str, str]] = []
+    for item in (body.history or [])[-10:]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip()
+        content = str(item.get("content") or "").strip()[:2000]
+        if role in {"user", "assistant"} and content:
+            history.append({"role": role, "content": content})
 
     provider = (body.provider or "auto").strip().lower()
+    if provider != "auto" and provider not in llm_manager.PROVIDER_URLS and provider != "ollama":
+        provider = "auto"
+    # L'instruction système est fixée côté serveur : celle de l'appelant
+    # est ignorée pour empêcher le détournement en proxy LLM général.
     pedagogy_header = (
         "Tu es un professeur particulier bienveillant, rapide et clair pour un élève de 4ème (13 ans). "
         "Si la question est courte, incomplète ou comporte des fautes, déduis l'intention probable "
         "avec bon sens, explique étape par étape simplement, et propose une mini-vérification courte."
     )
-    custom_instr = (body.system_instruction or "").strip()
-    combined_instr = f"{pedagogy_header}\n{custom_instr}".strip() if custom_instr else pedagogy_header
 
-    full_prompt = f"{combined_instr}\n\nQuestion de l'élève :\n{clean_prompt}"
+    full_prompt = f"{pedagogy_header}\n\nQuestion de l'élève :\n{clean_prompt}"
 
     try:
         reply = await llm_manager.generate_response(
@@ -925,7 +1061,8 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
             provider=provider,
             context={"bot": "assistant_perso"},
             use_chat_history=False,
-            extra_messages=body.history,
+            extra_messages=history,
+            allow_actions=False,
         )
         asyncio.create_task(
             _ingest_bot_report(
@@ -954,7 +1091,7 @@ async def assistant_perso_ask(body: AssistantPersoAskBody):
                 },
             )
         )
-        raise HTTPException(500, str(e))
+        raise HTTPException(502, "Le service d'aide aux devoirs n'a pas pu répondre")
 
 
 class BotRequestKeyBody(BaseModel):
@@ -1186,7 +1323,9 @@ async def receive_bmed_predictions(
 
 
 @app.get("/api/predictions")
-async def get_bmed_predictions():
+async def get_bmed_predictions(request: Request):
+    if not await _full_access(request):
+        return {"predictions": [], "count": 0, "redacted": True}
     return await _load_stored_bmed_predictions()
 
 
@@ -1315,7 +1454,10 @@ async def delete_bot_memory(bot_name: str, _=Depends(require_auth)):
 
 
 async def _ws_handler(websocket: WebSocket):
-    await manager.connect(websocket)
+    # Le contrôle des bots exige la session du propriétaire. Sans session,
+    # la connexion reste en lecture seule avec la vue publique expurgée.
+    authenticated = _session_ok(websocket.cookies)
+    await manager.connect(websocket, authenticated=authenticated)
     try:
         while True:
             raw_text = await websocket.receive_text()
@@ -1324,6 +1466,8 @@ async def _ws_handler(websocket: WebSocket):
             except Exception:
                 continue
             if isinstance(msg, dict) and msg.get("type") == "brain_bot_control":
+                if not authenticated:
+                    continue
                 bot_key = str(msg.get("bot", "")).strip()
                 active = bool(msg.get("active", False))
                 if bot_key:

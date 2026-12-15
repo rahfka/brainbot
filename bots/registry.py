@@ -150,9 +150,47 @@ def extract_crypto_balance(payload: Any) -> float | None:
     return None
 
 
+# ─── Vue publique expurgée ──────────────────────────────────────────────────
+# Sans authentification, seuls l'identité et le statut grossier d'un bot
+# sont visibles : jamais les soldes, scans, payloads bruts, prédictions
+# ou rapports détaillés.
+
+_PUBLIC_STATE_FIELDS = ("key", "name", "role", "repo", "status", "active", "health")
+
+
+def redact_bot_state(state: Any) -> dict[str, Any]:
+    if not isinstance(state, dict):
+        return {}
+    return {k: state.get(k) for k in _PUBLIC_STATE_FIELDS if k in state}
+
+
+def redact_bots_state(bots_state: Any) -> dict[str, Any]:
+    if not isinstance(bots_state, dict):
+        return {}
+    return {k: redact_bot_state(v) for k, v in bots_state.items()}
+
+
+def redact_ws_message(message: dict) -> dict:
+    """Version publique d'un message WebSocket (aucune donnée sensible)."""
+    msg_type = message.get("type")
+    if msg_type == "bots_sync":
+        return {
+            "type": "bots_sync",
+            "catalog": message.get("catalog"),
+            "bots_state": redact_bots_state(message.get("bots_state")),
+            "redacted": True,
+        }
+    if msg_type == "brain_bot_control":
+        return {"type": "brain_bot_control", "bot": message.get("bot"), "active": message.get("active")}
+    if msg_type == "bot_command":
+        return {"type": "bot_command", "bot": message.get("bot")}
+    return {"type": msg_type or "update", "bot": message.get("bot")}
+
+
 class ConnectionManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
+        self._authenticated: dict[int, bool] = {}
         self.last_scan: dict[str, Any] | None = None
         self.last_balance: float | None = None
         self.pending_commands: dict[str, list[dict[str, Any]]] = {}
@@ -483,22 +521,35 @@ class ConnectionManager:
         self.bots_state[key] = state
         return {"key": key, **state}
 
-    async def connect(self, websocket: WebSocket):
+    async def connect(self, websocket: WebSocket, authenticated: bool = False):
         await websocket.accept()
         if websocket not in self.active_connections:
             self.active_connections.append(websocket)
+        self._authenticated[id(websocket)] = bool(authenticated)
         try:
-            await websocket.send_json(
-                {
-                    "type": "bots_sync",
-                    "catalog": self.bots_catalog,
-                    "bots_state": self.bots_state,
-                    "last_balance": self.last_balance,
-                    "last_scan": self.last_scan,
-                }
-            )
+            if authenticated:
+                await websocket.send_json(
+                    {
+                        "type": "bots_sync",
+                        "catalog": self.bots_catalog,
+                        "bots_state": self.bots_state,
+                        "last_balance": self.last_balance,
+                        "last_scan": self.last_scan,
+                    }
+                )
+            else:
+                await websocket.send_json(
+                    {
+                        "type": "bots_sync",
+                        "catalog": self.bots_catalog,
+                        "bots_state": redact_bots_state(self.bots_state),
+                        "redacted": True,
+                    }
+                )
         except Exception:
             pass
+        if not authenticated:
+            return
         if self.last_scan is not None:
             try:
                 scan_msg = dict(self.last_scan)
@@ -520,6 +571,7 @@ class ConnectionManager:
                 pass
 
     def disconnect(self, websocket: WebSocket):
+        self._authenticated.pop(id(websocket), None)
         if websocket in self.active_connections:
             self.active_connections.remove(websocket)
 
@@ -527,10 +579,12 @@ class ConnectionManager:
         if not self.active_connections:
             return
         targets = list(self.active_connections)
+        public_message = redact_ws_message(message)
 
         async def _send_one(ws: WebSocket) -> WebSocket | None:
             try:
-                await ws.send_json(message)
+                payload = message if self._authenticated.get(id(ws)) else public_message
+                await ws.send_json(payload)
                 return None
             except Exception:
                 return ws
