@@ -240,7 +240,14 @@ def _load_file_memories() -> str:
 
 
 def _extract_bot_live_url(bot_key: str, memoire_bots: str, memoire_fichiers: str) -> str | None:
-    """Cherche une URL HTTP/HTTPS associée à un bot dans sa mémoire ou les variables d'env."""
+    """
+    URL directe d'un satellite : variables d'environnement uniquement.
+
+    Le secret orchestrateur est envoyé à cette URL : elle ne doit jamais
+    venir de la mémoire des bots ni d'un texte produit par le LLM (chaîne
+    d'injection). Seul BOT_<BOT>_URL, défini par le propriétaire sur
+    Render, est accepté.
+    """
     safe_key = _as_text(bot_key).strip()
     if not safe_key:
         return None
@@ -249,13 +256,6 @@ def _extract_bot_live_url(bot_key: str, memoire_bots: str, memoire_fichiers: str
     if env_url.startswith(("http://", "https://")):
         return env_url
 
-    combined = f"{_as_text(memoire_fichiers)}\n{_as_text(memoire_bots)}"
-    if not combined.strip():
-        return None
-    pattern = rf"(?:{re.escape(safe_key)}|bot-actutv09|actutv)[^\n]{{0,120}}(https?://[^\s\)\]\">]+)"
-    m = re.search(pattern, combined, flags=re.IGNORECASE)
-    if m:
-        return _as_text(m.group(1)).rstrip(".,;")
     return None
 
 
@@ -276,8 +276,8 @@ async def fetch_live_bot_status(bot_key: str) -> dict[str, Any]:
     if not live_url:
         result["pull_status"] = "no_endpoint_configured"
         result["note"] = (
-            f"Aucune URL directe trouvée pour '{resolved}'. "
-            "Ajoute 'status_url: https://...' dans sa fiche mémoire pour un ping HTTP direct."
+            f"Aucune URL directe configurée pour '{resolved}'. "
+            f"Définis BOT_{resolved.upper()}_URL dans les variables d'environnement Render pour un ping HTTP direct."
         )
         return result
 
@@ -526,27 +526,54 @@ def _extract_and_strip_cmd_bot_tags(text: str) -> tuple[str, list[tuple[str, str
     return "".join(parts).strip(), commands
 
 
-async def _traiter_et_sauvegarder_memoire(reponse_ia: Any) -> str:
-    """Détecte [SAVE_BOT: ...] et [CMD_BOT: ...], exécute les actions et nettoie la réponse."""
+# Actions LLM : les analyses autonomes ne déclenchent jamais d'action.
+# En chat interactif (propriétaire authentifié), les commandes restent
+# bornées : bots connus uniquement, noms de commandes simples, et jamais
+# de commande LLM vers le bot financier (crypto) — celui-ci ne reçoit des
+# ordres que du dashboard authentifié.
+_LLM_COMMAND_NAME_RE = re.compile(r"^[a-z0-9_]{1,40}$")
+_LLM_FORBIDDEN_COMMAND_BOTS = {"crypto"}
+
+
+def _llm_command_allowed(bot_key: str, command_name: str) -> bool:
+    resolved = manager._resolve_key(_as_text(bot_key))
+    if resolved not in db.KNOWN_BOTS:
+        return False
+    if resolved in _LLM_FORBIDDEN_COMMAND_BOTS:
+        return False
+    return bool(_LLM_COMMAND_NAME_RE.match(_as_text(command_name).strip().lower()))
+
+
+async def _traiter_et_sauvegarder_memoire(reponse_ia: Any, allow_actions: bool = True) -> str:
+    """
+    Nettoie la réponse du LLM et, si allow_actions, exécute ses balises
+    [SAVE_BOT: ...] et [CMD_BOT: ...] dans les limites de la liste blanche.
+    Avec allow_actions=False (analyses autonomes), les balises sont
+    retirées sans aucun effet.
+    """
     clean_rep = _as_text(reponse_ia)
     if not clean_rep:
         return ""
 
     save_pattern = r"\[SAVE_BOT:\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\]"
-    for match in re.finditer(save_pattern, clean_rep, flags=re.DOTALL):
-        nom, role, details = (_as_text(g).strip() for g in match.groups())
-        if nom:
-            await db.upsert_bot_memory(nom, role, details)
+    if allow_actions:
+        for match in re.finditer(save_pattern, clean_rep, flags=re.DOTALL):
+            nom, role, details = (_as_text(g).strip() for g in match.groups())
+            if nom and manager._resolve_key(nom) in db.KNOWN_BOTS:
+                await db.upsert_bot_memory(manager._resolve_key(nom), role, details)
     clean_rep = re.sub(save_pattern, "", clean_rep, flags=re.DOTALL).strip()
 
     clean_rep, commands = _extract_and_strip_cmd_bot_tags(clean_rep)
-    for bot_key, command_name, params in commands:
-        cmd_obj = manager.enqueue_command(bot_key, command_name, params, source="cerveau_llm")
-        await manager.broadcast({
-            "type": "bot_command",
-            "bot": cmd_obj["bot"],
-            "command": cmd_obj,
-        })
+    if allow_actions:
+        for bot_key, command_name, params in commands:
+            if not _llm_command_allowed(bot_key, command_name):
+                continue
+            cmd_obj = manager.enqueue_command(bot_key, command_name, params, source="cerveau_llm")
+            await manager.broadcast({
+                "type": "bot_command",
+                "bot": cmd_obj["bot"],
+                "command": cmd_obj,
+            })
 
     return clean_rep
 
@@ -575,8 +602,12 @@ async def analyze_bot_event_autonomously(bot_key: str, payload: dict[str, Any]) 
         "bot_state": manager.bots_state.get(resolved, {}),
     }
     try:
+        # Analyse autonome : mode sans actions. Le payload satellite est
+        # une donnée non fiable ; il ne doit jamais déclencher de commande
+        # ni d'écriture mémoire via la sortie du LLM.
         verdict = await generate_response(
-            prompt, provider="auto", context=context, use_chat_history=False
+            prompt, provider="auto", context=context, use_chat_history=False,
+            allow_actions=False,
         )
         manager.record_brain_audit(resolved, verdict)
         return verdict
@@ -671,6 +702,7 @@ async def generate_response(
     use_chat_history: bool = True,
     direct_api_key: str | None = None,
     extra_messages: list[dict[str, str]] | None = None,
+    allow_actions: bool = True,
 ) -> str:
     clean_prompt = _as_text(prompt).strip()
     if not clean_prompt:
@@ -724,7 +756,7 @@ async def generate_response(
         search_matches = list(re.finditer(search_pattern, raw_rep, flags=re.IGNORECASE))
 
         if not read_matches and not fetch_matches and not search_matches:
-            final_clean = await _traiter_et_sauvegarder_memoire(raw_rep)
+            final_clean = await _traiter_et_sauvegarder_memoire(raw_rep, allow_actions=allow_actions)
             if use_chat_history and not extra_messages and final_clean:
                 await _record_turn_history(clean_prompt, final_clean)
             return final_clean
@@ -780,7 +812,7 @@ async def generate_response(
     cleaned_final = re.sub(read_pattern, "", final_raw, flags=re.IGNORECASE)
     cleaned_final = re.sub(fetch_pattern, "", cleaned_final, flags=re.IGNORECASE)
     cleaned_final = re.sub(search_pattern, "", cleaned_final, flags=re.IGNORECASE).strip()
-    final_clean = await _traiter_et_sauvegarder_memoire(cleaned_final)
+    final_clean = await _traiter_et_sauvegarder_memoire(cleaned_final, allow_actions=allow_actions)
 
     if use_chat_history and not extra_messages and final_clean:
         await _record_turn_history(clean_prompt, final_clean)
