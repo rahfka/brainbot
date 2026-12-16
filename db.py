@@ -17,7 +17,7 @@ SILENCE_THRESHOLDS_MIN: dict[str, int] = {
     "assistant_perso": 360,
 }
 
-KNOWN_BOTS: list[str] = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso"]
+KNOWN_BOTS: list[str] = ["crypto", "actu", "bmed", "nailsbypam", "assistant_perso", "amigo"]
 
 ENV_PROVIDER_PREFIXES: dict[str, tuple[str, ...]] = {
     "groq": ("GROQ_API_KEY", "GROQ_KEY"),
