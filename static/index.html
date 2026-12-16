@@ -493,6 +493,16 @@
   }
 
 
+
+  .crypto-v2-box { font-size: 0.92rem; line-height: 1.5; }
+  .crypto-v2-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .crypto-v2-k { opacity: 0.75; }
+  .crypto-v2-v { font-weight: 700; text-align: right; }
+  .crypto-v2-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 4px 0 8px; }
+  .crypto-v2-bar > div { height: 100%; background: #e0a83c; }
+  .crypto-journal-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 0.88rem; }
+  .crypto-journal-r.pos { color: #7ee2a8; font-weight: 700; }
+  .crypto-journal-r.neg { color: #ff9d9d; font-weight: 700; }
   .hud-alerts-box { display: flex; flex-direction: column; gap: 6px; }
   .hud-alert-line { font-size: 0.92rem; line-height: 1.4; padding: 8px 10px; border-radius: 8px; }
   .hud-alert-line.ok { color: #7ee2a8; background: rgba(46, 160, 90, 0.12); }
@@ -2492,8 +2502,8 @@
               <div class="grok-radar-side">
                 <div class="grok-node-box node-purple">
                   <div>🛡️</div>
-                  <div class="grok-node-title">HTF + ADX</div>
-                  <div class="grok-node-sub">FILTER ON</div>
+                  <div class="grok-node-title">1D · 4H · 15m</div>
+                  <div class="grok-node-sub">TENDANCE + TRAILING R</div>
                 </div>
               </div>
 
@@ -2556,17 +2566,34 @@
             <div class="risk-panel-grid">
               <div class="risk-box">
                 <span class="risk-box-lbl">Positions</span>
-                <span class="risk-box-val" id="risk-pos">0/2</span>
+                <span class="risk-box-val" id="risk-pos">0/1</span>
               </div>
               <div class="risk-box">
-                <span class="risk-box-lbl">Mise</span>
-                <span class="risk-box-val green" id="risk-stake">50$</span>
+                <span class="risk-box-lbl">Risque / trade</span>
+                <span class="risk-box-val green" id="risk-stake">0,5 %</span>
               </div>
               <div class="risk-box">
                 <span class="risk-box-lbl">PnL Jour</span>
                 <span class="risk-box-val" id="risk-pnl">+0.00$</span>
               </div>
             </div>
+          </div>
+
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span>POSITION &amp; LIMITES DU JOUR</span>
+              <span class="grok-pill-count" id="crypto-mode-pill">pro</span>
+            </div>
+            <div id="crypto-position-box" class="crypto-v2-box">En attente du prochain scan…</div>
+            <div id="crypto-limits-box" class="crypto-v2-box"></div>
+          </div>
+
+          <div class="grok-card">
+            <div class="grok-card-head">
+              <span>JOURNAL DES TRADES (R)</span>
+              <span class="grok-pill-count" id="crypto-journal-count">0</span>
+            </div>
+            <div id="crypto-journal-box" class="crypto-v2-box">Aucun trade journalisé pour le moment.</div>
           </div>
 
           <div class="grok-card">
@@ -4472,6 +4499,64 @@
     maxPositions: 2,
     stakeUsdc: 50
   };
+  let latestCryptoScan = null;
+
+  function renderCryptoV2() {
+    const posBox = document.getElementById('crypto-position-box');
+    const limBox = document.getElementById('crypto-limits-box');
+    const jBox = document.getElementById('crypto-journal-box');
+    const jCount = document.getElementById('crypto-journal-count');
+    const modePill = document.getElementById('crypto-mode-pill');
+    if (!posBox || !latestCryptoScan) return;
+    const ds = latestCryptoScan.daily_state || {};
+    const meta = ds.active_position_meta || {};
+    const symbols = Object.keys(meta);
+    if (modePill) modePill.textContent = ds.copy_trading_enabled ? 'copy + pro' : 'pro seul';
+
+    if (symbols.length) {
+      const sym = symbols[0];
+      const m = meta[sym] || {};
+      const sl = Number(m.last_synced_sl || m.initial_sl_price || 0);
+      const tp = Number(m.tp_price || 0);
+      const peakR = Number(m.pro_peak_r || 0);
+      posBox.innerHTML = `
+        <div class="crypto-v2-row"><span class="crypto-v2-k">${escapeText(sym)} ${escapeText(String(m.side || '').toUpperCase())}</span><span class="crypto-v2-v">${escapeText(m.source === 'copy' ? 'copie' : 'pro')}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Entrée</span><span class="crypto-v2-v">${Number(m.entry_price || 0).toLocaleString('fr-FR')}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Stop</span><span class="crypto-v2-v">${sl ? sl.toLocaleString('fr-FR') : '—'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Objectif</span><span class="crypto-v2-v">${tp ? tp.toLocaleString('fr-FR') : 'trailing'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Pic atteint</span><span class="crypto-v2-v">${peakR ? '+' + peakR.toFixed(2) + 'R' : '—'}</span></div>`;
+    } else {
+      posBox.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Aucune position ouverte</span><span class="crypto-v2-v">en attente de signal</span></div>';
+    }
+
+    const startEq = Number(ds.daily_start_equity || 0);
+    const pnl = Number(ds.daily_realized_pnl_usdc ?? latestCryptoScan.daily_pnl ?? 0);
+    const limitUsdc = startEq > 0 ? startEq * 0.03 : 0;
+    const usedPct = limitUsdc > 0 && pnl < 0 ? Math.min(100, Math.abs(pnl) / limitUsdc * 100) : 0;
+    limBox.innerHTML = `
+      <div class="crypto-v2-row"><span class="crypto-v2-k">PnL du jour</span><span class="crypto-v2-v">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} USDC</span></div>
+      ${limitUsdc > 0 ? `<div class="crypto-v2-row"><span class="crypto-v2-k">Limite perte jour (-3 %)</span><span class="crypto-v2-v">-${limitUsdc.toFixed(2)} USDC</span></div><div class="crypto-v2-bar"><div style="width:${usedPct.toFixed(0)}%"></div></div>` : ''}
+      <div class="crypto-v2-row"><span class="crypto-v2-k">Trades aujourd’hui</span><span class="crypto-v2-v">${Number(ds.daily_trades || 0)}</span></div>
+      <div class="crypto-v2-row"><span class="crypto-v2-k">Pertes consécutives</span><span class="crypto-v2-v">${Number(ds.consecutive_losses || 0)} / 3</span></div>`;
+
+    const journal = Array.isArray(latestCryptoScan.trade_journal_recent) ? latestCryptoScan.trade_journal_recent : [];
+    if (jCount) jCount.textContent = `${journal.length}`;
+    if (!journal.length) {
+      jBox.innerHTML = 'Aucun trade journalisé pour le moment.';
+    } else {
+      const rs = journal.map(j => Number(j.r_multiple || 0));
+      const expectancy = rs.reduce((a, b) => a + b, 0) / rs.length;
+      const wins = journal.filter(j => Number(j.net_usdc || 0) > 0).length;
+      const rows = [...journal].reverse().map(j => {
+        const d = j.ts ? new Date(Number(j.ts) * 1000) : null;
+        const when = d ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+        const r = Number(j.r_multiple || 0);
+        return `<div class="crypto-journal-row"><span>${escapeText(when)} · ${escapeText(j.symbol || '')} ${escapeText(String(j.side || '').toUpperCase())}</span><span class="crypto-journal-r ${r >= 0 ? 'pos' : 'neg'}">${r >= 0 ? '+' : ''}${r.toFixed(2)}R</span><span>${escapeText(j.exit_reason || '')}</span></div>`;
+      }).join('');
+      jBox.innerHTML = `<div class="crypto-v2-row"><span class="crypto-v2-k">Expectancy (${journal.length} trades)</span><span class="crypto-v2-v">${expectancy >= 0 ? '+' : ''}${expectancy.toFixed(2)}R · ${wins} gagnant(s)</span></div>` + rows;
+    }
+  }
+
   let latestRiskState = {
     openPositions: 0,
     maxPositions: 2,
@@ -4706,7 +4791,7 @@
     if (!box) return;
 
     const pairs = Array.from(TRACKED_PAIRS);
-    const maxPosDisplay = Math.max(2, Number(latestRiskState.maxPositions || 2));
+    const maxPosDisplay = Math.max(1, Number(latestRiskState.maxPositions || 1));
     const pairLabel = pairs.length > 1 ? `${pairs.length} paires` : '1 paire';
     if (headerLine) {
       headerLine.textContent = `BrainBotCrypto · Hyperliquid · ${latestScanHeader.timeStr} · ${pairLabel} · Pos ${latestRiskState.openPositions}/${maxPosDisplay}`;
@@ -4759,9 +4844,9 @@
     const eqLine = document.getElementById('eq-line');
     const eqArea = document.getElementById('eq-area');
 
-    const maxPosDisplay = Math.max(2, Number(latestRiskState.maxPositions || 2));
+    const maxPosDisplay = Math.max(1, Number(latestRiskState.maxPositions || 1));
     if (posEl) posEl.textContent = `${latestRiskState.openPositions}/${maxPosDisplay}`;
-    if (stakeEl) stakeEl.textContent = `${latestRiskState.stakeUsdc}$`;
+    if (stakeEl) stakeEl.textContent = latestCryptoScan && latestCryptoScan.daily_state && !latestCryptoScan.daily_state.copy_trading_enabled ? '0,5 %' : '1 %';
     if (pnlEl) {
       const p = Number(latestRiskState.dailyPnl || 0);
       pnlEl.textContent = `${p >= 0 ? '+' : ''}${p.toFixed(2)}$`;
@@ -4876,6 +4961,10 @@
       if (sVal) lastUpdatedSignal = String(sVal);
     }
 
+    if (data.daily_state || data.trade_journal_recent) {
+      latestCryptoScan = data;
+      renderCryptoV2();
+    }
     const balCandidate = data.balance ?? data.free_usdc ?? data.equity ?? det.balance ?? det.free_usdc ?? det.equity;
     if (balCandidate !== undefined && balCandidate !== null && !isNaN(parseFloat(balCandidate))) {
       updateBalanceDisplay(parseFloat(balCandidate));
@@ -4898,7 +4987,7 @@
     if (posCand !== undefined) latestRiskState.openPositions = Number(posCand) || 0;
     if (maxPosCand !== undefined) {
       const parsedMax = Number(maxPosCand) || 2;
-      latestRiskState.maxPositions = Math.max(2, parsedMax);
+      latestRiskState.maxPositions = Math.max(1, parsedMax);
     }
     if (stakeCand !== undefined) latestRiskState.stakeUsdc = Number(stakeCand) || 50;
     if (pnlCand !== undefined) latestRiskState.dailyPnl = Number(pnlCand) || 0;
