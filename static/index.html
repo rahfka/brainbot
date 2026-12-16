@@ -3654,9 +3654,20 @@
       return sessions > 0 ? `${sessions} session(s) de devoirs aujourd'hui` : 'Aucune session aujourd’hui';
     }
     if (key === 'nailsbypam') {
-      const rdv = numOrNull(det.appointments_today ?? det.rdv_today ?? lp.appointments_today);
-      if (rdv !== null) return `${rdv} rendez-vous aujourd'hui`;
+      const snap = det.snapshot || {};
+      const rdv = numOrNull(snap.appointments_today ?? det.appointments_today);
+      if (rdv !== null) {
+        const nxt = snap.next_appointment;
+        return `${rdv} RDV aujourd'hui${nxt ? ` · prochain ${nxt.start}` : ''}`;
+      }
       return 'Prise de rendez-vous active';
+    }
+    if (key === 'amigo') {
+      if (amigoSummaryCache && amigoSummaryCache.collecte) {
+        return `${amigoSummaryCache.collecte.nb_tirages} tirages mesurés · hasard équitable`;
+      }
+      fetchAmigoSummary().then(() => renderHudHome());
+      return 'Mesure des tirages Amigo';
     }
     return '';
   }
@@ -4167,8 +4178,73 @@
         <div class="crypto-v2-row"><span class="crypto-v2-k">Site</span><span class="crypto-v2-v">${escapeText(latestPayload.status === 'error' ? 'en erreur — voir rapport' : 'OK')}</span></div>`;
       return;
     }
+    if (botKey === 'nailsbypam') {
+      if (title) title.textContent = 'RENDEZ-VOUS';
+      const snap = det.snapshot || {};
+      const nxt = snap.next_appointment;
+      box.innerHTML = `
+        <div class="crypto-v2-row"><span class="crypto-v2-k">RDV aujourd’hui</span><span class="crypto-v2-v">${snap.appointments_today !== undefined ? snap.appointments_today : '—'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Prochain RDV</span><span class="crypto-v2-v">${nxt ? escapeText(`${nxt.date} à ${nxt.start} · ${nxt.service || ''}`) : 'aucun à venir'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">CA du jour</span><span class="crypto-v2-v">${snap.ca_today_eur !== undefined ? snap.ca_today_eur + ' €' : '—'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">CA du mois</span><span class="crypto-v2-v">${snap.ca_month_eur !== undefined ? snap.ca_month_eur + ' €' : '—'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Application</span><span class="crypto-v2-v">${escapeText(latestPayload.status === 'error' ? 'en erreur — voir rapport' : 'en ligne')}</span></div>`;
+      return;
+    }
+    if (botKey === 'assistant_perso') {
+      if (title) title.textContent = 'SESSIONS DE DEVOIRS';
+      const hist = Array.isArray(info.history) ? info.history : [];
+      const now = Date.now();
+      const dayMs = 86400000;
+      const tsOf = h => Date.parse(h.timestamp || '') || 0;
+      const sessions = hist.filter(h => h.type === 'homework_help' || h.status === 'ok');
+      const today = sessions.filter(h => now - tsOf(h) < dayMs).length;
+      const week = sessions.filter(h => now - tsOf(h) < 7 * dayMs).length;
+      const errors = hist.filter(h => h.status === 'error' || h.type === 'error').length;
+      const providers = {};
+      sessions.forEach(h => {
+        const p = (h.details && h.details.provider) || h.provider || '';
+        if (p) providers[p] = (providers[p] || 0) + 1;
+      });
+      const provTxt = Object.entries(providers).map(([p, n]) => `${p} ×${n}`).join(' · ') || '—';
+      box.innerHTML = `
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Sessions (24 h)</span><span class="crypto-v2-v">${today}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Sessions (7 jours)</span><span class="crypto-v2-v">${week}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Fournisseurs utilisés</span><span class="crypto-v2-v">${escapeText(provTxt)}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Erreurs signalées</span><span class="crypto-v2-v">${errors}</span></div>`;
+      return;
+    }
+    if (botKey === 'amigo') {
+      if (title) title.textContent = 'MESURE DES TIRAGES';
+      box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Chargement du résumé…</span></div>';
+      fetchAmigoSummary().then(sum => {
+        if (!sum) { box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Résumé</span><span class="crypto-v2-v">indisponible</span></div>'; return; }
+        const c = sum.collecte || {};
+        const s = sum.stats || {};
+        const pTxt = v => (v === undefined || v === null) ? '—' : (v >= 0.05 ? 'compatible hasard' : 'écart détecté');
+        const sims = sum.simulation_papier || {};
+        const best = Object.entries(sims).filter(([, r]) => r && r.tirages_joues).sort((a, b) => (b[1].roi || 0) - (a[1].roi || 0))[0];
+        box.innerHTML = `
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Tirages mesurés</span><span class="crypto-v2-v">${c.nb_tirages ?? s.nb_tirages ?? '—'}</span></div>
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Dernier jour collecté</span><span class="crypto-v2-v">${escapeText(c.dernier_jour || '—')} (${c.tirages_dernier_jour ?? '—'} tirages)</span></div>
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Uniformité des numéros</span><span class="crypto-v2-v">${pTxt(s.chi2_uniformite && s.chi2_uniformite.p)}</span></div>
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Meilleure stratégie papier</span><span class="crypto-v2-v">${best ? escapeText(`${best[0]} · ROI ${(best[1].roi * 100).toFixed(1)} %`) : '—'}</span></div>
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Verdict</span><span class="crypto-v2-v">hasard équitable — pas un revenu</span></div>`;
+      });
+      return;
+    }
     if (title) title.textContent = 'MESURE';
-    box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Vue métier dédiée</span><span class="crypto-v2-v">à venir (PR D)</span></div>';
+    box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Vue métier dédiée</span><span class="crypto-v2-v">à venir</span></div>';
+  }
+
+  let amigoSummaryCache = null;
+  async function fetchAmigoSummary() {
+    if (amigoSummaryCache) return amigoSummaryCache;
+    try {
+      const r = await fetch('https://raw.githubusercontent.com/rahfka/bot-amigo/main/data/summary.json', { cache: 'no-store' });
+      if (!r.ok) return null;
+      amigoSummaryCache = await r.json();
+      return amigoSummaryCache;
+    } catch (_) { return null; }
   }
 
   function renderPlanetPage(botKey) {
