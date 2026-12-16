@@ -11,7 +11,8 @@ DB = (ROOT / "db.py").read_text(encoding="utf-8")
 def test_amigo_au_catalogue():
     assert '"key": "amigo"' in REGISTRY
     assert '"bot-amigo": "amigo"' in REGISTRY
-    assert '"amigo"' in DB.split("KNOWN_BOTS")[1].split("]")[0]
+    known_line = next(l for l in DB.splitlines() if l.startswith("KNOWN_BOTS"))
+    assert '"amigo"' in known_line
 
 
 def test_vues_metier():
