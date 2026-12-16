@@ -88,6 +88,22 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "view": "planet",
         "features": ["raw_state", "health", "resources", "homework"],
     },
+    {
+        "key": "amigo",
+        "name": "Amigo",
+        "role": "Mesure des tirages FDJ Amigo (papier uniquement)",
+        "repo": "rahfka/bot-amigo",
+        "status": "en attente",
+        "active": False,
+        "accent": "#facc15",
+        "halo_color": 0xFACC15,
+        "orbit_speed": 0.12,
+        "spin_speed": 0.95,
+        "size": 0.66,
+        "texture": "https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg",
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "draws"],
+    },
 ]
 
 INACTIVE_STATUSES = {
@@ -98,6 +114,8 @@ INACTIVE_STATUSES = {
 }
 
 BOT_ALIASES: dict[str, str] = {
+    "bot-amigo": "amigo",
+    "amigo-mesure": "amigo",
     "assistantperso": "assistant_perso",
     "assistant-perso": "assistant_perso",
     "assistant perso": "assistant_perso",
