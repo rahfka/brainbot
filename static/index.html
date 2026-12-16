@@ -2680,6 +2680,14 @@
         <div class="grok-col">
           <div class="grok-card">
             <div class="grok-card-head">
+              <span id="planet-metier-title">MESURE</span>
+              <span class="grok-pill-count">métier</span>
+            </div>
+            <div id="planet-metier-box" class="crypto-v2-box"></div>
+          </div>
+
+          <div class="grok-card">
+            <div class="grok-card-head">
               <span>SANTÉ &amp; RESSOURCES</span>
               <span class="grok-pill-count" id="planet-res-badge">CHECK</span>
             </div>
@@ -3665,6 +3673,20 @@
         alerts.push({ level: 'err', text: `${name} : ${(lp.message || lp.summary || st.health || 'état anormal signalé')}` });
         return;
       }
+      if (key === 'crypto') {
+        const ds = lp.daily_state || (lp.details && lp.details.daily_state) || null;
+        if (ds) {
+          const consec = Number(ds.consecutive_losses || 0);
+          const pnl = Number(ds.daily_realized_pnl_usdc || 0);
+          const startEq = Number(ds.daily_start_equity || 0);
+          const limit = startEq > 0 ? startEq * 0.03 : 0;
+          if (consec >= 3 || (limit > 0 && pnl <= -limit)) {
+            alerts.push({ level: 'warn', text: `${name} : limites du jour atteintes (perte ${pnl.toFixed(2)} USDC, ${consec} pertes consécutives) — bot en pause jusqu'au prochain jour UTC` });
+          } else if (limit > 0 && pnl <= -limit * 0.8) {
+            alerts.push({ level: 'warn', text: `${name} : perte du jour proche de la limite (${pnl.toFixed(2)} / -${limit.toFixed(2)} USDC)` });
+          }
+        }
+      }
       const ts = botLastSignalTs(st);
       if (key === 'crypto' && ts && now - ts > 10 * 60000) {
         alerts.push({ level: 'warn', text: `${name} : aucun scan depuis ${formatAgo(ts)} (scan attendu toutes les 30 s)` });
@@ -4108,6 +4130,47 @@
     }
   }
 
+
+  function renderPlanetMetier(botKey, info, latestPayload) {
+    const box = document.getElementById('planet-metier-box');
+    const title = document.getElementById('planet-metier-title');
+    if (!box) return;
+    const det = (latestPayload && latestPayload.details) || {};
+    if (botKey === 'bmed') {
+      if (title) title.textContent = 'MESURE DES PRONOSTICS';
+      const m = det.metrics;
+      if (!m) {
+        box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Métriques</span><span class="crypto-v2-v">en attente du prochain rapport</span></div>';
+        return;
+      }
+      const sh = m.shadow;
+      const shPct = sh ? Math.min(100, sh.n / (sh.target || 200) * 100) : 0;
+      box.innerHTML = `
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Pronostics réglés</span><span class="crypto-v2-v">${Number(m.settled || 0)}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Réussite</span><span class="crypto-v2-v">${m.hit_rate !== null && m.hit_rate !== undefined ? Math.round(m.hit_rate * 100) + ' %' : '—'}</span></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Brier (plus bas = mieux)</span><span class="crypto-v2-v">${m.brier !== null && m.brier !== undefined ? Number(m.brier).toFixed(3) : '—'}</span></div>
+        ${sh ? `<div class="crypto-v2-row"><span class="crypto-v2-k">Shadow tennis</span><span class="crypto-v2-v">${sh.n} / ${sh.target || 200} matchs</span></div><div class="crypto-v2-bar"><div style="width:${shPct.toFixed(0)}%"></div></div>
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Brier shadow vs v1</span><span class="crypto-v2-v">${Number(sh.brier).toFixed(3)} vs ${Number(sh.v1_brier_same_subset).toFixed(3)} (${Number(sh.brier_improvement_vs_v1) >= 0 ? '+' : ''}${Number(sh.brier_improvement_vs_v1).toFixed(3)})</span></div>` : '<div class="crypto-v2-row"><span class="crypto-v2-k">Shadow tennis</span><span class="crypto-v2-v">aucun match réglé couvert</span></div>'}`;
+      return;
+    }
+    if (botKey === 'actu') {
+      if (title) title.textContent = 'PUBLICATIONS DU JOUR';
+      const q = det.quotas;
+      const arts = Array.isArray(info.articles) ? info.articles : [];
+      const last = arts[0] || null;
+      const bar = (done, target) => `<div class="crypto-v2-bar"><div style="width:${Math.min(100, target ? done / target * 100 : 0).toFixed(0)}%"></div></div>`;
+      box.innerHTML = `
+        ${q ? `<div class="crypto-v2-row"><span class="crypto-v2-k">Monde</span><span class="crypto-v2-v">${q.monde.done} / ${q.monde.target}</span></div>${bar(q.monde.done, q.monde.target)}
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Local (Ariège / Midi-Pyrénées)</span><span class="crypto-v2-v">${q.local.done} / ${q.local.target}</span></div>${bar(q.local.done, q.local.target)}
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Faits divers</span><span class="crypto-v2-v">${q.faits_divers}</span></div>` : '<div class="crypto-v2-row"><span class="crypto-v2-k">Quotas</span><span class="crypto-v2-v">en attente du prochain rapport</span></div>'}
+        ${last ? `<div class="crypto-v2-row"><span class="crypto-v2-k">Dernier article</span><span class="crypto-v2-v">${escapeText(String(last.title || '').slice(0, 70))}</span></div>` : ''}
+        <div class="crypto-v2-row"><span class="crypto-v2-k">Site</span><span class="crypto-v2-v">${escapeText(latestPayload.status === 'error' ? 'en erreur — voir rapport' : 'OK')}</span></div>`;
+      return;
+    }
+    if (title) title.textContent = 'MESURE';
+    box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Vue métier dédiée</span><span class="crypto-v2-v">à venir (PR D)</span></div>';
+  }
+
   function renderPlanetPage(botKey) {
     const info = brainBotState[botKey] || {
       key: botKey,
@@ -4207,6 +4270,8 @@
       resHtml += `<div class="feed-item-meta" style="margin-top:8px;">Mode événementiel : pas de ping continu nécessaire.</div>`;
     }
     resContainer.innerHTML = resHtml;
+
+    renderPlanetMetier(botKey, info, latestPayload);
 
     const feedTitleEl = document.getElementById('planet-feed-title');
     const feedCountEl = document.getElementById('planet-feed-count');
