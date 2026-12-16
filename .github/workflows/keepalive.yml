@@ -1,0 +1,21 @@
+name: Keep-alive des services Render
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Réveiller les services
+        run: |
+          for url in \
+            "https://assistant-perso-5u2m.onrender.com/health" \
+            "https://nailsbypam-w5yg.onrender.com/healthz" \
+            "https://brainbot-4wcm.onrender.com/api/bots" \
+          ; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$url" || echo "000")
+            echo "$url -> $code"
+          done
