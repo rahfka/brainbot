@@ -5000,6 +5000,19 @@
       `;
     }).join('');
 
+    // Évaluations pro (stratégie v2) : biais 1D et raisons de refus par
+    // paire, envoyées par le bot (pro_eval). Sans elles, un blocage pro
+    // est invisible dans l'interface (constaté le 2026-12-17).
+    const proEval = (latestCryptoScan && latestCryptoScan.pro_eval) || {};
+    const proLines = Object.entries(proEval).map(([sym, ev]) => {
+      const biasTxt = ev && ev.bias ? String(ev.bias).toUpperCase() : 'NEUTRE';
+      const sideTxt = ev && ev.side ? `SIGNAL ${String(ev.side).toUpperCase()}` : 'pas de signal';
+      const blocked = (ev && Array.isArray(ev.blocked_by) && ev.blocked_by.length)
+        ? ev.blocked_by.join(' ; ')
+        : 'toutes conditions remplies';
+      return `<div class="report-pair-line ${ev && ev.side ? 'line-signal' : 'line-wait'}"><strong>PRO ${escapeText(sym)}</strong> <span class="muted">· biais 1D ${escapeText(biasTxt)} · ${escapeText(sideTxt)} — ${escapeText(blocked)}</span></div>`;
+    }).join('');
+
     box.innerHTML = `
       <div class="report-scan-block">
         <div class="report-scan-head">
@@ -5007,6 +5020,7 @@
           <span>${escapeText(currentlyScannedPairKey)}</span>
         </div>
         ${linesHtml}
+        ${proLines}
       </div>
     `;
   }
