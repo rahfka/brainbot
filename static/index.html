@@ -2255,6 +2255,25 @@
   .report-pair-line span.muted { color: var(--grok-muted); }
   .report-pair-line span.ok-tag { color: var(--grok-green-bright); font-weight: 800; text-shadow: 0 0 8px rgba(0, 255, 136, 0.35); }
   .report-pair-line span.warn-tag { color: #fde047; font-weight: 800; }
+
+  .amigo-verdict { text-align: center; font-weight: 700; letter-spacing: .04em; padding: 8px 6px; margin-bottom: 10px; border: 1px solid rgba(255,196,64,.45); border-radius: 10px; color: #ffd166; background: rgba(255,196,64,.08); }
+  .amigo-stats { display: flex; gap: 8px; margin-bottom: 12px; }
+  .amigo-stat { flex: 1; text-align: center; padding: 8px 4px; border: 1px solid rgba(120,200,255,.18); border-radius: 10px; background: rgba(20,40,70,.35); }
+  .amigo-stat-v { display: block; font-size: 1.05rem; font-weight: 700; color: #eaf6ff; }
+  .amigo-stat-k { display: block; font-size: .68rem; opacity: .75; margin-top: 2px; }
+  .amigo-section { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; margin: 12px 0 6px; }
+  .amigo-fresh { text-transform: none; letter-spacing: 0; opacity: .65; font-size: .68rem; }
+  .amigo-balls { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .amigo-ball { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-size: .78rem; font-weight: 700; color: #0b1626; }
+  .amigo-ball-bleu { background: radial-gradient(circle at 32% 30%, #bfe3ff, #4da3ff 70%); }
+  .amigo-ball-jaune { background: radial-gradient(circle at 32% 30%, #fff3b0, #ffd60a 70%); }
+  .amigo-ball-papier { background: radial-gradient(circle at 32% 30%, #e8f4ff, #9db8d2 70%); width: 26px; height: 26px; font-size: .7rem; }
+  .amigo-sep { opacity: .6; font-weight: 700; margin: 0 2px; }
+  .amigo-strat { padding: 7px 8px; margin-bottom: 6px; border: 1px solid rgba(120,200,255,.12); border-radius: 10px; background: rgba(16,32,56,.35); }
+  .amigo-strat-head { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .amigo-strat-name { font-weight: 700; font-size: .8rem; }
+  .amigo-strat-net { font-size: .78rem; color: #ff9d9d; }
+  .amigo-warn { margin-top: 10px; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,120,120,.35); background: rgba(255,120,120,.07); font-size: .75rem; text-align: center; }
 </style>
 </head>
 <body>
@@ -4247,21 +4266,24 @@
         const sims = sum.simulation_papier || {};
         const best = Object.entries(sims).filter(([, r]) => r && r.tirages_joues).sort((a, b) => (b[1].roi || 0) - (a[1].roi || 0))[0];
         const dt = sum.dernier_tirage || null;
-        const dtTxt = dt ? `${escapeText(dt.date || '')} n°${dt.numero ?? '—'} · bleus ${(dt.bleus || []).join('-')} · jaunes ${(dt.jaunes || []).join('-')}` : '—';
+        const ball = (n, cls) => `<span class="amigo-ball ${cls}">${escapeText(String(n))}</span>`;
+        const balls = (arr, cls) => (Array.isArray(arr) ? arr.map(n => ball(n, cls)).join('') : '—');
         const choix = sum.choix_papier || {};
         const choixRows = Object.entries(choix).map(([nom, ch]) => {
-          const grille = Array.isArray(ch.grille) ? ch.grille.join(' · ') : '—';
-          const net = (ch.net_papier_eur === null || ch.net_papier_eur === undefined) ? '—' : `${ch.net_papier_eur >= 0 ? '+' : ''}${Number(ch.net_papier_eur).toFixed(0)} € papier`;
-          return `<div class="crypto-v2-row"><span class="crypto-v2-k">${escapeText(nom)}</span><span class="crypto-v2-v">${escapeText(grille)} <span class="muted">(${escapeText(net)})</span></span></div>`;
+          const net = (ch.net_papier_eur === null || ch.net_papier_eur === undefined) ? '—' : `${ch.net_papier_eur >= 0 ? '+' : ''}${Number(ch.net_papier_eur).toFixed(0)} €`;
+          const roi = (ch.roi === null || ch.roi === undefined) ? '' : ` · ROI ${(ch.roi * 100).toFixed(0)} %`;
+          return `<div class="amigo-strat"><div class="amigo-strat-head"><span class="amigo-strat-name">${escapeText(nom)}</span><span class="amigo-strat-net">${escapeText(net)}${escapeText(roi)}</span></div><div class="amigo-balls">${balls(ch.grille, 'amigo-ball-papier')}</div></div>`;
         }).join('');
+        const fraicheur = dt ? `grilles calculées après le tirage n°${dt.numero ?? '—'} du ${escapeText(dt.date || '')}` : '';
         box.innerHTML = `
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Tirages mesurés</span><span class="crypto-v2-v">${c.nb_tirages ?? s.nb_tirages ?? '—'}</span></div>
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Dernier jour collecté</span><span class="crypto-v2-v">${escapeText(c.dernier_jour || '—')} (${c.tirages_dernier_jour ?? '—'} tirages)</span></div>
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Dernier tirage</span><span class="crypto-v2-v">${dtTxt}</span></div>
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Uniformité des numéros</span><span class="crypto-v2-v">${pTxt(s.chi2_uniformite && s.chi2_uniformite.p)}</span></div>
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Meilleure stratégie papier</span><span class="crypto-v2-v">${best ? escapeText(`${best[0]} · ROI ${(best[1].roi * 100).toFixed(1)} %`) : '—'}</span></div>
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Verdict</span><span class="crypto-v2-v">hasard équitable — pas un revenu</span></div>
-          ${choixRows ? `<div class="crypto-v2-row"><span class="crypto-v2-k">CHOIX PAPIER (MESURE)</span><span class="crypto-v2-v">grilles fictives du prochain tirage</span></div>${choixRows}<div class="crypto-v2-row"><span class="crypto-v2-k">⚠ Espérance</span><span class="crypto-v2-v">−0,66 € par ticket de 2 €, quelle que soit la grille — ne pas jouer</span></div>` : ''}`;
+          <div class="amigo-verdict">Hasard équitable — pas un revenu</div>
+          <div class="amigo-stats">
+            <div class="amigo-stat"><span class="amigo-stat-v">${c.nb_tirages ?? s.nb_tirages ?? '—'}</span><span class="amigo-stat-k">tirages mesurés</span></div>
+            <div class="amigo-stat"><span class="amigo-stat-v">${c.tirages_dernier_jour ?? '—'}</span><span class="amigo-stat-k">tirages le ${escapeText(c.dernier_jour || '—')}</span></div>
+            <div class="amigo-stat"><span class="amigo-stat-v">${pTxt(s.chi2_uniformite && s.chi2_uniformite.p) === 'compatible hasard' ? '✓ hasard' : 'écart !'}</span><span class="amigo-stat-k">uniformité des numéros</span></div>
+          </div>
+          ${dt ? `<div class="amigo-section">Dernier tirage · ${escapeText(dt.date || '')} n°${dt.numero ?? '—'}</div><div class="amigo-balls">${balls(dt.bleus, 'amigo-ball-bleu')}<span class="amigo-sep">+</span>${balls(dt.jaunes, 'amigo-ball-jaune')}</div>` : ''}
+          ${choixRows ? `<div class="amigo-section">Choix papier des stratégies <span class="amigo-fresh">${fraicheur}</span></div>${choixRows}<div class="amigo-warn">⚠ Mesure uniquement : espérance −0,66 € par ticket de 2 €, quelle que soit la grille. Ne pas jouer.</div>` : ''}`;
       });
       return;
     }
