@@ -3059,10 +3059,6 @@
         : `${prov.toUpperCase()} (${counts.active})`;
       return `<span class="hud-key-chip ${isOk ? '' : 'off'}">${escapeText(label)}</span>`;
     }).join('');
-    if (gridEl.dataset.lastHtml !== tilesHtml) {
-      gridEl.dataset.lastHtml = tilesHtml;
-      gridEl.innerHTML = tilesHtml;
-    }
   }
 
   function setKeyFilter(filterKey) {
@@ -3823,6 +3819,10 @@
         </button>
       `;
     }).join('');
+    if (gridEl.dataset.lastHtml !== tilesHtml) {
+      gridEl.dataset.lastHtml = tilesHtml;
+      gridEl.innerHTML = tilesHtml;
+    }
   }
 
   let lastCryptoTerminalTs = 0;
