@@ -131,6 +131,13 @@ async def init_db():
             );
             CREATE INDEX IF NOT EXISTS idx_bot_capabilities_bot
                 ON bot_capabilities (bot_key);
+            -- Capacités initiales du bot autodetails (site autodetails.fr) :
+            -- semées une fois, sans écraser un réglage ultérieur de l'admin.
+            INSERT INTO bot_capabilities (bot_key, provider, enabled) VALUES
+                ('autodetails', 'openrouter', TRUE),
+                ('autodetails', 'groq', TRUE),
+                ('autodetails', 'unsplash', TRUE)
+            ON CONFLICT (bot_key, provider) DO NOTHING;
             CREATE TABLE IF NOT EXISTS bot_tokens (
                 id SERIAL PRIMARY KEY,
                 bot_key TEXT NOT NULL,
