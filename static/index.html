@@ -4246,12 +4246,22 @@
         const pTxt = v => (v === undefined || v === null) ? '—' : (v >= 0.05 ? 'compatible hasard' : 'écart détecté');
         const sims = sum.simulation_papier || {};
         const best = Object.entries(sims).filter(([, r]) => r && r.tirages_joues).sort((a, b) => (b[1].roi || 0) - (a[1].roi || 0))[0];
+        const dt = sum.dernier_tirage || null;
+        const dtTxt = dt ? `${escapeText(dt.date || '')} n°${dt.numero ?? '—'} · bleus ${(dt.bleus || []).join('-')} · jaunes ${(dt.jaunes || []).join('-')}` : '—';
+        const choix = sum.choix_papier || {};
+        const choixRows = Object.entries(choix).map(([nom, ch]) => {
+          const grille = Array.isArray(ch.grille) ? ch.grille.join(' · ') : '—';
+          const net = (ch.net_papier_eur === null || ch.net_papier_eur === undefined) ? '—' : `${ch.net_papier_eur >= 0 ? '+' : ''}${Number(ch.net_papier_eur).toFixed(0)} € papier`;
+          return `<div class="crypto-v2-row"><span class="crypto-v2-k">${escapeText(nom)}</span><span class="crypto-v2-v">${escapeText(grille)} <span class="muted">(${escapeText(net)})</span></span></div>`;
+        }).join('');
         box.innerHTML = `
           <div class="crypto-v2-row"><span class="crypto-v2-k">Tirages mesurés</span><span class="crypto-v2-v">${c.nb_tirages ?? s.nb_tirages ?? '—'}</span></div>
           <div class="crypto-v2-row"><span class="crypto-v2-k">Dernier jour collecté</span><span class="crypto-v2-v">${escapeText(c.dernier_jour || '—')} (${c.tirages_dernier_jour ?? '—'} tirages)</span></div>
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Dernier tirage</span><span class="crypto-v2-v">${dtTxt}</span></div>
           <div class="crypto-v2-row"><span class="crypto-v2-k">Uniformité des numéros</span><span class="crypto-v2-v">${pTxt(s.chi2_uniformite && s.chi2_uniformite.p)}</span></div>
           <div class="crypto-v2-row"><span class="crypto-v2-k">Meilleure stratégie papier</span><span class="crypto-v2-v">${best ? escapeText(`${best[0]} · ROI ${(best[1].roi * 100).toFixed(1)} %`) : '—'}</span></div>
-          <div class="crypto-v2-row"><span class="crypto-v2-k">Verdict</span><span class="crypto-v2-v">hasard équitable — pas un revenu</span></div>`;
+          <div class="crypto-v2-row"><span class="crypto-v2-k">Verdict</span><span class="crypto-v2-v">hasard équitable — pas un revenu</span></div>
+          ${choixRows ? `<div class="crypto-v2-row"><span class="crypto-v2-k">CHOIX PAPIER (MESURE)</span><span class="crypto-v2-v">grilles fictives du prochain tirage</span></div>${choixRows}<div class="crypto-v2-row"><span class="crypto-v2-k">⚠ Espérance</span><span class="crypto-v2-v">−0,66 € par ticket de 2 €, quelle que soit la grille — ne pas jouer</span></div>` : ''}`;
       });
       return;
     }
