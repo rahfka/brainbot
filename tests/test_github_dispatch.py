@@ -39,3 +39,18 @@ def test_pas_de_double_declenchement():
 def test_statut_sans_jeton(monkeypatch):
     monkeypatch.delenv("GITHUB_DISPATCH_TOKEN", raising=False)
     assert gd.status()["enabled"] is False
+
+
+def test_autodetails_due_aux_heures_prevues():
+    auto = [j for j in gd.JOBS if j["name"] == "autodetails"][0]
+    assert auto["repo"] == "rahfka/bot-autodetails"
+    assert auto["workflow"] == "cron.yml"
+    assert gd.slot_key(auto, _at(7, 0)) is not None
+    assert gd.slot_key(auto, _at(21, 0)) is not None
+    assert gd.slot_key(auto, _at(8, 0)) is None
+    assert gd.slot_key(auto, _at(12, 0)) is None
+
+
+def test_autodetails_et_actu_ensemble_a_17h():
+    due = gd.due_jobs(_at(17, 0), {})
+    assert [j["name"] for j, _ in due] == ["actu", "bmed", "amigo", "autodetails"]

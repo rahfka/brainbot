@@ -104,6 +104,22 @@ DEFAULT_BOTS_CATALOG: list[dict[str, Any]] = [
         "view": "planet",
         "features": ["raw_state", "health", "resources", "draws"],
     },
+    {
+        "key": "autodetails",
+        "name": "AutoDetails",
+        "role": "Magazine automobile automatisé (autodetails.fr)",
+        "repo": "rahfka/bot-autodetails",
+        "status": "en attente",
+        "active": False,
+        "accent": "#fb923c",
+        "halo_color": 0xFB923C,
+        "orbit_speed": 0.21,
+        "spin_speed": 0.90,
+        "size": 0.72,
+        "texture": "https://cdn.mos.cms.futurecdn.net/oJfdc57MUa46cM8pyEWy79-1024-80.jpg",
+        "view": "planet",
+        "features": ["raw_state", "health", "resources", "articles"],
+    },
 ]
 
 INACTIVE_STATUSES = {
@@ -114,6 +130,9 @@ INACTIVE_STATUSES = {
 }
 
 BOT_ALIASES: dict[str, str] = {
+    "bot-autodetails": "autodetails",
+    "auto-details": "autodetails",
+    "autodetails.fr": "autodetails",
     "bot-amigo": "amigo",
     "amigo-mesure": "amigo",
     "assistantperso": "assistant_perso",
