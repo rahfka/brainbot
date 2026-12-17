@@ -525,6 +525,8 @@
   }
 
   .hud-bots-grid {
+    position: relative;
+    z-index: 3;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 11px;
@@ -3057,6 +3059,10 @@
         : `${prov.toUpperCase()} (${counts.active})`;
       return `<span class="hud-key-chip ${isOk ? '' : 'off'}">${escapeText(label)}</span>`;
     }).join('');
+    if (gridEl.dataset.lastHtml !== tilesHtml) {
+      gridEl.dataset.lastHtml = tilesHtml;
+      gridEl.innerHTML = tilesHtml;
+    }
   }
 
   function setKeyFilter(filterKey) {
@@ -3597,6 +3603,11 @@
     return healthStr.includes('alerte');
   }
 
+  document.addEventListener('click', (e) => {
+    const tile = e.target && e.target.closest ? e.target.closest('[data-bot]') : null;
+    if (tile) openBotFromHud(tile.dataset.bot);
+  });
+
   function openBotFromHud(botKey) {
     currentSelectedPlanetKey = botKey;
     if (botKey === 'bmed') {
@@ -3757,7 +3768,7 @@
     if (countEl) countEl.textContent = `${activeCount}/${catalog.length} ACTIFS`;
     renderHudAlerts(catalog);
 
-    gridEl.innerHTML = catalog.map(b => {
+    const tilesHtml = catalog.map(b => {
       const key = b.key || b.name.toLowerCase();
       const st = brainBotState[key] || {};
       const lp = (st.raw_payload && Object.keys(st.raw_payload).length) ? st.raw_payload : {};
