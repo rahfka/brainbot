@@ -19,7 +19,8 @@ import db
 import llm_manager
 import security
 from bots.crypto import router as crypto_router
-from bots.registry import manager, redact_bot_state, redact_bots_state
+from bots.registry import manager
+import github_dispatch, redact_bot_state, redact_bots_state
 
 SESSION_COOKIE = "cerveau_session"
 ORCHESTRATOR_SECRET = (
@@ -289,10 +290,12 @@ async def lifespan(app):
                 metrics=latest if isinstance(latest, dict) else {},
             )
     watchdog_task = asyncio.create_task(_autonomous_watchdog_loop())
+    dispatch_task = asyncio.create_task(github_dispatch.loop())
     try:
         yield
     finally:
         watchdog_task.cancel()
+        dispatch_task.cancel()
         await llm_manager.close_http_client()
 
 
@@ -895,6 +898,7 @@ async def list_bots(request: Request):
         "bots_state": enriched_state,
         "last_balance": manager.last_balance,
         "last_scan": manager.last_scan,
+        "github_dispatch": github_dispatch.status(),
     }
 
 
