@@ -19,8 +19,8 @@ import db
 import llm_manager
 import security
 from bots.crypto import router as crypto_router
-from bots.registry import manager
-import github_dispatch, redact_bot_state, redact_bots_state
+from bots.registry import manager, redact_bot_state, redact_bots_state
+import github_dispatch
 
 SESSION_COOKIE = "cerveau_session"
 ORCHESTRATOR_SECRET = (
