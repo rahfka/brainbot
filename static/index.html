@@ -3531,6 +3531,15 @@
       active: false,
       status: 'en veille',
       view: 'planet'
+    },
+    {
+      key: 'amigo',
+      name: 'Amigo',
+      role: 'Mesure des tirages FDJ Amigo (papier uniquement)',
+      repo: 'rahfka/bot-amigo',
+      active: false,
+      status: 'en veille',
+      view: 'planet'
     }
   ];
 
@@ -4237,14 +4246,26 @@
   }
 
   let amigoSummaryCache = null;
+  let amigoSummaryPromise = null;
+  let amigoSummaryRetryAt = 0;
   async function fetchAmigoSummary() {
     if (amigoSummaryCache) return amigoSummaryCache;
-    try {
-      const r = await fetch('https://raw.githubusercontent.com/rahfka/bot-amigo/main/data/summary.json', { cache: 'no-store' });
-      if (!r.ok) return null;
-      amigoSummaryCache = await r.json();
-      return amigoSummaryCache;
-    } catch (_) { return null; }
+    if (amigoSummaryPromise) return amigoSummaryPromise;
+    if (Date.now() < amigoSummaryRetryAt) return null;
+    amigoSummaryPromise = (async () => {
+      try {
+        const r = await fetch('https://raw.githubusercontent.com/rahfka/bot-amigo/main/data/summary.json', { cache: 'no-store' });
+        if (!r.ok) throw new Error('http ' + r.status);
+        amigoSummaryCache = await r.json();
+        return amigoSummaryCache;
+      } catch (_) {
+        amigoSummaryRetryAt = Date.now() + 60000;
+        return null;
+      } finally {
+        amigoSummaryPromise = null;
+      }
+    })();
+    return amigoSummaryPromise;
   }
 
   function renderPlanetPage(botKey) {
@@ -5309,10 +5330,6 @@
   }, 1000);
 
   renderHudHome();
-  renderWatchlist();
-  renderAnalysisReport();
-  renderDynamicFilters();
-  updateRiskAndEquityUi();
   refreshAllTelemetry(false);
   connectWebSockets();
 </script>
