@@ -167,7 +167,12 @@ async def require_bot_token(
         )
     if db.get_pool() is None:
         raise HTTPException(status_code=503, detail="Base de données indisponible")
-    bot_key = await db.get_bot_by_token_hash_db(_hash_bot_token(token))
+    try:
+        bot_key = await db.get_bot_by_token_hash_db(_hash_bot_token(token))
+    except db.DatabaseUnavailable:
+        # Fail-closed : base injoignable = aucun accès, mais un 503 propre
+        # plutôt qu'un 500 (les bots savent réessayer sur 503).
+        raise HTTPException(status_code=503, detail="Base de données indisponible")
     if not bot_key:
         raise HTTPException(status_code=401, detail="Token de bot invalide ou révoqué")
     return bot_key
@@ -176,7 +181,11 @@ async def require_bot_token(
 async def _bot_capabilities_canonical(bot_key: str) -> set[str]:
     """Capabilities du bot, normalisées en providers canoniques distribuables."""
     caps: set[str] = set()
-    for raw in await db.get_bot_capabilities_db(bot_key):
+    try:
+        raw_caps = await db.get_bot_capabilities_db(bot_key)
+    except db.DatabaseUnavailable:
+        raise HTTPException(status_code=503, detail="Base de données indisponible")
+    for raw in raw_caps:
         canon = _canonical_provider(raw)
         if canon and canon != "hyperliquid":
             caps.add(canon)
@@ -269,26 +278,39 @@ async def lifespan(app):
             "Aucun secret orchestrateur configuré (ORCHESTRATOR_SECRET / BRAIN_TOKEN / API_SECRET) : "
             "démarrage refusé. Définis-en un dans les variables d'environnement, puis redéploie."
         )
-    await db.init_db()
-    await manager.load_pending_commands()
+    # Mode dégradé (panne du 2026-12-18 : quota Supabase épuisé) : si la
+    # base refuse les connexions, brainbot démarre quand même. Le
+    # déclencheur GitHub n'a besoin que de son jeton d'environnement, les
+    # vues lisent l'état mémoire, et la distribution de clés reste fermée
+    # (503) tant que tokens et capabilities sont illisibles.
+    try:
+        await db.init_db()
+        await manager.load_pending_commands()
+        recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
+        manager.hydrate_from_history(recent_events)
+        stored_bmed = await _load_stored_bmed_predictions()
+        if stored_bmed.get("predictions") and "bmed" in manager.bots_state:
+            manager.bots_state["bmed"]["predictions"] = stored_bmed["predictions"]
+        for bot_key, events in recent_events.items():
+            if events:
+                latest = events[0]
+                raw_st = str(latest.get("status", "OK")).upper()
+                clean_st = "OK" if raw_st in {"", "WARNING_SILENCE", "SILENCE"} and bot_key != "crypto" else raw_st
+                await db.upsert_heartbeat_db(
+                    bot_key,
+                    status=clean_st,
+                    summary=str(latest.get("summary") or latest.get("message") or latest.get("type") or "Événement récent"),
+                    metrics=latest if isinstance(latest, dict) else {},
+                )
+    except Exception:
+        import logging
+
+        logging.getLogger("main").exception(
+            "Base de données indisponible au démarrage : mode dégradé "
+            "(dispatch GitHub actif, distribution de clés fermée en 503)"
+        )
     security.init_fernet()
     security.init_serializer()
-    recent_events = await db.get_recent_bot_events_db(limit_per_bot=25)
-    manager.hydrate_from_history(recent_events)
-    stored_bmed = await _load_stored_bmed_predictions()
-    if stored_bmed.get("predictions") and "bmed" in manager.bots_state:
-        manager.bots_state["bmed"]["predictions"] = stored_bmed["predictions"]
-    for bot_key, events in recent_events.items():
-        if events:
-            latest = events[0]
-            raw_st = str(latest.get("status", "OK")).upper()
-            clean_st = "OK" if raw_st in {"", "WARNING_SILENCE", "SILENCE"} and bot_key != "crypto" else raw_st
-            await db.upsert_heartbeat_db(
-                bot_key,
-                status=clean_st,
-                summary=str(latest.get("summary") or latest.get("message") or latest.get("type") or "Événement récent"),
-                metrics=latest if isinstance(latest, dict) else {},
-            )
     watchdog_task = asyncio.create_task(_autonomous_watchdog_loop())
     dispatch_task = asyncio.create_task(github_dispatch.loop())
     try:
@@ -448,7 +470,9 @@ async def service_worker():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    # Toujours 200 (le service répond), avec l'état de la base en clair :
+    # un mode dégradé doit se voir, pas se confondre avec un service mort.
+    return {"status": "ok", "db": db.db_status()}
 
 
 class LoginBody(BaseModel):

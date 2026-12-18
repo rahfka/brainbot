@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 from datetime import datetime, timezone
@@ -6,7 +7,36 @@ from typing import Any, Optional
 
 import asyncpg
 
+logger = logging.getLogger("db")
+
 _pool: Optional[asyncpg.Pool] = None
+
+# État de santé de la base, pour le mode dégradé : le 2026-12-18, le quota
+# Supabase épuisé a fait refuser les connexions et brainbot est tombé en
+# entier (dispatch GitHub compris, alors qu'il n'a pas besoin de la base).
+_db_ok: bool = False
+_last_db_error: str = ""
+
+
+class DatabaseUnavailable(Exception):
+    """Base injoignable : les chemins d'authentification doivent fermer (503),
+    jamais accorder un accès."""
+
+
+def _mark_db_error(exc: Exception) -> None:
+    global _db_ok, _last_db_error
+    _db_ok = False
+    _last_db_error = type(exc).__name__
+    logger.warning("Base de données indisponible (%s)", _last_db_error)
+
+
+def _mark_db_ok() -> None:
+    global _db_ok
+    _db_ok = True
+
+
+def db_status() -> dict[str, Any]:
+    return {"ok": _db_ok, "last_error": _last_db_error or None}
 
 # Seuils adaptés : 'crypto' tourne en boucle courte (30s), les autres sont événementiels / planifiés
 SILENCE_THRESHOLDS_MIN: dict[str, int] = {
@@ -83,7 +113,11 @@ async def init_db():
     ssl_mode: Any = os.getenv("DATABASE_SSL", "require").strip().lower()
     if ssl_mode in {"0", "false", "disable", "no"}:
         ssl_mode = False
-    _pool = await asyncpg.create_pool(os.environ["DATABASE_URL"], ssl=ssl_mode)
+    # Pool volontairement petit : brainbot est un hub léger, et chaque
+    # connexion du pooler Supabase compte dans les quotas du plan gratuit.
+    _pool = await asyncpg.create_pool(
+        os.environ["DATABASE_URL"], ssl=ssl_mode, min_size=1, max_size=5
+    )
     async with _pool.acquire() as conn:
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS app_config (
@@ -185,6 +219,7 @@ async def init_db():
             CREATE INDEX IF NOT EXISTS idx_chat_history_id
                 ON chat_history (id DESC);
         """)
+    _mark_db_ok()
 
 
 def get_pool() -> Optional[asyncpg.Pool]:
@@ -314,28 +349,35 @@ async def get_all_bots_memory() -> str:
 
 
 async def record_bot_event_db(bot_key: str, payload: dict):
+    """Persiste un événement ; un échec de base ne doit jamais casser la
+    requête du bot (l'état mémoire et la diffusion WebSocket restent la
+    source temps réel, la base n'est que l'historique)."""
     if _pool is None:
         return
     clean_key = bot_key.strip().lower()
-    async with _pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO bot_events (bot_key, payload) VALUES ($1, $2::jsonb)",
-            clean_key,
-            json.dumps(payload, ensure_ascii=False, default=str),
-        )
-        await conn.execute(
-            """
-            DELETE FROM bot_events
-            WHERE bot_key = $1
-              AND id NOT IN (
-                  SELECT id FROM bot_events
-                  WHERE bot_key = $1
-                  ORDER BY id DESC
-                  LIMIT 100
-              )
-            """,
-            clean_key,
-        )
+    try:
+        async with _pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO bot_events (bot_key, payload) VALUES ($1, $2::jsonb)",
+                clean_key,
+                json.dumps(payload, ensure_ascii=False, default=str),
+            )
+            await conn.execute(
+                """
+                DELETE FROM bot_events
+                WHERE bot_key = $1
+                  AND id NOT IN (
+                      SELECT id FROM bot_events
+                      WHERE bot_key = $1
+                      ORDER BY id DESC
+                      LIMIT 100
+                  )
+                """,
+                clean_key,
+            )
+        _mark_db_ok()
+    except Exception as exc:
+        _mark_db_error(exc)
 
 
 async def get_recent_bot_events_db(limit_per_bot: int = 30) -> dict[str, list[dict]]:
@@ -420,24 +462,28 @@ async def upsert_heartbeat_db(
     clean_key = bot_key.strip().lower()
     clean_status = (status or "OK").strip().upper()
     metrics_json = json.dumps(metrics or {}, ensure_ascii=False, default=str)
-    async with _pool.acquire() as conn:
-        await conn.execute(
-            """
-            INSERT INTO bot_heartbeats (bot_key, status, summary, metrics, last_error, last_ping)
-            VALUES ($1, $2, $3, $4::jsonb, $5, NOW())
-            ON CONFLICT (bot_key) DO UPDATE
-            SET status = EXCLUDED.status,
-                summary = EXCLUDED.summary,
-                metrics = EXCLUDED.metrics,
-                last_error = EXCLUDED.last_error,
-                last_ping = NOW()
-            """,
-            clean_key,
-            clean_status,
-            summary,
-            metrics_json,
-            last_error,
-        )
+    try:
+        async with _pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO bot_heartbeats (bot_key, status, summary, metrics, last_error, last_ping)
+                VALUES ($1, $2, $3, $4::jsonb, $5, NOW())
+                ON CONFLICT (bot_key) DO UPDATE
+                SET status = EXCLUDED.status,
+                    summary = EXCLUDED.summary,
+                    metrics = EXCLUDED.metrics,
+                    last_error = EXCLUDED.last_error,
+                    last_ping = NOW()
+                """,
+                clean_key,
+                clean_status,
+                summary,
+                metrics_json,
+                last_error,
+            )
+        _mark_db_ok()
+    except Exception as exc:
+        _mark_db_error(exc)
 
 
 async def get_all_heartbeats_db() -> list[dict[str, Any]]:
@@ -536,11 +582,16 @@ async def get_all_bot_capabilities_db() -> dict[str, list[str]]:
 async def get_bot_capabilities_db(bot_key: str) -> list[str]:
     if _pool is None:
         return []
-    async with _pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT provider FROM bot_capabilities WHERE bot_key = $1 AND enabled = TRUE ORDER BY provider",
-            bot_key.strip().lower(),
-        )
+    try:
+        async with _pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT provider FROM bot_capabilities WHERE bot_key = $1 AND enabled = TRUE ORDER BY provider",
+                bot_key.strip().lower(),
+            )
+    except Exception as exc:
+        _mark_db_error(exc)
+        raise DatabaseUnavailable(str(exc)) from exc
+    _mark_db_ok()
     return [r["provider"] for r in rows]
 
 
@@ -603,11 +654,16 @@ async def create_bot_token_db(bot_key: str, token_hash: str, label: str = "") ->
 async def get_bot_by_token_hash_db(token_hash: str) -> Optional[str]:
     if _pool is None or not token_hash:
         return None
-    async with _pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT bot_key FROM bot_tokens WHERE token_hash = $1 AND revoked_at IS NULL",
-            token_hash,
-        )
+    try:
+        async with _pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT bot_key FROM bot_tokens WHERE token_hash = $1 AND revoked_at IS NULL",
+                token_hash,
+            )
+    except Exception as exc:
+        _mark_db_error(exc)
+        raise DatabaseUnavailable(str(exc)) from exc
+    _mark_db_ok()
     return row["bot_key"] if row else None
 
 
@@ -642,17 +698,41 @@ async def revoke_bot_token_db(token_id: int) -> bool:
 
 
 async def log_key_access_db(bot_key: str, provider: str, granted: bool, reason: str = ""):
-    """Journal d'accès aux clés : bot, provider, décision — jamais la valeur."""
+    """Journal d'accès aux clés : bot, provider, décision — jamais la valeur.
+
+    Borné aux 1000 dernières lignes par bot : sans rétention, cette table
+    grossissait sans limite (contribution au quota Supabase épuisé le
+    2026-12-18). Un échec d'écriture du journal ne bloque pas la décision
+    d'accès déjà prise par les contrôles token + capability.
+    """
     if _pool is None:
         return
-    async with _pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO key_access_log (bot_key, provider, granted, reason) VALUES ($1, $2, $3, $4)",
-            (bot_key or "").strip().lower()[:64],
-            (provider or "").strip().lower()[:64],
-            bool(granted),
-            (reason or "").strip()[:200],
-        )
+    clean_key = (bot_key or "").strip().lower()[:64]
+    try:
+        async with _pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO key_access_log (bot_key, provider, granted, reason) VALUES ($1, $2, $3, $4)",
+                clean_key,
+                (provider or "").strip().lower()[:64],
+                bool(granted),
+                (reason or "").strip()[:200],
+            )
+            await conn.execute(
+                """
+                DELETE FROM key_access_log
+                WHERE bot_key = $1
+                  AND id NOT IN (
+                      SELECT id FROM key_access_log
+                      WHERE bot_key = $1
+                      ORDER BY id DESC
+                      LIMIT 1000
+                  )
+                """,
+                clean_key,
+            )
+        _mark_db_ok()
+    except Exception as exc:
+        _mark_db_error(exc)
 
 
 async def create_bot_command_db(bot_key: str, command: str, params: dict, source: str = "dashboard") -> int | None:
@@ -666,6 +746,12 @@ async def create_bot_command_db(bot_key: str, command: str, params: dict, source
             (command or "").strip()[:120],
             json.dumps(params or {}),
             (source or "dashboard").strip()[:64],
+        )
+        # Rétention : les commandes livrées de plus de 30 jours ne servent
+        # plus ; sans purge, la table grossissait sans limite.
+        await conn.execute(
+            "DELETE FROM bot_commands "
+            "WHERE delivered_at IS NOT NULL AND delivered_at < NOW() - INTERVAL '30 days'"
         )
     return int(row["id"]) if row else None
 
