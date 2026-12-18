@@ -1,4 +1,4 @@
-"""Tests PR D : vues métier nailsbypam, Assistant-Perso, Amigo."""
+"""Tests PR D : vues métier nailsbypam, Assistant-Perso (Amigo retiré le 18/12/2026)."""
 
 from pathlib import Path
 
@@ -8,19 +8,17 @@ REGISTRY = (ROOT / "bots" / "registry.py").read_text(encoding="utf-8")
 DB = (ROOT / "db.py").read_text(encoding="utf-8")
 
 
-def test_amigo_au_catalogue():
-    assert '"key": "amigo"' in REGISTRY
-    assert '"bot-amigo": "amigo"' in REGISTRY
+def test_amigo_retire():
+    # Amigo arrêté le 18/12/2026 : plus au catalogue ni dans KNOWN_BOTS.
+    assert '"key": "amigo"' not in REGISTRY
     known_line = next(l for l in DB.splitlines() if l.startswith("KNOWN_BOTS"))
-    assert '"amigo"' in known_line
+    assert '"amigo"' not in known_line
 
 
 def test_vues_metier():
     assert "RENDEZ-VOUS" in HTML
     assert "SESSIONS DE DEVOIRS" in HTML
-    assert "MESURE DES TIRAGES" in HTML
-    assert "fetchAmigoSummary" in HTML
-    assert "summary.json" in HTML
+    assert "fetchAmigoSummary" not in HTML
 
 
 def test_pas_de_contenu_devoirs():

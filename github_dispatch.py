@@ -9,7 +9,7 @@ mêmes horaires que les crons GitHub d'origine, qui restent en secours.
 
 Jeton requis : variable d'environnement GITHUB_DISPATCH_TOKEN
 (PAT fine-grained, Actions: lecture/écriture, limité aux dépôts
-bot-actutv09, BMED, bot-amigo, bot-autodetails). Sans jeton, le déclencheur est
+bot-actutv09, BMED, bot-autodetails). Sans jeton, le déclencheur est
 désactivé et le signale dans son statut.
 """
 
@@ -42,13 +42,6 @@ JOBS = [
         "workflow": "bmed-bot.yml",
         "hours": [12, 17, 21],
         "inputs": {},
-    },
-    {
-        "name": "amigo",
-        "repo": "rahfka/bot-amigo",
-        "workflow": "collect.yml",
-        "every_minutes": 15,
-        "inputs": {"backfill_days": "1"},
     },
     {
         "name": "autodetails",
