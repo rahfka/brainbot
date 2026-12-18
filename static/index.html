@@ -2256,24 +2256,6 @@
   .report-pair-line span.ok-tag { color: var(--grok-green-bright); font-weight: 800; text-shadow: 0 0 8px rgba(0, 255, 136, 0.35); }
   .report-pair-line span.warn-tag { color: #fde047; font-weight: 800; }
 
-  .amigo-verdict { text-align: center; font-weight: 700; letter-spacing: .04em; padding: 8px 6px; margin-bottom: 10px; border: 1px solid rgba(255,196,64,.45); border-radius: 10px; color: #ffd166; background: rgba(255,196,64,.08); }
-  .amigo-stats { display: flex; gap: 8px; margin-bottom: 12px; }
-  .amigo-stat { flex: 1; text-align: center; padding: 8px 4px; border: 1px solid rgba(120,200,255,.18); border-radius: 10px; background: rgba(20,40,70,.35); }
-  .amigo-stat-v { display: block; font-size: 1.05rem; font-weight: 700; color: #eaf6ff; }
-  .amigo-stat-k { display: block; font-size: .68rem; opacity: .75; margin-top: 2px; }
-  .amigo-section { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; margin: 12px 0 6px; }
-  .amigo-fresh { text-transform: none; letter-spacing: 0; opacity: .65; font-size: .68rem; }
-  .amigo-balls { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-  .amigo-ball { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-size: .78rem; font-weight: 700; color: #0b1626; }
-  .amigo-ball-bleu { background: radial-gradient(circle at 32% 30%, #bfe3ff, #4da3ff 70%); }
-  .amigo-ball-jaune { background: radial-gradient(circle at 32% 30%, #fff3b0, #ffd60a 70%); }
-  .amigo-ball-papier { background: radial-gradient(circle at 32% 30%, #e8f4ff, #9db8d2 70%); width: 26px; height: 26px; font-size: .7rem; }
-  .amigo-sep { opacity: .6; font-weight: 700; margin: 0 2px; }
-  .amigo-strat { padding: 7px 8px; margin-bottom: 6px; border: 1px solid rgba(120,200,255,.12); border-radius: 10px; background: rgba(16,32,56,.35); }
-  .amigo-strat-head { display: flex; justify-content: space-between; margin-bottom: 5px; }
-  .amigo-strat-name { font-weight: 700; font-size: .8rem; }
-  .amigo-strat-net { font-size: .78rem; color: #ff9d9d; }
-  .amigo-warn { margin-top: 10px; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,120,120,.35); background: rgba(255,120,120,.07); font-size: .75rem; text-align: center; }
 </style>
 </head>
 <body>
@@ -3557,15 +3539,6 @@
       view: 'planet'
     },
     {
-      key: 'amigo',
-      name: 'Amigo',
-      role: 'Mesure des tirages FDJ Amigo (papier uniquement)',
-      repo: 'rahfka/bot-amigo',
-      active: false,
-      status: 'en veille',
-      view: 'planet'
-    },
-    {
       key: 'autodetails',
       name: 'AutoDetails',
       role: 'Magazine automobile automatisé (autodetails.fr)',
@@ -3708,13 +3681,6 @@
         return `${rdv} RDV aujourd'hui${nxt ? ` · prochain ${nxt.start}` : ''}`;
       }
       return 'Prise de rendez-vous active';
-    }
-    if (key === 'amigo') {
-      if (amigoSummaryCache && amigoSummaryCache.collecte) {
-        return `${amigoSummaryCache.collecte.nb_tirages} tirages mesurés · hasard équitable`;
-      }
-      fetchAmigoSummary().then(() => renderHudHome());
-      return 'Mesure des tirages Amigo';
     }
     return '';
   }
@@ -4278,63 +4244,6 @@
         <div class="crypto-v2-row"><span class="crypto-v2-k">Erreurs signalées</span><span class="crypto-v2-v">${errors}</span></div>`;
       return;
     }
-    if (botKey === 'amigo') {
-      if (title) title.textContent = 'MESURE DES TIRAGES';
-      box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Chargement du résumé…</span></div>';
-      fetchAmigoSummary().then(sum => {
-        if (!sum) { box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Résumé</span><span class="crypto-v2-v">indisponible</span></div>'; return; }
-        const c = sum.collecte || {};
-        const s = sum.stats || {};
-        const pTxt = v => (v === undefined || v === null) ? '—' : (v >= 0.05 ? 'compatible hasard' : 'écart détecté');
-        const sims = sum.simulation_papier || {};
-        const best = Object.entries(sims).filter(([, r]) => r && r.tirages_joues).sort((a, b) => (b[1].roi || 0) - (a[1].roi || 0))[0];
-        const dt = sum.dernier_tirage || null;
-        const ball = (n, cls) => `<span class="amigo-ball ${cls}">${escapeText(String(n))}</span>`;
-        const balls = (arr, cls) => (Array.isArray(arr) ? arr.map(n => ball(n, cls)).join('') : '—');
-        const choix = sum.choix_papier || {};
-        const choixRows = Object.entries(choix).map(([nom, ch]) => {
-          const net = (ch.net_papier_eur === null || ch.net_papier_eur === undefined) ? '—' : `${ch.net_papier_eur >= 0 ? '+' : ''}${Number(ch.net_papier_eur).toFixed(0)} €`;
-          const roi = (ch.roi === null || ch.roi === undefined) ? '' : ` · ROI ${(ch.roi * 100).toFixed(0)} %`;
-          return `<div class="amigo-strat"><div class="amigo-strat-head"><span class="amigo-strat-name">${escapeText(nom)}</span><span class="amigo-strat-net">${escapeText(net)}${escapeText(roi)}</span></div><div class="amigo-balls">${balls(ch.grille, 'amigo-ball-papier')}</div></div>`;
-        }).join('');
-        const fraicheur = dt ? `grilles calculées après le tirage n°${dt.numero ?? '—'} du ${escapeText(dt.date || '')}` : '';
-        box.innerHTML = `
-          <div class="amigo-verdict">Hasard équitable — pas un revenu</div>
-          <div class="amigo-stats">
-            <div class="amigo-stat"><span class="amigo-stat-v">${c.nb_tirages ?? s.nb_tirages ?? '—'}</span><span class="amigo-stat-k">tirages mesurés</span></div>
-            <div class="amigo-stat"><span class="amigo-stat-v">${c.tirages_dernier_jour ?? '—'}</span><span class="amigo-stat-k">tirages le ${escapeText(c.dernier_jour || '—')}</span></div>
-            <div class="amigo-stat"><span class="amigo-stat-v">${pTxt(s.chi2_uniformite && s.chi2_uniformite.p) === 'compatible hasard' ? '✓ hasard' : 'écart !'}</span><span class="amigo-stat-k">uniformité des numéros</span></div>
-          </div>
-          ${dt ? `<div class="amigo-section">Dernier tirage · ${escapeText(dt.date || '')} n°${dt.numero ?? '—'}</div><div class="amigo-balls">${balls(dt.bleus, 'amigo-ball-bleu')}<span class="amigo-sep">+</span>${balls(dt.jaunes, 'amigo-ball-jaune')}</div>` : ''}
-          ${choixRows ? `<div class="amigo-section">Choix papier des stratégies <span class="amigo-fresh">${fraicheur}</span></div>${choixRows}<div class="amigo-warn">⚠ Mesure uniquement : espérance −0,66 € par ticket de 2 €, quelle que soit la grille. Ne pas jouer.</div>` : ''}`;
-      });
-      return;
-    }
-    if (title) title.textContent = 'MESURE';
-    box.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Vue métier dédiée</span><span class="crypto-v2-v">à venir</span></div>';
-  }
-
-  let amigoSummaryCache = null;
-  let amigoSummaryPromise = null;
-  let amigoSummaryRetryAt = 0;
-  async function fetchAmigoSummary() {
-    if (amigoSummaryCache) return amigoSummaryCache;
-    if (amigoSummaryPromise) return amigoSummaryPromise;
-    if (Date.now() < amigoSummaryRetryAt) return null;
-    amigoSummaryPromise = (async () => {
-      try {
-        const r = await fetch('https://raw.githubusercontent.com/rahfka/bot-amigo/main/data/summary.json', { cache: 'no-store' });
-        if (!r.ok) throw new Error('http ' + r.status);
-        amigoSummaryCache = await r.json();
-        return amigoSummaryCache;
-      } catch (_) {
-        amigoSummaryRetryAt = Date.now() + 60000;
-        return null;
-      } finally {
-        amigoSummaryPromise = null;
-      }
-    })();
-    return amigoSummaryPromise;
   }
 
   function renderPlanetPage(botKey) {

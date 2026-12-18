@@ -20,17 +20,15 @@ def test_actu_due_aux_heures_prevues():
     assert gd.slot_key(actu, _at(7, 1)) is None
 
 
-def test_amigo_toutes_les_15_minutes():
-    amigo = gd.JOBS[2]
-    for m in (0, 15, 30, 45):
-        assert gd.slot_key(amigo, _at(10, m)) is not None
-    assert gd.slot_key(amigo, _at(10, 7)) is None
+def test_amigo_retire():
+    # Amigo arrêté le 18/12/2026 (mesure terminée, hasard équitable).
+    assert all(j["name"] != "amigo" for j in gd.JOBS)
 
 
 def test_pas_de_double_declenchement():
     fired = {}
     due = gd.due_jobs(_at(12, 0), fired)
-    assert [j["name"] for j, _ in due] == ["bmed", "amigo"]
+    assert [j["name"] for j, _ in due] == ["bmed"]
     for job, key in due:
         fired[job["name"]] = key
     assert gd.due_jobs(_at(12, 0), fired) == []
@@ -53,4 +51,4 @@ def test_autodetails_due_aux_heures_prevues():
 
 def test_autodetails_et_actu_ensemble_a_17h():
     due = gd.due_jobs(_at(17, 0), {})
-    assert [j["name"] for j, _ in due] == ["actu", "bmed", "amigo", "autodetails"]
+    assert [j["name"] for j, _ in due] == ["actu", "bmed", "autodetails"]
