@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import os
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -82,7 +83,34 @@ def _should_audit_crypto_event(payload: dict) -> bool:
     return any(kw in blob for kw in _ALERT_KEYWORDS)
 
 
+# Cadence d'écriture en base des scans crypto. Le bot scanne toutes les
+# ~30 s : persister chaque scan coûtait ~8 600 écritures/jour (insert +
+# purge + heartbeat avec le payload complet), contribution directe au
+# quota Supabase épuisé le 2026-12-18. L'affichage temps réel (état
+# mémoire + WebSocket) garde la cadence de 30 s ; seule l'écriture en
+# base passe à 5 minutes, sauf alerte, erreur ou événement non-scan
+# (trades, journal), toujours persistés immédiatement.
+PERSIST_SCAN_EVERY_SEC = 300.0
+_last_scan_persist_ts: float = 0.0
+_last_heartbeat_persist_ts: float = 0.0
+
+
+def _should_persist_scan(event_type: str, payload: dict, now_ts: float, last_ts: float) -> bool:
+    if event_type != "scan":
+        return True
+    if _should_audit_crypto_event(payload):
+        return True
+    return (now_ts - last_ts) >= PERSIST_SCAN_EVERY_SEC
+
+
+def _should_persist_heartbeat(status: str, payload: dict, now_ts: float, last_ts: float) -> bool:
+    if status != "OK" or payload.get("error") or payload.get("last_error"):
+        return True
+    return (now_ts - last_ts) >= PERSIST_SCAN_EVERY_SEC
+
+
 async def _persist_and_broadcast(data: dict, event_type: str) -> None:
+    global _last_scan_persist_ts, _last_heartbeat_persist_ts
     payload = dict(data)
     payload.setdefault("time", _now_utc_str())
     payload["type"] = event_type
@@ -97,7 +125,10 @@ async def _persist_and_broadcast(data: dict, event_type: str) -> None:
         payload.setdefault("free_usdc", manager.last_balance)
 
     manager.record_bot_event("crypto", payload)
-    await db.record_bot_event_db("crypto", payload)
+    now_ts = time.time()
+    if _should_persist_scan(event_type, payload, now_ts, _last_scan_persist_ts):
+        _last_scan_persist_ts = now_ts
+        await db.record_bot_event_db("crypto", payload)
 
     if event_type == "scan" or payload.get("pairs"):
         merged_scan = dict(manager.last_scan) if isinstance(manager.last_scan, dict) else {}
@@ -115,13 +146,15 @@ async def _persist_and_broadcast(data: dict, event_type: str) -> None:
     status = str(payload.get("status") or ("ERROR" if payload.get("error") else "OK")).upper()
     err = payload.get("error") or payload.get("last_error")
 
-    await db.upsert_heartbeat_db(
-        "crypto",
-        status=status,
-        summary=summary[:300],
-        metrics=payload,
-        last_error=str(err) if err else None,
-    )
+    if _should_persist_heartbeat(status, payload, now_ts, _last_heartbeat_persist_ts):
+        _last_heartbeat_persist_ts = now_ts
+        await db.upsert_heartbeat_db(
+            "crypto",
+            status=status,
+            summary=summary[:300],
+            metrics=payload,
+            last_error=str(err) if err else None,
+        )
 
     if _should_audit_crypto_event(payload):
         asyncio.create_task(llm_manager.analyze_bot_event_autonomously("crypto", payload))
