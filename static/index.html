@@ -2341,6 +2341,7 @@
           <option value="hyperliquid">Hyperliquid</option>
           <option value="football_data">Football-Data</option>
           <option value="live_tennis_api">Tennis API</option>
+          <option value="unsplash">Unsplash</option>
           <option value="custom">Autre / Custom</option>
         </select>
         <input id="new-key-label" class="key-input" type="text" placeholder="Label (ex. OpenRouter #1, Backup...)" onkeydown="if(event.key==='Enter')addNewApiKeyEntry()" />
@@ -2888,7 +2889,7 @@
 
   function normalizeProviderName(raw) {
     const p = String(raw || 'custom').trim().toLowerCase();
-    const known = ['openrouter', 'openai', 'groq', 'deepseek', 'mistral', 'gemini', 'hyperliquid', 'football_data', 'live_tennis_api'];
+    const known = ['openrouter', 'openai', 'groq', 'deepseek', 'mistral', 'gemini', 'hyperliquid', 'football_data', 'live_tennis_api', 'unsplash'];
     return known.includes(p) ? p : 'custom';
   }
 
