@@ -136,6 +136,66 @@ def _verify_orchestrator_secret(
         raise HTTPException(status_code=401, detail="Secret orchestrateur invalide")
 
 
+async def _verify_bot_or_orchestrator(
+    request: Request,
+    bot_name: Optional[str] = None,
+    authorization: Optional[str] = Header(default=None),
+    x_orchestrator_secret: Optional[str] = Header(default=None),
+    x_brain_token: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None),
+    x_bot_token: Optional[str] = Header(default=None),
+) -> None:
+    """Autorise le secret orchestrateur OU le token du bot concerné.
+
+    Transition vers le moindre privilège : un satellite n'a plus besoin du
+    secret partagé pour ses propres endpoints (événements, commandes,
+    prédictions BMED) — son token suffit, à condition qu'il corresponde au
+    bot du chemin. Le secret partagé reste accepté pendant la transition.
+    """
+    provided = _extract_secret(
+        authorization, x_orchestrator_secret, x_brain_token, x_api_key
+    )
+    if ORCHESTRATOR_SECRET and provided and hmac.compare_digest(provided, ORCHESTRATOR_SECRET):
+        return
+    token = (x_bot_token or "").strip()
+    if token:
+        if db.get_pool() is None:
+            raise HTTPException(status_code=503, detail="Base de données indisponible")
+        try:
+            token_bot = await db.get_bot_by_token_hash_db(_hash_bot_token(token))
+        except db.DatabaseUnavailable:
+            raise HTTPException(status_code=503, detail="Base de données indisponible")
+        if token_bot:
+            expected = manager._resolve_key(bot_name) if bot_name else token_bot
+            if manager._resolve_key(token_bot) == expected:
+                return
+            raise HTTPException(
+                status_code=403,
+                detail="Le token présenté appartient à un autre bot",
+            )
+    raise HTTPException(status_code=401, detail="Authentification requise (secret orchestrateur ou token du bot)")
+
+
+async def _verify_bmed_or_orchestrator(
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    x_orchestrator_secret: Optional[str] = Header(default=None),
+    x_brain_token: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None),
+    x_bot_token: Optional[str] = Header(default=None),
+) -> None:
+    """Prédictions : secret orchestrateur OU token du bot bmed uniquement."""
+    await _verify_bot_or_orchestrator(
+        request,
+        bot_name="bmed",
+        authorization=authorization,
+        x_orchestrator_secret=x_orchestrator_secret,
+        x_brain_token=x_brain_token,
+        x_api_key=x_api_key,
+        x_bot_token=x_bot_token,
+    )
+
+
 # ─── Tokens par bot ─────────────────────────────────────────────────────────
 # L'identité d'un satellite vient de son token (stocké haché en base,
 # révocable), jamais d'un paramètre libre. Le secret partagé historique
@@ -1023,7 +1083,7 @@ async def send_bot_command(bot_name: str, body: BotCommandBody, _=Depends(requir
 
 
 @app.get("/api/bots/{bot_name}/commands")
-async def poll_bot_commands(bot_name: str, _=Depends(_verify_orchestrator_secret)):
+async def poll_bot_commands(bot_name: str, request: Request, _=Depends(_verify_bot_or_orchestrator)):
     resolved_key = manager._resolve_key(bot_name)
     commands = await manager.pop_commands(resolved_key)
     await db.upsert_heartbeat_db(
@@ -1400,7 +1460,7 @@ async def llm_proxy_chat(
 @app.post("/api/predictions")
 async def receive_bmed_predictions(
     request: Request,
-    _=Depends(_verify_orchestrator_secret),
+    _=Depends(_verify_bmed_or_orchestrator),
 ):
     raw_body = await request.json()
     payload = raw_body if isinstance(raw_body, dict) else {"predictions": raw_body}
@@ -1522,7 +1582,7 @@ async def receive_bot_report(
 async def bot_generic_event(
     bot_name: str,
     request: Request,
-    _=Depends(_verify_orchestrator_secret),
+    _=Depends(_verify_bot_or_orchestrator),
 ):
     raw_body = await request.json()
     payload = raw_body if isinstance(raw_body, dict) else {"value": raw_body}

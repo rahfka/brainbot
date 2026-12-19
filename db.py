@@ -170,7 +170,13 @@ async def init_db():
             INSERT INTO bot_capabilities (bot_key, provider, enabled) VALUES
                 ('autodetails', 'openrouter', TRUE),
                 ('autodetails', 'groq', TRUE),
-                ('autodetails', 'unsplash', TRUE)
+                ('autodetails', 'unsplash', TRUE),
+                ('actu', 'openrouter', TRUE),
+                ('actu', 'groq', TRUE),
+                ('actu', 'unsplash', TRUE),
+                ('actu', 'indexnow', TRUE),
+                ('bmed', 'football_data', TRUE),
+                ('bmed', 'live_tennis_api', TRUE)
             ON CONFLICT (bot_key, provider) DO NOTHING;
             CREATE TABLE IF NOT EXISTS bot_tokens (
                 id SERIAL PRIMARY KEY,
