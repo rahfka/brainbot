@@ -93,3 +93,18 @@ def test_commandes_token_du_bot(fake_tokens):
     assert res.status_code == 200
     res = client.get("/api/bots/nailsbypam/commands", headers={"X-Bot-Token": "tok-actu"})
     assert res.status_code == 403
+
+
+def test_report_token_du_bot_declare(fake_tokens):
+    res = client.post(
+        "/api/report",
+        json={"bot": "bmed", "status": "ok", "message": "ping"},
+        headers={"X-Bot-Token": "tok-bmed"},
+    )
+    assert res.status_code == 200
+    res = client.post(
+        "/api/report",
+        json={"bot": "actu", "status": "ok", "message": "ping"},
+        headers={"X-Bot-Token": "tok-bmed"},
+    )
+    assert res.status_code == 403

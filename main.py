@@ -196,6 +196,33 @@ async def _verify_bmed_or_orchestrator(
     )
 
 
+async def _verify_report_or_orchestrator(
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    x_orchestrator_secret: Optional[str] = Header(default=None),
+    x_brain_token: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None),
+    x_bot_token: Optional[str] = Header(default=None),
+) -> None:
+    """/api/report : secret orchestrateur OU token du bot déclaré dans le corps."""
+    bot_name: Optional[str] = None
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            bot_name = str(body.get("bot") or "") or None
+    except Exception:
+        bot_name = None
+    await _verify_bot_or_orchestrator(
+        request,
+        bot_name=bot_name,
+        authorization=authorization,
+        x_orchestrator_secret=x_orchestrator_secret,
+        x_brain_token=x_brain_token,
+        x_api_key=x_api_key,
+        x_bot_token=x_bot_token,
+    )
+
+
 # ─── Tokens par bot ─────────────────────────────────────────────────────────
 # L'identité d'un satellite vient de son token (stocké haché en base,
 # révocable), jamais d'un paramètre libre. Le secret partagé historique
@@ -1571,7 +1598,7 @@ async def _ingest_bot_report(bot_name: str, payload: dict) -> str:
 @app.post("/api/report")
 async def receive_bot_report(
     body: BotReportBody,
-    _=Depends(_verify_orchestrator_secret),
+    _=Depends(_verify_report_or_orchestrator),
 ):
     payload = body.model_dump()
     resolved_key = await _ingest_bot_report(body.bot, payload)
