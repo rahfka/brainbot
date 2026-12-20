@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Cerveau">
+<meta name="apple-mobile-web-app-title" content="Brainbot">
 <title>BRAINBOT</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
@@ -2413,7 +2413,7 @@
       <div class="grok-header">
         <div class="grok-brand-left">
           <button class="back-btn" onclick="switchView('home')" title="Retour à BRAINBOT">←</button>
-          <div class="grok-avatar" title="BrainBotCrypto — Cerveau & Bot">
+          <div class="grok-avatar" title="BrainBotCrypto — Brainbot">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/>
               <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/>
@@ -2865,7 +2865,7 @@
     deferredInstallPrompt = null;
     const installBtn = document.getElementById('hud-install-btn');
     if (installBtn) installBtn.style.display = 'none';
-    appendHudTerminalLog('pwa : Cerveau installé sur l’écran d’accueil');
+    appendHudTerminalLog('pwa : Brainbot installé sur l’écran d’accueil');
   });
 
   async function installPwaApp() {
@@ -4267,7 +4267,7 @@
     document.getElementById('planet-topbar-line').textContent = `BRAINBOT · Module ${info.name}`;
     document.getElementById('planet-title').textContent = info.name;
     document.getElementById('planet-repo-badge').textContent = info.repo || botKey;
-    document.getElementById('planet-role').textContent = info.role || 'Bot contrôlé par le Cerveau';
+    document.getElementById('planet-role').textContent = info.role || 'Bot contrôlé par Brainbot';
 
     const latestPayload = (info.raw_payload && Object.keys(info.raw_payload).length)
       ? info.raw_payload
@@ -4279,7 +4279,7 @@
       ? `${latestReportStatus} (${info.status || 'actif'})`
       : (info.status || (info.active ? 'actif' : 'en veille'));
     document.getElementById('planet-control-status').textContent = info.active ? `● actif · ${statusText}` : `○ ${statusText}`;
-    document.getElementById('planet-toggle-btn').textContent = info.active ? 'Mettre en veille' : 'Activer via Cerveau';
+    document.getElementById('planet-toggle-btn').textContent = info.active ? 'Mettre en veille' : 'Activer via Brainbot';
 
     const kpiStatus = document.getElementById('planet-kpi-status');
     kpiStatus.textContent = String(latestReportStatus || statusText).toUpperCase();
@@ -4749,18 +4749,7 @@
       const rows = [...journal].reverse().map(j => {
         const when = formatParisDateTime(parseCryptoInstant(j.ts));
         const r = Number(j.r_multiple || 0);
-        // Prix réels du fill (PR #21 bot crypto) : entrée → sortie et
-        // net USDC, pour vérifier chaque trade sans capture externe.
-        // Les lignes anciennes sans exit_price restent inchangées.
-        const fmtPrice = v => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-        const entryP = Number(j.entry_price || 0);
-        const exitP = Number(j.exit_price || 0);
-        const prices = exitP > 0
-          ? ` · ${entryP > 0 ? fmtPrice(entryP) + ' → ' : 'sortie '}${fmtPrice(exitP)}`
-          : '';
-        const net = Number(j.net_usdc || 0);
-        const netTxt = ` · ${net >= 0 ? '+' : ''}${net.toFixed(2)} $`;
-        return `<div class="crypto-journal-row"><span>${escapeText(when)} · ${escapeText(j.symbol || '')} ${escapeText(String(j.side || '').toUpperCase())}${escapeText(prices)}</span><span class="crypto-journal-r ${r >= 0 ? 'pos' : 'neg'}">${r >= 0 ? '+' : ''}${r.toFixed(2)}R</span><span>${escapeText(j.exit_reason || '')}${escapeText(netTxt)}</span></div>`;
+        return `<div class="crypto-journal-row"><span>${escapeText(when)} · ${escapeText(j.symbol || '')} ${escapeText(String(j.side || '').toUpperCase())}</span><span class="crypto-journal-r ${r >= 0 ? 'pos' : 'neg'}">${r >= 0 ? '+' : ''}${r.toFixed(2)}R</span><span>${escapeText(j.exit_reason || '')}</span></div>`;
       }).join('');
       jBox.innerHTML = `<div class="crypto-v2-row"><span class="crypto-v2-k">Expectancy (${journal.length} trades)</span><span class="crypto-v2-v">${expectancy >= 0 ? '+' : ''}${expectancy.toFixed(2)}R · ${wins} gagnant(s) · heures Paris</span></div>` + rows;
     }
