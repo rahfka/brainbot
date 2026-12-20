@@ -4749,7 +4749,18 @@
       const rows = [...journal].reverse().map(j => {
         const when = formatParisDateTime(parseCryptoInstant(j.ts));
         const r = Number(j.r_multiple || 0);
-        return `<div class="crypto-journal-row"><span>${escapeText(when)} · ${escapeText(j.symbol || '')} ${escapeText(String(j.side || '').toUpperCase())}</span><span class="crypto-journal-r ${r >= 0 ? 'pos' : 'neg'}">${r >= 0 ? '+' : ''}${r.toFixed(2)}R</span><span>${escapeText(j.exit_reason || '')}</span></div>`;
+        // Prix réels du fill (PR #21 bot crypto) : entrée → sortie et
+        // net USDC, pour vérifier chaque trade sans capture externe.
+        // Les lignes anciennes sans exit_price restent inchangées.
+        const fmtPrice = v => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+        const entryP = Number(j.entry_price || 0);
+        const exitP = Number(j.exit_price || 0);
+        const prices = exitP > 0
+          ? ` · ${entryP > 0 ? fmtPrice(entryP) + ' → ' : 'sortie '}${fmtPrice(exitP)}`
+          : '';
+        const net = Number(j.net_usdc || 0);
+        const netTxt = ` · ${net >= 0 ? '+' : ''}${net.toFixed(2)} $`;
+        return `<div class="crypto-journal-row"><span>${escapeText(when)} · ${escapeText(j.symbol || '')} ${escapeText(String(j.side || '').toUpperCase())}${escapeText(prices)}</span><span class="crypto-journal-r ${r >= 0 ? 'pos' : 'neg'}">${r >= 0 ? '+' : ''}${r.toFixed(2)}R</span><span>${escapeText(j.exit_reason || '')}${escapeText(netTxt)}</span></div>`;
       }).join('');
       jBox.innerHTML = `<div class="crypto-v2-row"><span class="crypto-v2-k">Expectancy (${journal.length} trades)</span><span class="crypto-v2-v">${expectancy >= 0 ? '+' : ''}${expectancy.toFixed(2)}R · ${wins} gagnant(s) · heures Paris</span></div>` + rows;
     }
