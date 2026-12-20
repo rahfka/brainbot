@@ -109,6 +109,41 @@ def _should_persist_heartbeat(status: str, payload: dict, now_ts: float, last_ts
     return (now_ts - last_ts) >= PERSIST_SCAN_EVERY_SEC
 
 
+# Diffusion websocket des scans : chaque scan (30 s) partait en double
+# (bot_event + payload) vers chaque client connecté — 258 MB de
+# websocket en ~32 h mesurés le 20/12/2026, sur un quota gratuit de
+# 5 GB/mois. On diffuse au plus un scan par minute, sauf changement
+# significatif (position, journal, solde, erreur) diffusé aussitôt.
+SCAN_BROADCAST_MIN_INTERVAL_SEC = 60.0
+_last_scan_broadcast_ts = 0.0
+_last_scan_signature: tuple | None = None
+
+
+def _scan_signature(payload: dict) -> tuple:
+    journal = payload.get("trade_journal_recent") or payload.get("trade_journal") or []
+    position = payload.get("active_position_meta") or payload.get("position") or None
+    return (
+        len(journal) if isinstance(journal, list) else 0,
+        bool(position),
+        round(float(payload.get("balance") or payload.get("free_usdc") or 0), 2),
+        str(payload.get("status") or "OK").upper(),
+        bool(payload.get("error") or payload.get("last_error")),
+    )
+
+
+def _should_broadcast_scan(payload: dict, now_ts: float) -> bool:
+    global _last_scan_broadcast_ts, _last_scan_signature
+    signature = _scan_signature(payload)
+    if signature != _last_scan_signature:
+        _last_scan_signature = signature
+        _last_scan_broadcast_ts = now_ts
+        return True
+    if (now_ts - _last_scan_broadcast_ts) >= SCAN_BROADCAST_MIN_INTERVAL_SEC:
+        _last_scan_broadcast_ts = now_ts
+        return True
+    return False
+
+
 async def _persist_and_broadcast(data: dict, event_type: str) -> None:
     global _last_scan_persist_ts, _last_heartbeat_persist_ts
     payload = dict(data)
@@ -159,12 +194,17 @@ async def _persist_and_broadcast(data: dict, event_type: str) -> None:
     if _should_audit_crypto_event(payload):
         asyncio.create_task(llm_manager.analyze_bot_event_autonomously("crypto", payload))
 
+    # Scans : diffusion plafonnée (voir _should_broadcast_scan) et
+    # sans bots_state complet — l'état des autres bots ne change pas
+    # à chaque scan crypto. Les événements non-scan partent toujours.
+    if event_type == "scan" and not _should_broadcast_scan(payload, now_ts):
+        return
     await manager.broadcast({
         "type": "bot_event",
         "bot": "crypto",
         "data": payload,
         "bot_state": manager.bots_state.get("crypto", {}),
-        "bots_state": manager.bots_state,
+        **({} if event_type == "scan" else {"bots_state": manager.bots_state}),
     })
     if event_type == "scan" or payload.get("pairs") or bal is not None:
         await manager.broadcast(payload)
