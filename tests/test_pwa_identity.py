@@ -1,0 +1,31 @@
+"""Identité PWA (20/12/2026) : l'app installée sur l'écran d'accueil
+s'appelle Brainbot, avec le monogramme B — plus « Cerveau » ni le
+crâne néon illisible en petit format.
+"""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = json.loads((ROOT / "static" / "manifest.json").read_text(encoding="utf-8"))
+HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+
+
+def test_manifest_name_brainbot():
+    assert MANIFEST["name"] == "Brainbot"
+    assert MANIFEST["short_name"] == "Brainbot"
+
+
+def test_manifest_icons_exist():
+    for icon in MANIFEST["icons"]:
+        path = ROOT / icon["src"].lstrip("/")
+        assert path.exists() and path.stat().st_size > 0, icon["src"]
+
+
+def test_apple_title_brainbot():
+    assert '<meta name="apple-mobile-web-app-title" content="Brainbot">' in HTML
+    assert 'content="Cerveau"' not in HTML
+
+
+def test_icon_is_b_monogram():
+    svg = (ROOT / "static" / "icon.svg").read_text(encoding="utf-8")
+    assert "Monogramme B" in svg

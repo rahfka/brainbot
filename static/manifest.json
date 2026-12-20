@@ -1,12 +1,12 @@
 {
-  "name": "Cerveau",
-  "short_name": "Cerveau",
+  "name": "Brainbot",
+  "short_name": "Brainbot",
   "description": "Orchestrateur multi-bots personnel",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#030714",
+  "theme_color": "#030714",
   "orientation": "portrait",
   "icons": [
     {
