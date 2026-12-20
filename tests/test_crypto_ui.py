@@ -70,6 +70,15 @@ def test_compteur_victoires_session_derive_du_journal():
     assert "Number(tCand) || totalTradesCount" not in HTML
 
 
+def test_journal_affiche_prix_entree_sortie_et_net():
+    # Depuis la PR #21 du bot crypto, chaque ligne de journal porte les
+    # prix réels du fill (entry_price, exit_price) et le net USDC : la
+    # vue doit les afficher pour vérifier un trade sans capture externe.
+    assert "j.exit_price" in HTML
+    assert "j.entry_price" in HTML
+    assert "netTxt" in HTML
+
+
 def test_winrate_sur_trades_clos_decides():
     # Le win rate de session se calcule sur gagnés + perdus (trades
     # clos), pas sur les entrées du jour (un trade ouvert est compté
