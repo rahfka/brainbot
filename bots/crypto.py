@@ -119,13 +119,47 @@ _last_scan_broadcast_ts = 0.0
 _last_scan_signature: tuple | None = None
 
 
+def _num(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _scan_signature(payload: dict) -> tuple:
+    # Signature bâtie sur les champs réels du payload de scan de
+    # mon-bot-crypto (bot.py) : le journal récent y est plafonné à
+    # 10 entrées (sa longueur ne change donc plus après 10 trades),
+    # la position ouverte y est portée par positions_open et par
+    # daily_state.active_position_meta (dict par symbole), pas par
+    # un champ top-level. On signe donc la dernière entrée du
+    # journal, les compteurs du jour et les stops des positions.
     journal = payload.get("trade_journal_recent") or payload.get("trade_journal") or []
-    position = payload.get("active_position_meta") or payload.get("position") or None
+    last_entry = journal[-1] if isinstance(journal, list) and journal else {}
+    if not isinstance(last_entry, dict):
+        last_entry = {}
+    daily_state = payload.get("daily_state") if isinstance(payload.get("daily_state"), dict) else {}
+    meta = payload.get("active_position_meta") or daily_state.get("active_position_meta") or {}
+    stops = []
+    if isinstance(meta, dict) and meta:
+        items = [(str(meta.get("symbol") or "?"), meta)] if "symbol" in meta else sorted(meta.items())
+        for symbol, m in items:
+            if isinstance(m, dict):
+                sl = m.get("last_synced_sl") or m.get("sl_price") or m.get("initial_sl_price")
+                stops.append((str(symbol), round(_num(sl), 2)))
     return (
-        len(journal) if isinstance(journal, list) else 0,
-        bool(position),
-        round(float(payload.get("balance") or payload.get("free_usdc") or 0), 2),
+        (
+            last_entry.get("ts"),
+            str(last_entry.get("symbol") or ""),
+            last_entry.get("exit_price"),
+            round(_num(last_entry.get("net_usdc")), 4),
+        ),
+        int(_num(payload.get("positions_open"))),
+        tuple(stops),
+        int(_num(payload.get("daily_trades", payload.get("trades")))),
+        int(_num(payload.get("daily_losses", payload.get("losses")))),
+        round(_num(payload.get("pnl_day", payload.get("daily_pnl"))), 2),
+        round(_num(payload.get("balance") or payload.get("free_usdc")), 2),
         str(payload.get("status") or "OK").upper(),
         bool(payload.get("error") or payload.get("last_error")),
     )
