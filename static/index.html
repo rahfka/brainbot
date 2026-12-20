@@ -4642,6 +4642,64 @@
   };
   let latestCryptoScan = null;
 
+  // Heures crypto affichées en heure de Paris (demande du 2026-12-19).
+  // Les timestamps du bot sont des instants absolus (epoch en secondes
+  // pour le journal, chaînes « … UTC » pour les scans) : la conversion
+  // se fait uniquement à l'affichage, via Intl avec le fuseau
+  // Europe/Paris (changements d'heure été/hiver gérés), jamais en
+  // décalant l'instant lui-même — donc aucune double conversion.
+  const CRYPTO_TIME_ZONE = 'Europe/Paris';
+
+  function parseCryptoInstant(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'number' || /^\d+$/.test(String(value).trim())) {
+      const n = Number(value);
+      if (!isFinite(n) || n <= 0) return null;
+      return new Date(n > 1e12 ? n : n * 1000); // ms ou s epoch
+    }
+    const s = String(value).trim();
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(.*)$/);
+    if (m) {
+      const rest = (m[3] || '').trim();
+      // Chaînes brainbot « … UTC » ou sans fuseau : instant UTC.
+      // Un offset explicite (+01:00…) est respecté tel quel.
+      const suffix = (rest.startsWith('+') || rest.startsWith('-')) ? rest : 'Z';
+      const d = new Date(`${m[1]}T${m[2]}${suffix}`);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function formatParisDateTime(date) {
+    if (!date || isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: CRYPTO_TIME_ZONE })
+      + ' ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: CRYPTO_TIME_ZONE });
+  }
+
+  function formatCryptoTimeParis(value) {
+    const d = parseCryptoInstant(value);
+    return d ? formatParisDateTime(d) + ' Paris' : String(value || '');
+  }
+
+  function deriveSessionWins(data) {
+    // Le bot crypto n'émet aucun champ « wins » (seulement trades /
+    // losses du jour et le journal) : sans cette dérivation, le
+    // compteur de victoires de session restait à 0 malgré des trades
+    // gagnants (défaut du 2026-12-19). La « session » suit le jour UTC
+    // du bot (daily_state.current_day), borne de ses compteurs
+    // quotidiens, pour rester cohérente avec losses/trades affichés.
+    const ds = (data && data.daily_state && typeof data.daily_state === 'object') ? data.daily_state : {};
+    const journal = Array.isArray(ds.trade_journal) ? ds.trade_journal
+      : (Array.isArray(data && data.trade_journal_recent) ? data.trade_journal_recent : null);
+    if (!journal) return null;
+    const day = String(ds.current_day || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    return journal.filter(j => {
+      const d = parseCryptoInstant(j && j.ts);
+      return d && d.toISOString().slice(0, 10) === day && Number(j.net_usdc || 0) > 0;
+    }).length;
+  }
+
   function renderCryptoV2() {
     const posBox = document.getElementById('crypto-position-box');
     const limBox = document.getElementById('crypto-limits-box');
@@ -4689,12 +4747,11 @@
       const expectancy = rs.reduce((a, b) => a + b, 0) / rs.length;
       const wins = journal.filter(j => Number(j.net_usdc || 0) > 0).length;
       const rows = [...journal].reverse().map(j => {
-        const d = j.ts ? new Date(Number(j.ts) * 1000) : null;
-        const when = d ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+        const when = formatParisDateTime(parseCryptoInstant(j.ts));
         const r = Number(j.r_multiple || 0);
         return `<div class="crypto-journal-row"><span>${escapeText(when)} · ${escapeText(j.symbol || '')} ${escapeText(String(j.side || '').toUpperCase())}</span><span class="crypto-journal-r ${r >= 0 ? 'pos' : 'neg'}">${r >= 0 ? '+' : ''}${r.toFixed(2)}R</span><span>${escapeText(j.exit_reason || '')}</span></div>`;
       }).join('');
-      jBox.innerHTML = `<div class="crypto-v2-row"><span class="crypto-v2-k">Expectancy (${journal.length} trades)</span><span class="crypto-v2-v">${expectancy >= 0 ? '+' : ''}${expectancy.toFixed(2)}R · ${wins} gagnant(s)</span></div>` + rows;
+      jBox.innerHTML = `<div class="crypto-v2-row"><span class="crypto-v2-k">Expectancy (${journal.length} trades)</span><span class="crypto-v2-v">${expectancy >= 0 ? '+' : ''}${expectancy.toFixed(2)}R · ${wins} gagnant(s) · heures Paris</span></div>` + rows;
     }
   }
 
@@ -4721,7 +4778,9 @@
       ? pairPayload.filters
       : ((det.filters && typeof det.filters === 'object') ? det.filters : null);
     const tfVal = pairPayload.timeframe || pairPayload.tf || det.timeframe || prevSnap.timeframe || '3m/15m';
-    const tsVal = pairPayload.timestamp || scanTimeStr || new Date().toTimeString().slice(0, 8);
+    const tsVal = pairPayload.timestamp
+      ? formatCryptoTimeParis(pairPayload.timestamp)
+      : (scanTimeStr || formatParisDateTime(new Date()) + ' Paris');
 
     const htfVal = pairPayload.htf ?? pairPayload.htf_trend ?? pairPayload.htf_ok ?? pairPayload.trend_15m ?? det.htf ?? det.htf_trend ?? det.htf_ok ?? det.trend_15m ?? prevSnap.htf;
     const adxVal = pairPayload.adx ?? pairPayload.adx_14 ?? pairPayload.adx_val ?? det.adx ?? det.adx_14 ?? det.adx_val ?? prevSnap.adx;
@@ -5060,7 +5119,11 @@
     if (tEl) tEl.textContent = String(totalTradesCount);
     if (kpiWl) kpiWl.textContent = `${winsCount}W / ${lossesCount}L`;
     if (kpiWr) {
-      const wr = totalTradesCount > 0 ? Math.round((winsCount / totalTradesCount) * 100) : 0;
+      // Win rate sur trades clos décidés (gagnés + perdus) : un trade
+      // encore ouvert est compté dans « trades » par le bot dès
+      // l'entrée et ne doit pas faire baisser le taux avant sa sortie.
+      const decided = winsCount + lossesCount;
+      const wr = decided > 0 ? Math.round((winsCount / decided) * 100) : 0;
       kpiWr.textContent = `${wr}%`;
     }
   }
@@ -5070,7 +5133,8 @@
     const fromHistory = Boolean(opts && opts.fromHistory);
     const data = (msg.data && typeof msg.data === 'object') ? msg.data : msg;
     const det = (data.details && typeof data.details === 'object') ? data.details : {};
-    const nowTime = data.timestamp || msg.timestamp || det.timestamp || new Date().toTimeString().slice(0, 8);
+    const rawNowTime = data.timestamp || msg.timestamp || det.timestamp || '';
+    const nowTime = rawNowTime ? formatCryptoTimeParis(rawNowTime) : formatParisDateTime(new Date()) + ' Paris';
 
     if (Array.isArray(data.pairs) && data.pairs.length) {
       setTrackedPairsFromList(data.pairs);
@@ -5128,9 +5192,15 @@
     const wCand = data.wins ?? det.wins;
     const lCand = data.losses ?? det.losses;
     const tCand = data.trades_count ?? data.trades ?? det.trades_count ?? det.trades;
-    if (wCand !== undefined) winsCount = Number(wCand) || winsCount;
-    if (lCand !== undefined) lossesCount = Number(lCand) || lossesCount;
-    if (tCand !== undefined) totalTradesCount = Number(tCand) || totalTradesCount;
+    // Affectation directe (0 inclus) : l'ancien « Number(x) || ancien »
+    // empêchait toute remise à 0 au changement de jour. À défaut de
+    // champ « wins » (le bot crypto n'en émet pas), les victoires de
+    // session sont dérivées du journal du jour.
+    const derivedWins = deriveSessionWins(data);
+    if (wCand !== undefined && !isNaN(Number(wCand))) winsCount = Number(wCand);
+    else if (derivedWins !== null) winsCount = derivedWins;
+    if (lCand !== undefined && !isNaN(Number(lCand))) lossesCount = Number(lCand);
+    if (tCand !== undefined && !isNaN(Number(tCand))) totalTradesCount = Number(tCand);
     updateWlDisplay();
 
     const posCand = data.open_positions ?? data.positions_count ?? det.open_positions ?? det.positions_count;
