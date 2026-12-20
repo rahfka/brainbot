@@ -29,3 +29,12 @@ def test_apple_title_brainbot():
 def test_icon_is_b_monogram():
     svg = (ROOT / "static" / "icon.svg").read_text(encoding="utf-8")
     assert "Monogramme B" in svg
+
+
+def test_no_generated_ring_icon_shadowing_static_files():
+    # Défaut du 20/12/2026 : une route générait un anneau cyan en code
+    # et masquait les fichiers statiques — l'écran d'accueil montrait
+    # un rond générique. Les icônes servies sont les fichiers du dépôt.
+    main_py = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert "_generate_icon_png" not in main_py
+    assert '"/static/icon-512.png"' not in main_py

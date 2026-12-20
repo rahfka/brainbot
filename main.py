@@ -424,60 +424,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-def _generate_icon_png(size: int) -> bytes:
-    """Icône PWA générée en mémoire (aucun fichier binaire dans le dépôt)."""
-    import struct
-    import zlib
-
-    bg = (5, 7, 13)
-    ring = (0, 229, 255)
-    core = (124, 77, 255)
-    cx = cy = size / 2
-    r_out = size * 0.36
-    r_in = size * 0.27
-    r_core = size * 0.13
-    raw = bytearray()
-    for y in range(size):
-        raw.append(0)
-        for x in range(size):
-            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
-            if d <= r_core:
-                px = core
-            elif r_in <= d <= r_out:
-                px = ring
-            else:
-                px = bg
-            raw.extend(px)
-
-    def _chunk(tag: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", ihdr)
-        + _chunk(b"IDAT", zlib.compress(bytes(raw), 9))
-        + _chunk(b"IEND", b"")
-    )
-
-
-_ICON_CACHE: dict[int, bytes] = {}
-
-
-@app.get("/static/icon-192.png")
-async def icon_192():
-    if 192 not in _ICON_CACHE:
-        _ICON_CACHE[192] = _generate_icon_png(192)
-    return Response(content=_ICON_CACHE[192], media_type="image/png")
-
-
-@app.get("/static/icon-512.png")
-async def icon_512():
-    if 512 not in _ICON_CACHE:
-        _ICON_CACHE[512] = _generate_icon_png(512)
-    return Response(content=_ICON_CACHE[512], media_type="image/png")
-
-
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(crypto_router, prefix="/api/crypto", tags=["Crypto Bot"])
 
