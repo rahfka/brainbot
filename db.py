@@ -178,7 +178,10 @@ async def init_db():
                 ('bmed', 'football_data', TRUE),
                 ('bmed', 'live_tennis_api', TRUE),
                 ('nailsbypam', 'groq', TRUE),
-                ('nailsbypam', 'unsplash', TRUE)
+                ('nailsbypam', 'unsplash', TRUE),
+                ('nailsbypam', 'pexels', TRUE),
+                ('actu', 'pexels', TRUE),
+                ('autodetails', 'pexels', TRUE)
             ON CONFLICT (bot_key, provider) DO NOTHING;
             CREATE TABLE IF NOT EXISTS bot_tokens (
                 id SERIAL PRIMARY KEY,
