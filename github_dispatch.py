@@ -50,6 +50,14 @@ JOBS = [
         "hours": [7, 9, 11, 13, 15, 17, 19, 21],
         "inputs": {"slot": "auto"},
     },
+    {
+        "name": "nailsbypam-tendance",
+        "repo": "rahfka/nailsbypam",
+        "workflow": "tendance.yml",
+        "hours": [9],
+        "weekdays": [0],
+        "inputs": {},
+    },
 ]
 
 _fired: dict[str, str] = {}
@@ -62,6 +70,9 @@ def slot_key(job: dict, now: datetime) -> str | None:
     if every:
         if now.minute % every == 0:
             return f"{now:%Y-%m-%d}-{now.hour:02d}-{now.minute // every}"
+        return None
+    weekdays = job.get("weekdays")
+    if weekdays is not None and now.weekday() not in weekdays:
         return None
     if now.hour in job.get("hours", []) and now.minute == 0:
         return f"{now:%Y-%m-%d}-{now.hour:02d}"
