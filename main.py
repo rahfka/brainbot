@@ -38,7 +38,7 @@ BMED_PREDICTIONS_FILE = "bmed_predictions.json"
 # atteindre une variable d'environnement d'infrastructure.
 CANONICAL_PROVIDERS: frozenset[str] = frozenset({
     "groq", "gemini", "deepseek", "mistral", "openai", "openrouter",
-    "ollama", "unsplash", "indexnow", "football_data", "live_tennis_api",
+    "ollama", "unsplash", "pexels", "indexnow", "football_data", "live_tennis_api",
 })
 
 PROVIDER_ALIAS_TO_CANONICAL: dict[str, str] = {
@@ -52,6 +52,7 @@ PROVIDER_ALIAS_TO_CANONICAL: dict[str, str] = {
     "openrouter_api_key": "openrouter",
     "unsplash_access_key": "unsplash",
     "unsplash_api_key": "unsplash",
+    "pexels_api_key": "pexels",
     "indexnow_key": "indexnow",
     "football": "football_data",
     "football_data_key": "football_data",

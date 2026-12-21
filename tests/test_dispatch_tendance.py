@@ -39,3 +39,10 @@ def test_jobs_existants_inchanges():
     actu = next(j for j in gd.JOBS if j["name"] == "actu")
     mercredi = datetime(2026, 12, 23, 7, 0, tzinfo=PARIS)
     assert gd.slot_key(actu, mercredi) == "2026-12-23-07"
+
+
+def test_provider_pexels_canonique():
+    import main
+
+    assert main._canonical_provider("pexels") == "pexels"
+    assert main._canonical_provider("pexels_api_key") == "pexels"
