@@ -181,7 +181,10 @@ async def init_db():
                 ('nailsbypam', 'unsplash', TRUE),
                 ('nailsbypam', 'pexels', TRUE),
                 ('actu', 'pexels', TRUE),
-                ('autodetails', 'pexels', TRUE)
+                ('autodetails', 'pexels', TRUE),
+                ('nailsbypam', 'pixabay', TRUE),
+                ('actu', 'pixabay', TRUE),
+                ('autodetails', 'pixabay', TRUE)
             ON CONFLICT (bot_key, provider) DO NOTHING;
             CREATE TABLE IF NOT EXISTS bot_tokens (
                 id SERIAL PRIMARY KEY,
