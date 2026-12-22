@@ -46,3 +46,10 @@ def test_provider_pexels_canonique():
 
     assert main._canonical_provider("pexels") == "pexels"
     assert main._canonical_provider("pexels_api_key") == "pexels"
+
+
+def test_provider_pixabay_canonique():
+    import main
+
+    assert main._canonical_provider("pixabay") == "pixabay"
+    assert main._canonical_provider("pixabay_api_key") == "pixabay"
