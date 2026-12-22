@@ -20,3 +20,14 @@ def test_option_unsplash_dans_le_menu_fournisseur():
 
 def test_normalisation_connait_unsplash():
     assert "'live_tennis_api', 'unsplash'" in HTML
+
+
+def test_options_pixabay_pexels_dans_le_menu_fournisseur():
+    # Même défaut que Unsplash (19/12) constaté pour Pixabay le 22/12/2026 :
+    # sans option dans le menu, la clé part en « custom » et n'est jamais servie.
+    assert '<option value="pixabay">Pixabay</option>' in HTML
+    assert '<option value="pexels">Pexels</option>' in HTML
+
+
+def test_normalisation_connait_pixabay_pexels():
+    assert "'unsplash', 'pixabay', 'pexels'" in HTML
