@@ -3645,18 +3645,52 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  function cryptoPositionInfo(payload) {
+    // Source de vérité du bot crypto : positions_open (compteur) et
+    // daily_state.active_position_meta (dict par symbole : side,
+    // entry_price…). Il n'émet ni champ « position », ni
+    // « open_positions »/« positions_count » : les lire affichait
+    // « Aucune position » et Pos 0/1 pendant un trade réel (23/12).
+    // count vaut null quand le payload ne porte aucune de ces
+    // informations (message partiel) : ne rien conclure alors.
+    const p = payload || {};
+    const det = p.details || {};
+    const ds = p.daily_state || det.daily_state || {};
+    const meta = ds.active_position_meta || p.active_position_meta || det.active_position_meta || {};
+    const symbols = (meta && typeof meta === 'object') ? Object.keys(meta) : [];
+    const rawCount = p.positions_open ?? det.positions_open;
+    const parsed = (rawCount === undefined || rawCount === null) ? null : Number(rawCount);
+    const known = Number.isFinite(parsed) || symbols.length > 0
+      || Object.prototype.hasOwnProperty.call(ds, 'active_position_meta');
+    if (!known) return { count: null, symbols, label: null };
+    const count = Math.max(Number.isFinite(parsed) ? parsed : 0, symbols.length, 0);
+    let label = null;
+    if (symbols.length) {
+      const sym = symbols[0];
+      const m = meta[sym] || {};
+      const side = String(m.side || '').toUpperCase();
+      const entry = Number(m.entry_price || 0);
+      label = `Position ${side} ${sym}`.replace(/\s+/g, ' ').trim()
+        + (entry > 0 ? ` @ ${entry.toLocaleString('fr-FR')}` : '')
+        + (symbols.length > 1 ? ` (+${symbols.length - 1})` : '');
+    } else if (count > 0) {
+      label = count === 1 ? 'Position ouverte' : `${count} positions ouvertes`;
+    }
+    return { count, symbols, label };
+  }
+
   function botKeyFigure(key, st) {
     const lp = (st && st.raw_payload) || {};
     const det = (lp && lp.details) || {};
     if (key === 'crypto') {
       const bal = numOrNull(det.balance ?? det.free_usdc ?? det.equity ?? lp.balance ?? lp.free_usdc);
       const pnl = numOrNull(det.daily_pnl_usdc ?? det.pnl_day ?? det.daily_pnl ?? lp.daily_pnl_usdc);
-      const pos = det.position || lp.position || null;
+      const posInfo = cryptoPositionInfo(lp);
       const parts = [];
       if (bal !== null) parts.push(`Solde ${bal.toFixed(2)} USDC`);
       if (pnl !== null) parts.push(`Jour ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}`);
-      if (pos && (pos.side || pos.symbol)) parts.push(`Position ${String(pos.side || '').toUpperCase()} ${pos.symbol || ''}`.trim());
-      else if (bal !== null) parts.push('Aucune position');
+      if (posInfo.label) parts.push(posInfo.label);
+      else if (bal !== null && posInfo.count === 0) parts.push('Aucune position');
       return parts.length ? parts.join(' · ') : 'En attente du premier scan';
     }
     if (key === 'bmed') {
@@ -4726,6 +4760,10 @@
         <div class="crypto-v2-row"><span class="crypto-v2-k">Stop</span><span class="crypto-v2-v">${sl ? sl.toLocaleString('fr-FR') : '—'}</span></div>
         <div class="crypto-v2-row"><span class="crypto-v2-k">Objectif</span><span class="crypto-v2-v">${tp ? tp.toLocaleString('fr-FR') : 'trailing'}</span></div>
         <div class="crypto-v2-row"><span class="crypto-v2-k">Pic atteint</span><span class="crypto-v2-v">${peakR ? '+' + peakR.toFixed(2) + 'R' : '—'}</span></div>`;
+    } else if (cryptoPositionInfo(latestCryptoScan).count > 0) {
+      // positions_open > 0 sans méta (synchro en retard) : ne pas
+      // annoncer « aucune position » à tort.
+      posBox.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Position ouverte</span><span class="crypto-v2-v">détail en attente de synchro</span></div>';
     } else {
       posBox.innerHTML = '<div class="crypto-v2-row"><span class="crypto-v2-k">Aucune position ouverte</span><span class="crypto-v2-v">en attente de signal</span></div>';
     }
@@ -5216,13 +5254,13 @@
     if (tCand !== undefined && !isNaN(Number(tCand))) totalTradesCount = Number(tCand);
     updateWlDisplay();
 
-    const posCand = data.open_positions ?? data.positions_count ?? det.open_positions ?? det.positions_count;
+    const posCand = cryptoPositionInfo(data).count;
     const maxPosCand = data.max_positions ?? det.max_positions;
     const stakeCand = data.stake_usdc ?? data.stake ?? det.stake_usdc ?? det.stake;
     const pnlCand = data.daily_pnl ?? data.pnl_day ?? det.daily_pnl ?? det.pnl_day;
     const marginCand = data.active_margin ?? data.margin_used ?? data.margin ?? det.active_margin ?? det.margin_used ?? det.margin;
 
-    if (posCand !== undefined) latestRiskState.openPositions = Number(posCand) || 0;
+    if (posCand !== null && posCand !== undefined) latestRiskState.openPositions = Number(posCand) || 0;
     if (maxPosCand !== undefined) {
       const parsedMax = Number(maxPosCand) || 2;
       latestRiskState.maxPositions = Math.max(1, parsedMax);
