@@ -85,3 +85,63 @@ def test_winrate_sur_trades_clos_decides():
     # dès l'entrée par le bot).
     assert "const decided = winsCount + lossesCount" in HTML
     assert "winsCount / decided" in HTML
+
+
+def test_position_affichee_depuis_positions_open_et_meta():
+    # Défaut du 2026-12-23 : pendant un trade BTC réel, l'accueil
+    # affichait « Aucune position » et le panneau Pos 0/1, car le JS
+    # lisait det.position / open_positions, champs jamais émis par
+    # mon-bot-crypto (il émet positions_open +
+    # daily_state.active_position_meta). On exécute la vraie logique
+    # extraite d'index.html sur des payloads fixture.
+    import json
+    import shutil
+    import subprocess
+
+    assert "data.open_positions" not in HTML
+    assert "det.position ||" not in HTML
+    assert "const posCand = cryptoPositionInfo(data).count;" in HTML
+
+    node = shutil.which("node")
+    assert node, "node requis pour exécuter la logique d'affichage extraite"
+    start = HTML.index("function numOrNull")
+    end = HTML.index("function computeHudAlerts")
+    js = HTML[start:end] + """
+const cases = {
+  ouverte: {balance: 33.98, positions_open: 1, daily_state: {active_position_meta: {BTC: {side: 'short', entry_price: 47228}}}},
+  fermee: {balance: 33.98, positions_open: 0, daily_state: {active_position_meta: {}}},
+  sansMeta: {balance: 33.98, positions_open: 1, daily_state: {active_position_meta: {}}},
+  metaSeule: {balance: 33.98, daily_state: {active_position_meta: {BTC: {side: 'long', entry_price: 47000}}}},
+  inconnu: {balance: 33.98},
+};
+const out = {};
+for (const [name, payload] of Object.entries(cases)) {
+  out[name] = {
+    figure: botKeyFigure('crypto', {raw_payload: payload}),
+    info: cryptoPositionInfo(payload),
+  };
+}
+console.log(JSON.stringify(out));
+"""
+    proc = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+
+    assert "Position SHORT BTC" in out["ouverte"]["figure"]
+    assert "47228" in out["ouverte"]["figure"].replace("\u202f", "").replace(" ", "")
+    assert "Aucune position" not in out["ouverte"]["figure"]
+    assert out["ouverte"]["info"]["count"] == 1  # compteur Pos 1/1
+
+    assert "Aucune position" in out["fermee"]["figure"]
+    assert out["fermee"]["info"]["count"] == 0
+
+    assert "Position ouverte" in out["sansMeta"]["figure"]
+    assert "Aucune position" not in out["sansMeta"]["figure"]
+    assert out["sansMeta"]["info"]["count"] == 1
+
+    assert "Position LONG BTC" in out["metaSeule"]["figure"]
+    assert out["metaSeule"]["info"]["count"] == 1
+
+    # Payload partiel sans information de position : ne pas conclure.
+    assert "Aucune position" not in out["inconnu"]["figure"]
+    assert out["inconnu"]["info"]["count"] is None
