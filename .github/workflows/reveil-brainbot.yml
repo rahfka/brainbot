@@ -1,0 +1,27 @@
+name: Réveil brainbot avant dispatch
+on:
+  schedule:
+    - cron: "50 5,7,9,11,13,15,17,19 * * *"
+    - cron: "50 4,6,8,10,12,14,16,18 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping health brainbot avec retry (cold start)
+        run: |
+          url="https://brainbot-wknq.onrender.com/health"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "$url" || echo "000")
+            echo "tentative $attempt : $url -> $code"
+            if [ "$code" = "200" ]; then
+              echo "Brainbot éveillé."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Brainbot ne répond pas après 5 tentatives."
+          exit 1
