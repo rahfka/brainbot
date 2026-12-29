@@ -1,13 +1,15 @@
 name: Keep-alive des services Render
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Toutes les 5 minutes, décalées de 2 min (évite l'engorgement GitHub à la minute 0)
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - name: Réveiller les services
         run: |
